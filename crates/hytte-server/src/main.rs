@@ -1,14 +1,20 @@
 mod app;
 mod auth;
+mod client_ip;
 mod config;
 mod db;
 mod error;
 mod shutdown;
 mod users;
 
+use std::net::SocketAddr;
+use std::sync::Arc;
+
 use anyhow::Context;
 use tokio::net::TcpListener;
 
+use crate::app::AppState;
+use crate::auth::limit::LoginLimit;
 use crate::config::Config;
 
 #[tokio::main]
@@ -22,7 +28,13 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("bind {}", config.bind))?;
     tracing::info!("listening on http://{}", listener.local_addr()?);
-    axum::serve(listener, app::router(db))
+    let router = app::router(AppState {
+        db,
+        login_limit: Arc::new(LoginLimit::default()),
+        trusted_proxies: Arc::new(config.trusted_proxies),
+    });
+    let service = router.into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service)
         .with_graceful_shutdown(shutdown)
         .await?;
     Ok(())
