@@ -79,7 +79,44 @@
     "unexpected": "Something went wrong. Please try again."
   },
   "projects": {
-    "personal": "Personal"
+    "personal": "Personal",
+    "title": "Projects",
+    "create": "New project",
+    "name": "Name",
+    "saved": "Saved",
+    "rename": "Name of the project",
+    "manage": "Manage",
+    "members": "Members",
+    "noCalendars": "This project has no calendar yet.",
+    "invite": "Invite",
+    "inviteTitle": "Invite someone",
+    "role": "Role",
+    "roleOf": "Role of {name}",
+    "roles": {
+      "viewer": "Can view",
+      "editor": "Can edit",
+      "owner": "Owner"
+    },
+    "invited": "Invited",
+    "revoke": "Take back",
+    "alreadyIn": "This person is already a member or invited.",
+    "newPeopleBlocked": "Only the admin can invite people who have no account yet.",
+    "mailFailed": "The email could not be sent. Nobody was invited.",
+    "linkFor": "{email} has no account yet. This link works once for seven days.",
+    "willSee": "{email} sees the invite in Hytte.",
+    "remove": "Remove",
+    "removeTitle": "Remove {name}?",
+    "removeText": "The events stay in the project.",
+    "leave": "Leave project",
+    "leaveTitle": "Leave {project}?",
+    "lastOwner": "A project needs an owner. Make someone else the owner first.",
+    "delete": "Delete project",
+    "deleteTitle": "Delete {project}?",
+    "deleteText": "All its calendars and events are deleted for everyone. You cannot undo this.",
+    "trash": "Trash",
+    "trashText": "Deleted items stay here for 30 days.",
+    "trashEmpty": "The trash is empty.",
+    "restore": "Restore"
   },
   "connection": {
     "offline": "Offline. You see your last copy."
@@ -103,7 +140,12 @@
   },
   "common": {
     "close": "Close",
-    "undo": "Undo"
+    "undo": "Undo",
+    "save": "Save",
+    "cancel": "Cancel",
+    "link": "Link",
+    "copyLink": "Copy link",
+    "copied": "Copied"
   },
   "event": {
     "guests": "Who’s coming",
@@ -119,7 +161,6 @@
       "none": "No answer yet"
     },
     "delete": "Delete",
-    "keep": "Keep",
     "confirmDelete": "Delete this event?",
     "deleted": "Moved to the trash",
     "scopes": {
@@ -143,5 +184,14 @@
     },
     "until": "until {day}",
     "times": "{count} times"
+  },
+  "calendars": {
+    "title": "Calendars",
+    "create": "New calendar",
+    "edit": "Edit {calendar}",
+    "name": "Name",
+    "color": "Color",
+    "delete": "Delete calendar",
+    "deleted": "{calendar} moved to the trash"
   }
 }

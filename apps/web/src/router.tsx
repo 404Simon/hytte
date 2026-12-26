@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Navigate,
   Outlet,
   redirect,
 } from "@tanstack/react-router";
@@ -18,6 +19,7 @@ import { claimInvite, findInvite, InvitePage } from "./pages/invite";
 import { LoginPage } from "./pages/login";
 import { ResetPasswordPage } from "./pages/reset-password";
 import { SettingsPage } from "./pages/settings";
+import { ProjectPage } from "./project/project-page";
 import { currentUser, useSession } from "./session";
 import { Shell } from "./shell/shell";
 import { useLanguage } from "./texts";
@@ -78,6 +80,18 @@ const settings = createRoute({
   },
 });
 
+const project = createRoute({
+  getParentRoute: () => members,
+  path: "/projects/$id",
+  component: function ProjectDetails() {
+    const { id } = project.useParams();
+    const found = useCopy(({ projects }) =>
+      projects.find((known: { id: string }) => known.id === id),
+    );
+    return found ? <ProjectPage key={id} project={found} /> : <Navigate to="/" />;
+  },
+});
+
 const login = createRoute({ getParentRoute: () => guests, path: "/login", component: LoginPage });
 
 const forgotPassword = createRoute({
@@ -108,7 +122,7 @@ const invite = createRoute({
 
 export const router = createRouter({
   routeTree: root.addChildren([
-    members.addChildren([home, settings]),
+    members.addChildren([home, settings, project]),
     guests.addChildren([login, forgotPassword]),
     resetPassword,
     invite,

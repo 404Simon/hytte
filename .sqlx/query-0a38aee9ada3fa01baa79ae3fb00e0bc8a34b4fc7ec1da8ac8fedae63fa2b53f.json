@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM project_invites WHERE id = ? AND user_id = ?\n           RETURNING project_id AS \"project_id: ProjectId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "project_id: ProjectId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "project_invites",
+            "name": "project_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0a38aee9ada3fa01baa79ae3fb00e0bc8a34b4fc7ec1da8ac8fedae63fa2b53f"
+}

@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::band::Band;
 use crate::events::{once, weekly};
+use crate::server::{EMAIL, PASSWORD};
 
 impl Band {
     pub fn changes(&self, project_path: &str, since: &Value) -> Value {
@@ -178,10 +179,54 @@ fn live_connections_tell_when_the_list_of_projects_changes() {
     assert_eq!(viewer.next().unwrap(), "projects");
     band.change(&band.owner, &member_path, &json!({ "role": "editor" }));
     assert_eq!(viewer.next().unwrap(), "projects");
+    assert_eq!(viewer.next().unwrap(), band.path);
     band.send(Method::DELETE, &band.path, &band.owner, &Value::Null)
         .error_for_status()
         .unwrap();
     assert_eq!(viewer.next().unwrap(), "projects");
+}
+
+#[test]
+fn members_hear_about_invites_and_each_other() {
+    let band = Band::new();
+    let mut owner = band.listen(&band.owner);
+    let mut next_is_band = || assert_eq!(owner.next().unwrap(), band.path);
+
+    let viewer = band.member("viewer");
+    next_is_band();
+    next_is_band();
+
+    let user: Value = band.server.me(&viewer).json().unwrap();
+    let member_path = format!("{}/members/{}", band.path, user["id"].as_str().unwrap());
+    band.change(&band.owner, &member_path, &json!({ "role": "editor" }));
+    next_is_band();
+    band.send(Method::DELETE, &member_path, &viewer, &Value::Null)
+        .error_for_status()
+        .unwrap();
+    next_is_band();
+}
+
+#[test]
+fn members_hear_when_the_admin_takes_back_an_invite() {
+    let band = Band::new();
+    let admin = band.server.token(EMAIL, PASSWORD);
+    let send = |method, path: &str, token: &str, body: &Value| {
+        band.send(method, path, token, body)
+            .error_for_status()
+            .unwrap()
+    };
+    let mut owner = band.listen(&band.owner);
+    let stranger = json!({ "email": "stranger@example.org", "role": "viewer" });
+    let invites = format!("{}/invites", band.path);
+    send(Method::POST, &invites, &band.owner, &stranger);
+    assert_eq!(owner.next().unwrap(), band.path);
+
+    let open: Value = send(Method::GET, "/invites", &admin, &Value::Null)
+        .json()
+        .unwrap();
+    let invite = format!("/invites/{}", open[0]["id"].as_str().unwrap());
+    send(Method::DELETE, &invite, &admin, &Value::Null);
+    assert_eq!(owner.next().unwrap(), band.path);
 }
 
 #[test]

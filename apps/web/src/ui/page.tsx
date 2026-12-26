@@ -8,7 +8,7 @@ export function Page({ title, children }: { title: string; children: ReactNode }
   const { settings } = useTexts();
   return (
     <main className="@container min-h-full bg-panel">
-      <div className="mx-auto max-w-7xl px-6 pt-6 pb-16 @2xl:px-10">
+      <div className="mx-auto max-w-7xl px-6 pt-6 pb-32 fold:pb-16 @2xl:px-10">
         <Link to="/" aria-label={settings.back} className="-ml-2 inline-block rounded-full p-2">
           <ArrowLeft />
         </Link>
@@ -23,10 +23,19 @@ export function Column({ children }: { children: ReactNode }) {
   return <div className="grid min-w-0 grid-cols-1 gap-10">{children}</div>;
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+interface SectionProps {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+export function Section({ title, action, children }: SectionProps) {
   return (
     <section aria-label={title}>
-      <h2 className="poster mb-4 text-4xl">{title}</h2>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="poster text-4xl">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );

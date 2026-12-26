@@ -79,9 +79,13 @@ impl Live {
         tx.commit().await?;
         let project_ids: BTreeSet<_> = changes.iter().map(|change| change.project_id).collect();
         for project_id in project_ids {
-            self.send(Signal::Project(project_id));
+            self.project_changed(project_id);
         }
         Ok(())
+    }
+
+    pub fn project_changed(&self, project_id: ProjectId) {
+        self.send(Signal::Project(project_id));
     }
 
     pub fn projects_changed(&self, user_ids: impl IntoIterator<Item = UserId>) {

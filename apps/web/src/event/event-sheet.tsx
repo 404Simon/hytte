@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import type { Occurrence } from "../calendar/occurrences";
 import { tones } from "../calendar/tones";
 import type { Place } from "../calendar/use-calendar";
+import { useProjectName } from "../project/use-project-name";
 import { useTexts } from "../texts";
 import { ROUND_BUTTON, Sheet } from "../ui/sheet";
 import { DeleteDialog } from "./delete-dialog";
@@ -64,7 +65,7 @@ export function EventSheet({ dock }: { dock: HTMLElement | undefined }) {
 }
 
 function Details({ occurrence }: { occurrence: Occurrence }) {
-  const { projects } = useTexts();
+  const projectName = useProjectName();
   const repeatText = useRepeatText();
   const { location, description, calendar, project, event } = occurrence;
   const { repeat } = event.schedule;
@@ -77,9 +78,7 @@ function Details({ occurrence }: { occurrence: Occurrence }) {
         {repeat && <Row icon={<Repeat size={20} />}>{repeatText(repeat)}</Row>}
         <Row icon={<CalendarDays size={20} />}>
           {calendar.name}
-          <span className="block text-sm text-soft">
-            {project.kind === "personal" ? projects.personal : project.name}
-          </span>
+          <span className="block text-sm text-soft">{projectName(project)}</span>
         </Row>
         {description !== "" && <Row icon={<Text size={20} />}>{description}</Row>}
       </ul>
