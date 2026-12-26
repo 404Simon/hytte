@@ -167,6 +167,24 @@ fn live_connections_name_the_projects_that_changed() {
 }
 
 #[test]
+fn live_connections_tell_when_the_list_of_projects_changes() {
+    let band = Band::new();
+    let token = band.member("viewer");
+    let user: Value = band.server.me(&token).json().unwrap();
+    let mut viewer = band.listen(&token);
+    let member_path = format!("{}/members/{}", band.path, user["id"].as_str().unwrap());
+
+    band.change(&band.owner, &band.path, &json!({ "name": "Orchestra" }));
+    assert_eq!(viewer.next().unwrap(), "projects");
+    band.change(&band.owner, &member_path, &json!({ "role": "editor" }));
+    assert_eq!(viewer.next().unwrap(), "projects");
+    band.send(Method::DELETE, &band.path, &band.owner, &Value::Null)
+        .error_for_status()
+        .unwrap();
+    assert_eq!(viewer.next().unwrap(), "projects");
+}
+
+#[test]
 fn a_live_connection_ends_with_the_session() {
     let band = Band::new();
     let viewer = band.member("viewer");

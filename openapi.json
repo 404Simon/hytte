@@ -2271,11 +2271,16 @@
             "type": "object",
             "required": [
               "id",
-              "role"
+              "role",
+              "revision"
             ],
             "properties": {
               "id": {
                 "$ref": "#/components/schemas/ProjectId"
+              },
+              "revision": {
+                "type": "integer",
+                "format": "int64"
               },
               "role": {
                 "$ref": "#/components/schemas/ProjectRole"
@@ -2835,6 +2840,20 @@
               },
               "projectId": {
                 "$ref": "#/components/schemas/ProjectId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "projects"
+                ]
               }
             }
           },

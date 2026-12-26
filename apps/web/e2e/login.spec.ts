@@ -6,7 +6,7 @@ test("logging in and out", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL("/login");
   await logIn(page, ADMIN);
-  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
 
   await page.reload();
   await page.getByRole("link", { name: "Settings" }).click();

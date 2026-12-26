@@ -1,5 +1,5 @@
 {
-  "path": ["src", "e2e", "scripts"],
+  "path": ["src", "e2e", "scripts", "worker"],
   "ignore": ["src/api/schema.d.ts", "src/wasm/**"],
   "ignorePattern": ["import [^;]*;"],
   "minTokens": 45,

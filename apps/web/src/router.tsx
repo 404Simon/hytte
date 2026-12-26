@@ -7,16 +7,17 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { api } from "./api/client";
+import { useCopy } from "./copy/copy";
+import { sync } from "./copy/sync";
 import { ErrorPage } from "./pages/error";
 import { ForgotPasswordPage } from "./pages/forgot-password";
 import { HomePage } from "./pages/home";
 import { claimInvite, findInvite, InvitePage } from "./pages/invite";
-import { InvitePrompt } from "./pages/invite-prompt";
 import { LoginPage } from "./pages/login";
 import { ResetPasswordPage } from "./pages/reset-password";
 import { SettingsPage } from "./pages/settings";
 import { currentUser, useSession } from "./session";
+import { Shell } from "./shell/shell";
 import { useLanguage } from "./texts";
 
 const root = createRootRoute({
@@ -35,20 +36,11 @@ const members = createRoute({
   id: "members",
   beforeLoad: ({ context: { user } }) => {
     if (user === null) throw redirect({ to: "/login" });
-    return { user };
   },
-  loader: async () => {
-    const { data } = await api.GET("/inbox");
-    return data?.projectInvites ?? [];
+  loader: async ({ context: { user } }) => {
+    if (useCopy.getState().ownerId !== user?.id) await sync();
   },
-  component: function Members() {
-    return (
-      <>
-        <Outlet />
-        <InvitePrompt invites={members.useLoaderData()} />
-      </>
-    );
-  },
+  component: Shell,
 });
 
 const guests = createRoute({
@@ -65,7 +57,8 @@ const settings = createRoute({
   getParentRoute: () => members,
   path: "/settings",
   component: function Settings() {
-    return <SettingsPage user={settings.useRouteContext().user} />;
+    const { user } = useSession();
+    return user && <SettingsPage user={user} />;
   },
 });
 
@@ -107,8 +100,8 @@ export const router = createRouter({
   defaultErrorComponent: ErrorPage,
 });
 
-useSession.subscribe((_, previous) => {
-  if (previous.user !== undefined) void router.invalidate();
+useSession.subscribe(({ user }, previous) => {
+  if (previous.user !== undefined && previous.user?.id !== user?.id) void router.invalidate();
 });
 
 declare module "@tanstack/react-router" {

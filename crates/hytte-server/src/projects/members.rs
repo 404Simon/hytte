@@ -11,6 +11,7 @@ use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::auth::session::Session;
+use crate::changes::Live;
 use crate::error::ApiError;
 use crate::users::{Email, Name, UserId};
 
@@ -62,6 +63,7 @@ async fn list(
 async fn change_role(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((project_id, user_id)): Path<(ProjectId, UserId)>,
     Json(ChangeProjectRole { role }): Json<ChangeProjectRole>,
 ) -> Result<StatusCode, ApiError> {
@@ -79,6 +81,7 @@ async fn change_role(
         return Err(ApiError::NotFound);
     }
     commit_with_owner(tx, project_id).await?;
+    live.projects_changed([user_id]);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -86,6 +89,7 @@ async fn change_role(
 async fn remove(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((project_id, user_id)): Path<(ProjectId, UserId)>,
 ) -> Result<StatusCode, ApiError> {
     if user_id != session.user.id {
@@ -103,6 +107,7 @@ async fn remove(
         return Err(ApiError::NotFound);
     }
     commit_with_owner(tx, project_id).await?;
+    live.projects_changed([user_id]);
     Ok(StatusCode::NO_CONTENT)
 }
 

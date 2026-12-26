@@ -85,6 +85,7 @@ enum Update {
     Project {
         project_id: ProjectId,
     },
+    Projects,
     Inbox,
 }
 
@@ -137,6 +138,7 @@ impl Listener {
         let user_id = self.session.user.id;
         let update = match signal {
             Signal::Shutdown => return Ok(ControlFlow::Break(())),
+            Signal::Projects(member) => (member == user_id).then_some(Update::Projects),
             Signal::Inbox(recipient) => (recipient == user_id).then_some(Update::Inbox),
             Signal::Project(project_id) => is_member(&self.db, project_id, user_id)
                 .await?

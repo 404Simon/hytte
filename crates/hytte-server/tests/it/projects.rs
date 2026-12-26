@@ -82,7 +82,7 @@ fn everyone_has_a_personal_project() {
 
     assert_eq!(
         ada,
-        &json!({ "id": ada["id"], "kind": "personal", "role": "owner" })
+        &json!({ "id": ada["id"], "kind": "personal", "role": "owner", "revision": 0 })
     );
     assert_ne!(ada["id"], bob["id"]);
     assert_eq!(
@@ -100,7 +100,7 @@ fn owners_create_rename_and_delete_projects() {
     let band: Value = created.json().unwrap();
     assert_eq!(
         band,
-        json!({ "id": band["id"], "kind": "shared", "name": "Band", "role": "owner" })
+        json!({ "id": band["id"], "kind": "shared", "name": "Band", "role": "owner", "revision": 0 })
     );
     assert_eq!(fixture.list(&fixture.bob)[1], band);
 

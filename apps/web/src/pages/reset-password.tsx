@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
 import { api } from "../api/client";
-import { signedIn } from "../session";
+import { startSession } from "../session";
 import { useTexts } from "../texts";
 import { Form, text } from "../ui/form";
 import { NewPasswordField } from "../ui/new-password";
@@ -13,10 +13,11 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
 
   async function reset(values: FormData) {
-    const { data } = await api.POST("/auth/password/reset", {
-      body: { token, newPassword: text(values, "newPassword") },
-    });
-    signedIn(data?.user);
+    await startSession(
+      api.POST("/auth/password/reset", {
+        body: { token, newPassword: text(values, "newPassword") },
+      }),
+    );
     await navigate({ to: "/" });
   }
 

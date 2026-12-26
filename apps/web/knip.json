@@ -1,5 +1,5 @@
 {
-  "entry": ["e2e/*.spec.ts", "scripts/*.ts"],
-  "project": ["src/**", "e2e/**", "scripts/**"],
+  "entry": ["e2e/*.spec.ts", "scripts/*.ts", "worker/service-worker.ts"],
+  "project": ["src/**", "e2e/**", "scripts/**", "worker/**"],
   "ignoreBinaries": ["openssl"]
 }

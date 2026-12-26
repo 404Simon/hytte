@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { api, ApiError, type Schemas } from "../api/client";
-import { signedIn } from "../session";
+import { startSession } from "../session";
 import { useLanguage, useTexts } from "../texts";
 import { Button } from "../ui/button";
 import { Field } from "../ui/field";
@@ -73,17 +73,18 @@ function RegisterForm({ invite }: { invite: Invite }) {
   const { account, invites } = useTexts();
   const language = useLanguage();
 
-  async function register(values: FormData) {
-    const { data } = await api.POST("/invites/accept", {
-      body: {
-        token: invite.token,
-        email: text(values, "email"),
-        name: text(values, "name"),
-        password: text(values, "newPassword"),
-        language,
-      },
-    });
-    signedIn(data?.user);
+  function register(values: FormData) {
+    return startSession(
+      api.POST("/invites/accept", {
+        body: {
+          token: invite.token,
+          email: text(values, "email"),
+          name: text(values, "name"),
+          password: text(values, "newPassword"),
+          language,
+        },
+      }),
+    );
   }
 
   return (

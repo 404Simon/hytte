@@ -77,5 +77,11 @@
     "offline": "Hytte erreicht den Server nicht. Prüfe deine Verbindung und versuche es noch einmal.",
     "tooManyAttempts": "Zu viele Versuche. Warte eine Minute und versuche es noch einmal.",
     "unexpected": "Das hat nicht geklappt. Bitte versuche es noch einmal."
+  },
+  "projects": {
+    "personal": "Persönlich"
+  },
+  "connection": {
+    "offline": "Offline. Du siehst deine letzte Kopie."
   }
 }

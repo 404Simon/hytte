@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: ProjectId\", name AS \"kind: Name\", role AS \"role: ProjectRole\"\n           FROM projects JOIN project_members ON project_id = id\n           WHERE user_id = ? ORDER BY name COLLATE NOCASE, id",
+  "query": "SELECT id AS \"id: ProjectId\", name AS \"kind: Name\", role AS \"role: ProjectRole\",\n                  revision\n           FROM projects JOIN project_members ON project_id = id\n           WHERE user_id = ? ORDER BY name COLLATE NOCASE, id",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "role"
           }
         }
+      },
+      {
+        "name": "revision",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "revision"
+          }
+        }
       }
     ],
     "parameters": {
@@ -43,8 +54,9 @@
     "nullable": [
       false,
       true,
+      false,
       false
     ]
   },
-  "hash": "ccac9b11f13e1b8c4261315333dfc41bf3bc2285b99943490a9e3dec6b1d4785"
+  "hash": "f612ad15c98acf500d5de5988a082c81dab45e2d6fbf35cfea381cd1b0b982f7"
 }

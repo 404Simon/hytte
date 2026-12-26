@@ -252,6 +252,7 @@ async fn accept(
     members::insert(&mut tx, invite.project_id, session.user.id, invite.role).await?;
     tx.commit().await?;
     live.inbox_changed(session.user.id);
+    live.projects_changed([session.user.id]);
     Ok(StatusCode::NO_CONTENT)
 }
 

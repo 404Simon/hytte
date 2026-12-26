@@ -55,6 +55,7 @@ impl Change {
 #[derive(Clone, Copy)]
 pub enum Signal {
     Project(ProjectId),
+    Projects(UserId),
     Inbox(UserId),
     Shutdown,
 }
@@ -81,6 +82,12 @@ impl Live {
             self.send(Signal::Project(project_id));
         }
         Ok(())
+    }
+
+    pub fn projects_changed(&self, user_ids: impl IntoIterator<Item = UserId>) {
+        for user_id in user_ids {
+            self.send(Signal::Projects(user_id));
+        }
     }
 
     pub fn inbox_changed(&self, user_id: UserId) {
