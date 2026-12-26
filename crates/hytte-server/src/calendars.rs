@@ -5,12 +5,12 @@ use axum::http::StatusCode;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
+use sqlx::{SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::session::Session;
-use crate::changes::{Item, Live};
+use crate::changes::{Change, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::{ProjectId, ProjectRole, require_role};
@@ -37,7 +37,13 @@ pub fn router() -> Router<AppState> {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
-pub struct CalendarId(pub Uuid);
+pub struct CalendarId(Uuid);
+
+impl From<CalendarId> for Uuid {
+    fn from(CalendarId(id): CalendarId) -> Self {
+        id
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(try_from = "String")]
@@ -126,7 +132,7 @@ async fn create(
     )
     .execute(&mut *tx)
     .await?;
-    live.commit(tx, &[(project_id, Item::Calendar(id))]).await?;
+    live.commit(tx, &[Change::updated(project_id, id)]).await?;
     Ok((
         StatusCode::CREATED,
         Json(Calendar {
@@ -160,7 +166,7 @@ async fn replace(
     if replaced.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    live.commit(tx, &[(project_id, Item::Calendar(id))]).await?;
+    live.commit(tx, &[Change::updated(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -183,8 +189,7 @@ async fn remove(
     if removed.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    live.commit(tx, &[(project_id, Item::Removed(id.0))])
-        .await?;
+    live.commit(tx, &[Change::removed(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -207,8 +212,17 @@ async fn restore(
     if restored.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    live.commit(tx, &[(project_id, Item::RestoredCalendar(id))])
-        .await?;
+    let event_ids = sqlx::query_scalar!(
+        r#"SELECT id AS "id: Uuid" FROM live_events WHERE calendar_id = ?"#,
+        id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let changes: Vec<_> = std::iter::once(id.into())
+        .chain(event_ids)
+        .map(|item_id: Uuid| Change::updated(project_id, item_id))
+        .collect();
+    live.commit(tx, &changes).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -235,7 +249,7 @@ async fn personalize(
     if saved.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    live.commit(tx, &[(project_id, Item::Calendar(id))]).await?;
+    live.commit(tx, &[Change::updated(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -251,8 +265,9 @@ pub async fn changed_since(
         r#"SELECT id AS "id: CalendarId", name AS "name: Name", color AS "color: Color",
                   coalesce(preferences, ?) AS "preferences!: types::Json<Preferences>"
            FROM live_calendars
+           JOIN item_revisions ON item_id = id AND item_revisions.project_id = live_calendars.project_id
            LEFT JOIN calendar_preferences ON calendar_id = id AND user_id = ?
-           WHERE project_id = ? AND revision > ?
+           WHERE live_calendars.project_id = ? AND revision > ?
            ORDER BY name COLLATE NOCASE, id"#,
         defaults,
         user_id,
@@ -261,21 +276,6 @@ pub async fn changed_since(
     )
     .fetch_all(db)
     .await
-}
-
-pub async fn set_revision(
-    db: &mut SqliteConnection,
-    id: CalendarId,
-    revision: i64,
-) -> sqlx::Result<()> {
-    sqlx::query!(
-        "UPDATE calendars SET revision = ? WHERE id = ?",
-        revision,
-        id
-    )
-    .execute(db)
-    .await?;
-    Ok(())
 }
 
 pub async fn require_calendar(

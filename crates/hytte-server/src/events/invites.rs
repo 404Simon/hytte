@@ -2,8 +2,9 @@ use hytte_core::{Date, Schedule};
 use serde::Serialize;
 use sqlx::{SqliteConnection, types};
 
-use super::yesterday;
-use crate::events::{Changes, EventId, Title};
+use super::exceptions::Changes;
+use super::text::Title;
+use super::{EventId, yesterday};
 use crate::projects::ProjectId;
 use crate::users::{Name, UserId};
 
@@ -18,7 +19,7 @@ pub struct EventInvite {
     invited_by: Option<Name>,
 }
 
-pub async fn unanswered_by(
+pub async fn unanswered_invites(
     db: &mut SqliteConnection,
     user_id: UserId,
 ) -> anyhow::Result<Vec<EventInvite>> {

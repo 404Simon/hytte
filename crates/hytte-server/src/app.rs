@@ -12,7 +12,7 @@ use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
 use crate::client_ip::TrustedProxies;
 use crate::mail::Mailer;
-use crate::{calendars, changes, events, inbox, invites, projects, settings, trash, users};
+use crate::{calendars, events, feed, inbox, invites, projects, settings, trash, users};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
@@ -28,7 +28,7 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .merge(auth::router())
         .merge(calendars::router())
-        .merge(changes::router())
+        .merge(feed::router())
         .merge(events::router())
         .merge(inbox::router())
         .merge(invites::router())

@@ -7,6 +7,7 @@ mod config;
 mod db;
 mod error;
 mod events;
+mod feed;
 mod inbox;
 mod invites;
 mod mail;

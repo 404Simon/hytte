@@ -7,7 +7,7 @@ use sqlx::{SqliteConnection, SqlitePool, types};
 use super::{EventId, require_event};
 use crate::app::AppState;
 use crate::auth::session::Session;
-use crate::changes::{Item, Live};
+use crate::changes::{Change, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::ProjectRole;
@@ -35,7 +35,7 @@ async fn replace(
     )
     .execute(&mut *tx)
     .await?;
-    live.commit(tx, &[(project_id, Item::Event(id))]).await?;
+    live.commit(tx, &[Change::updated(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -54,7 +54,7 @@ async fn reset(
     )
     .execute(&mut *tx)
     .await?;
-    live.commit(tx, &[(project_id, Item::Event(id))]).await?;
+    live.commit(tx, &[Change::updated(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

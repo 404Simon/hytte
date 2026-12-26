@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO item_revisions (project_id, item_id, revision, removed)\n             VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "fc20a346f40abca7b0c1f9c372e1d913f81f0cd8adadae66fd124ce00c8448a4"
+}

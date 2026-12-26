@@ -3,8 +3,11 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
-use super::yesterday;
-use crate::events::{Answer, Changes, EventId, Location, Title, date_key, is_for};
+use super::answers::Answer;
+use super::audience::{date_key, is_for};
+use super::exceptions::Changes;
+use super::text::{Location, Title};
+use super::{EventId, yesterday};
 use crate::projects::ProjectId;
 use crate::users::{Name, UserId};
 
@@ -46,7 +49,7 @@ struct Details {
     location: Location,
 }
 
-pub async fn list(db: impl SqliteExecutor<'_>, user_id: UserId) -> sqlx::Result<Vec<News>> {
+pub async fn list_news(db: impl SqliteExecutor<'_>, user_id: UserId) -> sqlx::Result<Vec<News>> {
     sqlx::query_as!(
         News,
         r#"SELECT news.id AS "id: NewsId", event_id AS "event_id: EventId",
@@ -67,7 +70,7 @@ pub async fn list(db: impl SqliteExecutor<'_>, user_id: UserId) -> sqlx::Result<
     .await
 }
 
-pub async fn mark_read(db: &SqlitePool, user_id: UserId, until: NewsId) -> sqlx::Result<()> {
+pub async fn mark_news_read(db: &SqlitePool, user_id: UserId, until: NewsId) -> sqlx::Result<()> {
     sqlx::query!(
         "UPDATE news SET read_at = unixepoch() WHERE user_id = ? AND id <= ? AND read_at IS NULL",
         user_id,
@@ -78,7 +81,7 @@ pub async fn mark_read(db: &SqlitePool, user_id: UserId, until: NewsId) -> sqlx:
     Ok(())
 }
 
-pub async fn purge_read(db: &SqlitePool) -> sqlx::Result<()> {
+pub async fn purge_read_news(db: &SqlitePool) -> sqlx::Result<()> {
     sqlx::query!("DELETE FROM news WHERE read_at <= unixepoch('now', '-90 days')")
         .execute(db)
         .await?;

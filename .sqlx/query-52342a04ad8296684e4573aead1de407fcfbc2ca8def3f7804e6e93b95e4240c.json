@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: CalendarId\", name AS \"name: Name\", color AS \"color: Color\",\n                  coalesce(preferences, ?) AS \"preferences!: types::Json<Preferences>\"\n           FROM live_calendars\n           LEFT JOIN calendar_preferences ON calendar_id = id AND user_id = ?\n           WHERE project_id = ? AND revision > ?\n           ORDER BY name COLLATE NOCASE, id",
+  "query": "SELECT id AS \"id: CalendarId\", name AS \"name: Name\", color AS \"color: Color\",\n                  coalesce(preferences, ?) AS \"preferences!: types::Json<Preferences>\"\n           FROM live_calendars\n           JOIN item_revisions ON item_id = id AND item_revisions.project_id = live_calendars.project_id\n           LEFT JOIN calendar_preferences ON calendar_id = id AND user_id = ?\n           WHERE live_calendars.project_id = ? AND revision > ?\n           ORDER BY name COLLATE NOCASE, id",
   "describe": {
     "columns": [
       {
@@ -53,5 +53,5 @@
       true
     ]
   },
-  "hash": "3367927bac7508cd2ed8f6a72a6b760fba213a63d1e20e4d7364c950d0bf1474"
+  "hash": "52342a04ad8296684e4573aead1de407fcfbc2ca8def3f7804e6e93b95e4240c"
 }

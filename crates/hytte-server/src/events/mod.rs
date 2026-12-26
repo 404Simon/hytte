@@ -1,7 +1,11 @@
+mod answers;
+mod audience;
+mod edit;
 mod exceptions;
 mod feed;
+mod invites;
+mod news;
 mod occurrences;
-mod people;
 mod reminders;
 mod text;
 
@@ -14,19 +18,19 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
-pub use self::exceptions::Changes;
-pub use self::feed::{SyncedEvent, changed_since, set_revision, set_revision_in};
-use self::people::Audience;
-pub use self::people::{Answer, date_key, is_for};
-use self::text::Description;
-pub use self::text::{Location, Title};
+use self::audience::{Audience, set_audience};
+use self::edit::Edit;
+pub use self::feed::{SyncedEvent, changed_since};
+pub use self::invites::{EventInvite, unanswered_invites};
+pub use self::news::{News, NewsId, list_news, mark_news_read, purge_read_news};
+pub use self::text::Title;
+use self::text::{Description, Location};
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::calendars::{CalendarId, require_calendar};
-use crate::changes::{Item, Live};
+use crate::changes::{Change, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
-use crate::inbox::{self, Watch};
 use crate::projects::{ProjectId, ProjectRole};
 use crate::users::User;
 
@@ -38,14 +42,20 @@ pub fn router() -> Router<AppState> {
         .route("/events/{id}/split", post(split))
         .merge(exceptions::router())
         .merge(occurrences::router())
-        .merge(people::router())
+        .merge(answers::router())
         .merge(reminders::router())
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
-pub struct EventId(pub Uuid);
+pub struct EventId(Uuid);
+
+impl From<EventId> for Uuid {
+    fn from(EventId(id): EventId) -> Self {
+        id
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -119,7 +129,7 @@ async fn create(
     if created.rows_affected() == 0 {
         return Err(ApiError::Conflict);
     }
-    people::set_audience(
+    set_audience(
         &mut tx,
         event.id,
         None,
@@ -128,7 +138,7 @@ async fn create(
         event.audience,
     )
     .await?;
-    live.commit(tx, &[(project_id, Item::Event(event.id))])
+    live.commit(tx, &[Change::updated(project_id, event.id)])
         .await?;
     Ok(StatusCode::CREATED)
 }
@@ -140,13 +150,12 @@ async fn change(
     Path(id): Path<EventId>,
     Json(changes): Json<ChangeEvent>,
 ) -> Result<StatusCode, ApiError> {
-    let mut tx = begin_write(&db).await?;
-    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
-    let new_project_id = match changes.calendar_id {
-        None => project_id,
-        Some(id) => require_calendar(&mut *tx, id, &session.user, ProjectRole::Editor).await?,
+    let mut edit = Edit::open(&db, &session.user, id, None).await?;
+    let old_project_id = edit.project_id;
+    let project_id = match changes.calendar_id {
+        None => old_project_id,
+        Some(id) => require_calendar(edit.db(), id, &session.user, ProjectRole::Editor).await?,
     };
-    let watch = Watch::start(&mut tx, project_id, id, None).await?;
     sqlx::query!(
         "UPDATE events SET calendar_id = coalesce(?, calendar_id), title = coalesce(?, title),
            description = coalesce(?, description), location = coalesce(?, location)
@@ -157,21 +166,20 @@ async fn change(
         changes.location,
         id
     )
-    .execute(&mut *tx)
+    .execute(edit.db())
     .await?;
     if let Some(schedule) = changes.schedule {
-        exceptions::prune(&mut tx, id, &schedule).await?;
-        set_schedule(&mut tx, id, schedule).await?;
+        exceptions::prune(edit.db(), id, &schedule).await?;
+        set_schedule(edit.db(), id, schedule).await?;
     }
     if let Some(audience) = changes.audience {
-        people::set_audience(&mut tx, id, None, new_project_id, session.user.id, audience).await?;
+        set_audience(edit.db(), id, None, project_id, session.user.id, audience).await?;
     }
-    watch.finish(&mut tx, session.user.id).await?;
-    let arrival = (new_project_id, Item::Event(id));
-    if new_project_id == project_id {
-        live.commit(tx, &[arrival]).await?;
+    let updated = Change::updated(project_id, id);
+    if project_id == old_project_id {
+        edit.save(&live, &[updated]).await?;
     } else {
-        live.commit(tx, &[(project_id, Item::Removed(id.0)), arrival])
+        edit.save(&live, &[Change::removed(old_project_id, id), updated])
             .await?;
     }
     Ok(StatusCode::NO_CONTENT)
@@ -183,18 +191,15 @@ async fn remove(
     State(live): State<Live>,
     Path(id): Path<EventId>,
 ) -> Result<StatusCode, ApiError> {
-    let mut tx = begin_write(&db).await?;
-    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
-    let watch = Watch::start(&mut tx, project_id, id, None).await?;
+    let mut edit = Edit::open(&db, &session.user, id, None).await?;
     sqlx::query!(
         "UPDATE events SET deleted_at = unixepoch() WHERE id = ?",
         id
     )
-    .execute(&mut *tx)
+    .execute(edit.db())
     .await?;
-    watch.finish(&mut tx, session.user.id).await?;
-    live.commit(tx, &[(project_id, Item::Removed(id.0))])
-        .await?;
+    let change = Change::removed(edit.project_id, id);
+    edit.save(&live, &[change]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -215,12 +220,11 @@ async fn restore(
     .ok_or(ApiError::NotFound)?;
     let project_id =
         require_calendar(&mut *tx, calendar_id, &session.user, ProjectRole::Editor).await?;
-    let watch = Watch::start(&mut tx, project_id, id, None).await?;
+    let mut edit = Edit::start(tx, project_id, &session.user, id, None).await?;
     sqlx::query!("UPDATE events SET deleted_at = NULL WHERE id = ?", id)
-        .execute(&mut *tx)
+        .execute(edit.db())
         .await?;
-    watch.finish(&mut tx, session.user.id).await?;
-    live.commit(tx, &[(project_id, Item::Event(id))]).await?;
+    edit.save(&live, &[Change::updated(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -253,12 +257,13 @@ async fn split(
         return Err(ApiError::Conflict);
     }
     exceptions::move_from(&mut tx, id, date, new_id).await?;
-    people::copy(&mut tx, id, date, new_id).await?;
-    inbox::move_from(&mut tx, id, date, new_id).await?;
+    audience::copy(&mut tx, id, date, new_id).await?;
+    answers::copy(&mut tx, id, date, new_id).await?;
+    news::move_from(&mut tx, id, date, new_id).await?;
     reminders::copy(&mut tx, id, new_id).await?;
     set_schedule(&mut tx, id, first).await?;
     set_schedule(&mut tx, new_id, second).await?;
-    let changed = [id, new_id].map(|id| (project_id, Item::Event(id)));
+    let changed = [id, new_id].map(|id| Change::updated(project_id, id));
     live.commit(tx, &changed).await?;
     Ok(StatusCode::CREATED)
 }
@@ -332,4 +337,11 @@ async fn require_event(
         return Err(ApiError::Forbidden);
     }
     Ok(event.project_id)
+}
+
+async fn yesterday(db: impl SqliteExecutor<'_>) -> anyhow::Result<Date> {
+    let date = sqlx::query_scalar!(r#"SELECT date('now', '-1 day') AS "date!: String""#)
+        .fetch_one(db)
+        .await?;
+    Ok(date.parse()?)
 }
