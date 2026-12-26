@@ -1,5 +1,6 @@
 mod app;
 mod auth;
+mod calendars;
 mod client_ip;
 mod config;
 mod db;

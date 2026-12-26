@@ -28,10 +28,10 @@ pub fn router() -> Router<AppState> {
 #[sqlx(transparent)]
 pub struct ProjectId(Uuid);
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
-enum ProjectRole {
+pub enum ProjectRole {
     Viewer,
     Editor,
     Owner,
@@ -170,6 +170,18 @@ pub async fn repair_ownership(db: &mut SqliteConnection) -> sqlx::Result<()> {
         .execute(&mut *db)
         .await?;
     members::replace_missing_owners(db).await
+}
+
+pub async fn require_role(
+    db: &SqlitePool,
+    id: ProjectId,
+    user: &User,
+    minimum: ProjectRole,
+) -> Result<(), ApiError> {
+    match find_visible(db, id, user).await? {
+        (_, Some(role)) if role >= minimum => Ok(()),
+        _ => Err(ApiError::Forbidden),
+    }
 }
 
 async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<Name, ApiError> {

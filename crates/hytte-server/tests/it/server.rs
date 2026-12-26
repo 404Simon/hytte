@@ -63,6 +63,25 @@ impl Server {
             .unwrap()
     }
 
+    pub fn join(&self, project_path: &str, inviter: &str, member: &str, role: &str) {
+        let user: Value = self.me(member).json().unwrap();
+        let invite: Value = self
+            .request(Method::POST, &format!("{project_path}/invites"))
+            .bearer_auth(inviter)
+            .json(&json!({ "email": user["email"], "role": role, "language": "en" }))
+            .send()
+            .unwrap()
+            .json()
+            .unwrap();
+        let id = invite["id"].as_str().unwrap();
+        self.request(Method::POST, &format!("/project-invites/{id}/accept"))
+            .bearer_auth(member)
+            .send()
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+    }
+
     pub fn me(&self, token: &str) -> Response {
         self.request(Method::GET, "/auth/me")
             .bearer_auth(token)
