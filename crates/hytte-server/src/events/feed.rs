@@ -8,6 +8,8 @@ use super::people::{Audience, GivenAnswer};
 use super::text::{Description, Location, Title};
 use crate::calendars::CalendarId;
 use crate::projects::ProjectId;
+use crate::reminders::Reminders;
+use crate::users::UserId;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,12 +23,14 @@ pub struct SyncedEvent {
     exceptions: types::Json<Vec<EventException>>,
     audience: types::Json<Audience>,
     answers: types::Json<Vec<GivenAnswer>>,
+    reminders: Option<types::Json<Reminders>>,
 }
 
 pub async fn changed_since(
     db: impl SqliteExecutor<'_>,
     project_id: ProjectId,
     revision: i64,
+    user_id: UserId,
 ) -> sqlx::Result<Vec<SyncedEvent>> {
     sqlx::query_as!(
         SyncedEvent,
@@ -48,9 +52,14 @@ pub async fn changed_since(
                     ))
                     FROM event_answers JOIN project_members USING (user_id)
                     WHERE event_id = live_events.id AND project_id = live_events.project_id
-                  ) AS "answers!: types::Json<Vec<GivenAnswer>>"
+                  ) AS "answers!: types::Json<Vec<GivenAnswer>>",
+                  (
+                    SELECT reminders FROM event_reminders
+                    WHERE event_id = live_events.id AND user_id = ?
+                  ) AS "reminders: types::Json<Reminders>"
            FROM live_events JOIN exceptions_by_event ON event_id = id
            WHERE project_id = ? AND revision > ? ORDER BY revision"#,
+        user_id,
         project_id,
         revision
     )

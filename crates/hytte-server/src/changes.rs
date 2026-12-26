@@ -151,8 +151,9 @@ async fn list(
     .await?;
     Ok(Json(Changes {
         revision,
-        calendars: calendars::changed_since(&mut *snapshot, project_id, since).await?,
-        events: events::changed_since(&mut *snapshot, project_id, since).await?,
+        calendars: calendars::changed_since(&mut *snapshot, project_id, since, session.user.id)
+            .await?,
+        events: events::changed_since(&mut *snapshot, project_id, since, session.user.id).await?,
         removed,
     }))
 }

@@ -11,6 +11,7 @@ mod invites;
 mod mail;
 mod projects;
 mod public_url;
+mod reminders;
 mod settings;
 mod shutdown;
 mod trash;

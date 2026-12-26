@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO event_reminders (event_id, user_id, reminders) VALUES (?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "2a71191de44a7ceb753e7b52aefbd0dedb7e450864e43c214e095b795aac1dd6"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO event_reminders (event_id, user_id, reminders)\n         SELECT ?, user_id, reminders FROM event_reminders WHERE event_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "913388b251c7e53b4ddcd8f129d9f872bdbe491730cecd36b380455bc2b468c8"
+}

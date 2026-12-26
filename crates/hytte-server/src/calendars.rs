@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -14,7 +14,8 @@ use crate::changes::{Item, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::{ProjectId, ProjectRole, require_role};
-use crate::users::{Name, User};
+use crate::reminders::Reminders;
+use crate::users::{Name, User, UserId};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -26,6 +27,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/projects/{id}/calendars/{calendar_id}/restore",
             post(restore),
+        )
+        .route(
+            "/projects/{id}/calendars/{calendar_id}/preferences",
+            put(personalize),
         )
 }
 
@@ -69,6 +74,20 @@ pub struct Calendar {
     id: CalendarId,
     name: Name,
     color: Color,
+    preferences: types::Json<Preferences>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct Preferences {
+    color: Option<Color>,
+    reminders: DefaultReminders,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DefaultReminders {
+    timed: Reminders,
+    all_day: Reminders,
 }
 
 #[derive(Deserialize)]
@@ -83,7 +102,9 @@ async fn list(
     Path(project_id): Path<ProjectId>,
 ) -> Result<Json<Vec<Calendar>>, ApiError> {
     require_role(&db, project_id, &session.user, ProjectRole::Viewer).await?;
-    Ok(Json(changed_since(&db, project_id, 0).await?))
+    Ok(Json(
+        changed_since(&db, project_id, 0, session.user.id).await?,
+    ))
 }
 
 async fn create(
@@ -106,7 +127,15 @@ async fn create(
     .execute(&mut *tx)
     .await?;
     live.commit(tx, &[(project_id, Item::Calendar(id))]).await?;
-    Ok((StatusCode::CREATED, Json(Calendar { id, name, color })))
+    Ok((
+        StatusCode::CREATED,
+        Json(Calendar {
+            id,
+            name,
+            color,
+            preferences: types::Json::default(),
+        }),
+    ))
 }
 
 async fn replace(
@@ -183,16 +212,50 @@ async fn restore(
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn personalize(
+    session: Session,
+    State(db): State<SqlitePool>,
+    State(live): State<Live>,
+    Path((project_id, id)): Path<(ProjectId, CalendarId)>,
+    Json(preferences): Json<Preferences>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = begin_write(&db).await?;
+    require_role(&mut *tx, project_id, &session.user, ProjectRole::Viewer).await?;
+    let preferences = types::Json(preferences);
+    let saved = sqlx::query!(
+        "INSERT OR REPLACE INTO calendar_preferences (calendar_id, user_id, preferences)
+         SELECT id, ?, ? FROM live_calendars WHERE id = ? AND project_id = ?",
+        session.user.id,
+        preferences,
+        id,
+        project_id
+    )
+    .execute(&mut *tx)
+    .await?;
+    if saved.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    live.commit(tx, &[(project_id, Item::Calendar(id))]).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn changed_since(
     db: impl SqliteExecutor<'_>,
     project_id: ProjectId,
     revision: i64,
+    user_id: UserId,
 ) -> sqlx::Result<Vec<Calendar>> {
+    let defaults = types::Json(Preferences::default());
     sqlx::query_as!(
         Calendar,
-        r#"SELECT id AS "id: CalendarId", name AS "name: Name", color AS "color: Color"
-           FROM live_calendars WHERE project_id = ? AND revision > ?
+        r#"SELECT id AS "id: CalendarId", name AS "name: Name", color AS "color: Color",
+                  coalesce(preferences, ?) AS "preferences!: types::Json<Preferences>"
+           FROM live_calendars
+           LEFT JOIN calendar_preferences ON calendar_id = id AND user_id = ?
+           WHERE project_id = ? AND revision > ?
            ORDER BY name COLLATE NOCASE, id"#,
+        defaults,
+        user_id,
         project_id,
         revision
     )

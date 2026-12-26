@@ -39,6 +39,10 @@ impl Band {
     }
 }
 
+pub fn no_preferences() -> Value {
+    json!({ "color": null, "reminders": { "timed": [], "allDay": [] } })
+}
+
 #[test]
 fn owners_and_editors_manage_calendars() {
     let band = Band::new();
@@ -50,7 +54,10 @@ fn owners_and_editors_manage_calendars() {
         let gigs: Value = created.json().unwrap();
         assert_eq!(
             gigs,
-            json!({ "id": gigs["id"], "name": "Gigs", "color": "#d50000" })
+            json!({
+                "id": gigs["id"], "name": "Gigs", "color": "#d50000",
+                "preferences": no_preferences()
+            })
         );
         assert_eq!(band.calendars(), json!([gigs]));
 
@@ -61,7 +68,10 @@ fn owners_and_editors_manage_calendars() {
         );
         assert_eq!(
             band.calendars(),
-            json!([{ "id": gigs["id"], "name": "Concerts", "color": "#33b679" }])
+            json!([{
+                "id": gigs["id"], "name": "Concerts", "color": "#33b679",
+                "preferences": no_preferences()
+            }])
         );
 
         assert_eq!(band.remove(token, &path), StatusCode::NO_CONTENT);

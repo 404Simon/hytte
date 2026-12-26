@@ -2,6 +2,7 @@ mod exceptions;
 mod feed;
 mod occurrences;
 mod people;
+mod reminders;
 mod text;
 
 use axum::extract::{Path, State};
@@ -35,6 +36,7 @@ pub fn router() -> Router<AppState> {
         .merge(exceptions::router())
         .merge(occurrences::router())
         .merge(people::router())
+        .merge(reminders::router())
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
@@ -230,6 +232,7 @@ async fn split(
     }
     exceptions::move_from(&mut tx, id, date, new_id).await?;
     people::copy(&mut tx, id, date, new_id).await?;
+    reminders::copy(&mut tx, id, new_id).await?;
     set_schedule(&mut tx, id, first).await?;
     set_schedule(&mut tx, new_id, second).await?;
     let changed = [id, new_id].map(|id| (project_id, Item::Event(id)));

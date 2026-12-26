@@ -10,7 +10,7 @@ impl Band {
         user["id"].clone()
     }
 
-    fn synced(&self, event: &Event) -> Value {
+    pub fn synced(&self, event: &Event) -> Value {
         let changes = self.changes(&self.path, &json!(0));
         let events = changes["events"].as_array().unwrap();
         events
