@@ -1,14 +1,12 @@
 use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 
+use super::token::{self, Token};
 use crate::app::AppState;
 use crate::error::ApiError;
-use crate::users::{Email, Role, User, UserId};
+use crate::users::{Email, Name, Role, User, UserId};
 
 pub struct Session {
     pub user: User,
@@ -28,15 +26,15 @@ impl FromRequestParts<AppState> for Session {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        let token = parts
+        let secret = parts
             .headers
             .get(AUTHORIZATION)
             .and_then(|value| value.to_str().ok()?.strip_prefix("Bearer "))
             .ok_or(ApiError::Unauthorized)?;
-        let token_hash = hash(token);
+        let token_hash = token::hash(secret);
         let user = sqlx::query_as!(
             User,
-            r#"SELECT id AS "id: UserId", email AS "email: Email", name, role AS "role: Role"
+            r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role"
                FROM sessions JOIN users ON users.id = user_id WHERE token_hash = ?"#,
             token_hash
         )
@@ -47,21 +45,28 @@ impl FromRequestParts<AppState> for Session {
     }
 }
 
+pub struct AdminSession;
+
+impl FromRequestParts<AppState> for AdminSession {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        let session = Session::from_request_parts(parts, state).await?;
+        match session.user.role {
+            Role::Admin => Ok(Self),
+            Role::Member => Err(ApiError::Forbidden),
+        }
+    }
+}
+
 pub async fn create(db: &SqlitePool, user_id: UserId) -> anyhow::Result<String> {
-    let mut secret = [0; 32];
-    getrandom::fill(&mut secret)?;
-    let token = URL_SAFE_NO_PAD.encode(secret);
-    let token_hash = hash(&token);
+    let token = Token::generate()?;
     sqlx::query!(
         "INSERT INTO sessions (token_hash, user_id) VALUES (?, ?)",
-        token_hash,
+        token.hash,
         user_id
     )
     .execute(db)
     .await?;
-    Ok(token)
-}
-
-fn hash(token: &str) -> Vec<u8> {
-    Sha256::digest(token).to_vec()
+    Ok(token.secret)
 }

@@ -1,0 +1,5 @@
+CREATE TABLE invites (
+  id BLOB PRIMARY KEY,
+  token_hash BLOB NOT NULL UNIQUE,
+  expires_at INTEGER NOT NULL
+) STRICT;

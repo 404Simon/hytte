@@ -4,24 +4,20 @@ use std::sync::LazyLock;
 use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{Error, PasswordHasher, PasswordVerifier};
+use serde::Deserialize;
 use tokio::task::spawn_blocking;
 
 const MIN_LENGTH: usize = 10;
 
 static NOBODY: LazyLock<Result<String, Error>> = LazyLock::new(|| hash("nobody"));
 
+#[derive(Deserialize)]
+#[serde(try_from = "String")]
 pub struct NewPassword(String);
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("a password needs at least {MIN_LENGTH} characters")]
 pub struct TooShort;
-
-impl std::fmt::Display for TooShort {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "a password needs at least {MIN_LENGTH} characters")
-    }
-}
-
-impl std::error::Error for TooShort {}
 
 impl FromStr for NewPassword {
     type Err = TooShort;
@@ -31,6 +27,14 @@ impl FromStr for NewPassword {
             return Err(TooShort);
         }
         Ok(Self(value.to_owned()))
+    }
+}
+
+impl TryFrom<String> for NewPassword {
+    type Error = TooShort;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 

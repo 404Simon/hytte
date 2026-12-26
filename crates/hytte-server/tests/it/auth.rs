@@ -1,21 +1,8 @@
 use reqwest::blocking::Response;
 use reqwest::{Method, StatusCode};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::server::{EMAIL, PASSWORD, Server, command_with_admin};
-
-fn login(server: &Server, email: &str, password: &str) -> Response {
-    server
-        .request(Method::POST, "/auth/login")
-        .json(&json!({ "email": email, "password": password }))
-        .send()
-        .unwrap()
-}
-
-fn token(server: &Server) -> String {
-    let body: Value = login(server, EMAIL, PASSWORD).json().unwrap();
-    body["token"].as_str().unwrap().to_owned()
-}
 
 fn me(server: &Server, token: &str) -> Response {
     server
@@ -30,7 +17,7 @@ fn logs_in_the_first_admin() {
     let dir = tempfile::tempdir().unwrap();
     let server = Server::start(&mut command_with_admin(dir.path()));
 
-    let response = login(&server, "Ada@Example.org", PASSWORD);
+    let response = server.login("Ada@Example.org", PASSWORD);
 
     assert_eq!(response.status(), StatusCode::OK);
     let body: Value = response.json().unwrap();
@@ -48,7 +35,7 @@ fn rejects_wrong_credentials() {
 
     for (email, password) in [(EMAIL, "wrong horse"), ("bob@example.org", PASSWORD)] {
         assert_eq!(
-            login(&server, email, password).status(),
+            server.login(email, password).status(),
             StatusCode::UNAUTHORIZED
         );
     }
@@ -61,7 +48,7 @@ fn rejects_wrong_credentials() {
 fn logs_out_one_session() {
     let dir = tempfile::tempdir().unwrap();
     let server = Server::start(&mut command_with_admin(dir.path()));
-    let (phone, laptop) = (token(&server), token(&server));
+    let (phone, laptop) = (server.token(EMAIL, PASSWORD), server.token(EMAIL, PASSWORD));
 
     let response = server
         .request(Method::POST, "/auth/logout")
@@ -78,7 +65,7 @@ fn logs_out_one_session() {
 fn keeps_accounts_and_sessions_across_restarts() {
     let dir = tempfile::tempdir().unwrap();
     let server = Server::start(&mut command_with_admin(dir.path()));
-    let token = token(&server);
+    let token = server.token(EMAIL, PASSWORD);
     server.terminate();
 
     let server = Server::start(
@@ -86,9 +73,9 @@ fn keeps_accounts_and_sessions_across_restarts() {
     );
 
     assert_eq!(me(&server, &token).status(), StatusCode::OK);
-    assert_eq!(login(&server, EMAIL, PASSWORD).status(), StatusCode::OK);
+    assert_eq!(server.login(EMAIL, PASSWORD).status(), StatusCode::OK);
     assert_eq!(
-        login(&server, EMAIL, "another password").status(),
+        server.login(EMAIL, "another password").status(),
         StatusCode::UNAUTHORIZED
     );
 }

@@ -10,6 +10,7 @@ use tower_http::trace::TraceLayer;
 use crate::auth;
 use crate::auth::limit::LoginLimit;
 use crate::client_ip::TrustedProxies;
+use crate::{invites, users};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
@@ -21,7 +22,9 @@ pub struct AppState {
 pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/healthz", get(healthz))
-        .merge(auth::router());
+        .merge(auth::router())
+        .merge(invites::router())
+        .merge(users::router());
     Router::new()
         .nest("/api/v1", api)
         .layer(TraceLayer::new_for_http())
