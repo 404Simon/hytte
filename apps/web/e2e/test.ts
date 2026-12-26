@@ -1,6 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { test as base, expect } from "@playwright/test";
 
+import { newClient } from "./people";
+
 export { expect };
 
 const EXPECTED = /^Failed to load resource/;
@@ -21,6 +23,7 @@ export const test = base.extend({
         problems.push(message.text());
       }
     });
+    await page.setExtraHTTPHeaders(newClient());
     await provide(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.evaluate(settleAnimations);

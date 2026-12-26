@@ -1,0 +1,91 @@
+import { api } from "../api/client";
+import { logOut, signedIn, type User } from "../session";
+import { type Language, useTexts } from "../texts";
+import { useTheme } from "../theme";
+import { Button } from "../ui/button";
+import { Choice } from "../ui/choice";
+import { ErrorText } from "../ui/error-text";
+import { Field } from "../ui/field";
+import { Form, text } from "../ui/form";
+import { NewPasswordField } from "../ui/new-password";
+import { Column, Page, Section } from "../ui/page";
+import { useAction } from "../ui/use-action";
+
+const LANGUAGES: Record<Language, string> = { de: "Deutsch", en: "English" };
+
+export function SettingsPage({ user }: { user: User }) {
+  const { account, settings } = useTexts();
+  const { theme } = useTheme();
+  const { run, pending, error } = useAction();
+
+  async function changeLanguage(language: Language) {
+    await api.PATCH("/auth/me", { body: { language } });
+    signedIn({ ...user, language });
+  }
+
+  return (
+    <Page title={settings.title}>
+      <Column>
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold">{user.name}</p>
+            <p className="truncate text-soft">{user.email}</p>
+          </div>
+          <Button look="quiet" disabled={pending} onClick={() => run(logOut)}>
+            {account.logOut}
+          </Button>
+        </div>
+        <div className="grid gap-5">
+          <Choice
+            label={settings.language}
+            options={LANGUAGES}
+            value={user.language}
+            onChange={(language) => run(() => changeLanguage(language))}
+          />
+          <Choice
+            label={settings.appearance}
+            options={settings.themes}
+            value={theme}
+            onChange={(next) => useTheme.setState({ theme: next })}
+          />
+          <ErrorText>{error}</ErrorText>
+        </div>
+      </Column>
+      <Column>
+        <Section title={settings.changePassword}>
+          <ChangePasswordForm />
+        </Section>
+      </Column>
+    </Page>
+  );
+}
+
+function changePassword(values: FormData) {
+  return api.POST("/auth/password", {
+    body: {
+      currentPassword: text(values, "currentPassword"),
+      newPassword: text(values, "newPassword"),
+    },
+  });
+}
+
+function ChangePasswordForm() {
+  const { account, settings } = useTexts();
+  return (
+    <Form
+      submit={changePassword}
+      messages={{ 403: settings.wrongPassword }}
+      label={account.savePassword}
+      done={settings.passwordChanged}
+    >
+      <Field
+        label={settings.currentPassword}
+        name="currentPassword"
+        type="password"
+        autoComplete="current-password"
+        required
+      />
+      <NewPasswordField label={account.newPassword} />
+    </Form>
+  );
+}

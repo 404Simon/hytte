@@ -19,17 +19,63 @@
   },
   "login": {
     "title": "Come on in",
-    "email": "Email",
-    "password": "Password",
     "submit": "Log in",
+    "forgot": "Forgot your password?",
     "wrong": "The email or password is wrong."
   },
   "account": {
+    "email": "Email",
+    "name": "Name",
+    "password": "Password",
+    "newPassword": "New password",
+    "passwordHint": "At least 10 characters",
+    "savePassword": "Save password",
     "logOut": "Log out"
   },
+  "forgotPassword": {
+    "title": "Forgot your password?",
+    "submit": "Send link",
+    "sent": "If that email has an account, a link is on its way.",
+    "mailDisabled": "This server can't send email. Ask your admin for a link."
+  },
+  "resetPassword": {
+    "title": "Choose a new password",
+    "expired": "This link no longer works. Ask for a new one."
+  },
+  "invites": {
+    "app": "Welcome to Hytte",
+    "project": "You're invited to join {project}",
+    "projectBy": "{inviter} invited you to join {project}",
+    "haveAccount": "Do you already have an account?",
+    "logIn": "Log in",
+    "orRegister": "Or create a new one:",
+    "register": "Create account",
+    "emailTaken": "This email already has an account. Log in instead.",
+    "expired": "This invite no longer works",
+    "askAgain": "Invites expire after seven days. Ask for a new one.",
+    "accept": "Accept",
+    "decline": "Decline"
+  },
+  "settings": {
+    "title": "Settings",
+    "back": "Back to the calendar",
+    "language": "Language",
+    "appearance": "Appearance",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "wrongPassword": "Your current password is wrong.",
+    "passwordChanged": "Your password is changed. Other devices are logged out."
+  },
   "errors": {
+    "title": "That didn't work",
+    "retry": "Try again",
     "offline": "Hytte can't reach the server. Check your connection and try again.",
-    "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+    "tooManyAttempts": "Too many attempts. Wait a minute and try again.",
     "unexpected": "Something went wrong. Please try again."
   }
 }

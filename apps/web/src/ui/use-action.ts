@@ -1,28 +1,27 @@
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
 import { ApiError, OfflineError } from "../api/client";
 import { type Texts, useTexts } from "../texts";
 
-type Messages = Partial<Record<number, string>>;
+export type Messages = Partial<Record<number, string>>;
 
-export function useSubmit(submit: (values: FormData) => Promise<void>, messages: Messages = {}) {
+export function useAction(messages: Messages = {}) {
   const texts = useTexts();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function run(action: () => Promise<unknown>) {
     setPending(true);
     setError(undefined);
-    submit(new FormData(event.currentTarget))
+    action()
       .catch((failure: unknown) => setError(explain(failure, messages, texts)))
       .finally(() => setPending(false));
   }
 
-  return { onSubmit, pending, error };
+  return { run, pending, error };
 }
 
-function explain(failure: unknown, messages: Messages, texts: Texts): string {
+export function explain(failure: unknown, messages: Messages, texts: Texts): string {
   if (failure instanceof OfflineError) return texts.errors.offline;
   if (!(failure instanceof ApiError)) return texts.errors.unexpected;
   if (failure.status === 429) return texts.errors.tooManyAttempts;

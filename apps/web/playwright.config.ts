@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { ADMIN } from "./e2e/admin";
+import { ADMIN } from "./e2e/people";
 
 const PORT = "4810";
 const HTTPS_PORT = "4812";
@@ -11,7 +11,12 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: CI,
-  use: { baseURL: `http://localhost:${PORT}`, locale: "en-GB", trace: "retain-on-failure" },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    locale: "en-GB",
+    trace: "retain-on-failure",
+    actionTimeout: 5000,
+  },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 1000 } } },
     { name: "fold", use: { viewport: { width: 852, height: 883 }, hasTouch: true } },
@@ -34,6 +39,7 @@ export default defineConfig({
         HYTTE_BIND: `127.0.0.1:${PORT}`,
         HYTTE_DATA_DIR: DATA_DIR,
         HYTTE_WEB_DIR: "dist",
+        HYTTE_TRUSTED_PROXIES: "127.0.0.1/32",
         HYTTE_ADMIN_EMAIL: ADMIN.email,
         HYTTE_ADMIN_PASSWORD: ADMIN.password,
       },

@@ -20,3 +20,7 @@ export function useLanguage(): Language {
 export function useTexts(): Texts {
   return TEXTS[useLanguage()];
 }
+
+export function fill(text: string, values: Record<string, string>): string {
+  return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => values[name] ?? placeholder);
+}
