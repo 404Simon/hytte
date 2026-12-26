@@ -79,7 +79,44 @@
     "unexpected": "Das hat nicht geklappt. Bitte versuche es noch einmal."
   },
   "projects": {
-    "personal": "Persönlich"
+    "personal": "Persönlich",
+    "title": "Projekte",
+    "create": "Neues Projekt",
+    "name": "Name",
+    "saved": "Gespeichert",
+    "rename": "Name des Projekts",
+    "manage": "Verwalten",
+    "members": "Mitglieder",
+    "noCalendars": "Dieses Projekt hat noch keinen Kalender.",
+    "invite": "Einladen",
+    "inviteTitle": "Jemanden einladen",
+    "role": "Rolle",
+    "roleOf": "Rolle von {name}",
+    "roles": {
+      "viewer": "Kann ansehen",
+      "editor": "Kann bearbeiten",
+      "owner": "Inhaber"
+    },
+    "invited": "Eingeladen",
+    "revoke": "Zurückziehen",
+    "alreadyIn": "Diese Person ist schon Mitglied oder eingeladen.",
+    "newPeopleBlocked": "Nur der Admin kann Leute ohne Konto einladen.",
+    "mailFailed": "Die E-Mail konnte nicht gesendet werden. Niemand wurde eingeladen.",
+    "linkFor": "{email} hat noch kein Konto. Dieser Link funktioniert einmal und sieben Tage lang.",
+    "willSee": "{email} sieht die Einladung in Hytte.",
+    "remove": "Entfernen",
+    "removeTitle": "{name} entfernen?",
+    "removeText": "Die Termine bleiben im Projekt.",
+    "leave": "Projekt verlassen",
+    "leaveTitle": "{project} verlassen?",
+    "lastOwner": "Ein Projekt braucht einen Inhaber. Mach zuerst jemand anderen zum Inhaber.",
+    "delete": "Projekt löschen",
+    "deleteTitle": "{project} löschen?",
+    "deleteText": "Alle Kalender und Termine werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "trash": "Papierkorb",
+    "trashText": "Gelöschtes bleibt 30 Tage hier.",
+    "trashEmpty": "Der Papierkorb ist leer.",
+    "restore": "Wiederherstellen"
   },
   "connection": {
     "offline": "Offline. Du siehst deine letzte Kopie."
@@ -103,7 +140,12 @@
   },
   "common": {
     "close": "Schließen",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "link": "Link",
+    "copyLink": "Link kopieren",
+    "copied": "Kopiert"
   },
   "event": {
     "guests": "Wer kommt",
@@ -119,7 +161,6 @@
       "none": "Noch keine Antwort"
     },
     "delete": "Löschen",
-    "keep": "Behalten",
     "confirmDelete": "Termin löschen?",
     "deleted": "In den Papierkorb verschoben",
     "scopes": {
@@ -143,5 +184,14 @@
     },
     "until": "bis {day}",
     "times": "{count}-mal"
+  },
+  "calendars": {
+    "title": "Kalender",
+    "create": "Neuer Kalender",
+    "edit": "{calendar} bearbeiten",
+    "name": "Name",
+    "color": "Farbe",
+    "delete": "Kalender löschen",
+    "deleted": "{calendar} in den Papierkorb verschoben"
   }
 }

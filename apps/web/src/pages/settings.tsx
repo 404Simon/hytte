@@ -1,5 +1,6 @@
 import { api } from "../api/client";
 import { change } from "../copy/sync";
+import { ProjectLinks } from "../project/project-links";
 import { logOut, type User } from "../session";
 import { type Language, useTexts } from "../texts";
 import { useTheme } from "../theme";
@@ -19,7 +20,7 @@ function changeLanguage(language: Language) {
 }
 
 export function SettingsPage({ user }: { user: User }) {
-  const { account, settings } = useTexts();
+  const { account, projects, settings } = useTexts();
   const { theme } = useTheme();
   const { run, pending, error } = useAction();
 
@@ -52,6 +53,9 @@ export function SettingsPage({ user }: { user: User }) {
         </div>
       </Column>
       <Column>
+        <Section title={projects.title}>
+          <ProjectLinks />
+        </Section>
         <Section title={settings.changePassword}>
           <ChangePasswordForm />
         </Section>

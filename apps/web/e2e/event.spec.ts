@@ -78,7 +78,7 @@ test("a single event is deleted after a confirmation", async ({ page }) => {
   const sheet = page.getByRole("dialog", { name: "Recording" });
   await sheet.getByRole("button", { name: "Delete" }).click();
   const confirmation = page.getByRole("dialog", { name: "Delete" });
-  await confirmation.getByRole("button", { name: "Keep" }).click();
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
   await expect(confirmation).toBeHidden();
   await sheet.getByRole("button", { name: "Delete" }).click();
   await confirmation.getByRole("button", { name: "Delete" }).click();

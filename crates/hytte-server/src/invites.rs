@@ -19,7 +19,7 @@ use crate::changes::Live;
 use crate::error::ApiError;
 use crate::language::Language;
 use crate::mail::Mailer;
-use crate::projects::{self, invites::ProjectInviteId};
+use crate::projects::{self, ProjectId, invites::ProjectInviteId};
 use crate::users::{self, Email, Name, Role, User};
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -112,6 +112,7 @@ async fn create(
 async fn revoke(
     _: AdminSession,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<InviteId>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = db.begin().await?;
@@ -123,13 +124,16 @@ async fn revoke(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    sqlx::query!(
-        "DELETE FROM project_invites WHERE id = ?",
+    let project_id = sqlx::query_scalar!(
+        r#"DELETE FROM project_invites WHERE id = ? RETURNING project_id AS "project_id: ProjectId""#,
         invite.project_invite_id
     )
-    .execute(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await?;
     tx.commit().await?;
+    if let Some(project_id) = project_id {
+        live.project_changed(project_id);
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

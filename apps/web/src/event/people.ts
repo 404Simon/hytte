@@ -1,22 +1,9 @@
-import { useCallback } from "react";
-
-import { api, required, type Schemas } from "../api/client";
-import type { ProjectId, UserId } from "../api/schema";
+import type { Schemas } from "../api/client";
+import type { UserId } from "../api/schema";
 import type { Occurrence } from "../calendar/occurrences";
-import { useRemote } from "../copy/use-remote";
+import type { Member } from "../project/members";
 
 export type Answer = Schemas["Answer"];
-export type Member = Schemas["Member"];
-
-export function useMembers(projectId: ProjectId) {
-  return useRemote(
-    useCallback(
-      () => required(api.GET("/projects/{id}/members", { params: { path: { id: projectId } } })),
-      [projectId],
-    ),
-  );
-}
-
 export function invited(members: Member[], { event, date }: Occurrence): Member[] {
   const changed = event.exceptions.find((exception) => exception.date === date)?.changes.audience;
   const audience = changed ?? event.audience;

@@ -159,6 +159,7 @@ async fn create(
     if let Some(user_id) = user_id {
         live.inbox_changed(user_id);
     }
+    live.project_changed(project_id);
     let created = CreatedProjectInvite {
         invite: ProjectInvite { id, email, role },
         token: secret,
@@ -211,6 +212,7 @@ async fn revoke(
     if let Some(user_id) = recipient {
         live.inbox_changed(user_id);
     }
+    live.project_changed(project_id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -253,6 +255,7 @@ async fn accept(
     tx.commit().await?;
     live.inbox_changed(session.user.id);
     live.projects_changed([session.user.id]);
+    live.project_changed(invite.project_id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -263,17 +266,17 @@ async fn decline(
     State(live): State<Live>,
     Path(id): Path<ProjectInviteId>,
 ) -> Result<StatusCode, ApiError> {
-    let deleted = sqlx::query!(
-        "DELETE FROM project_invites WHERE id = ? AND user_id = ?",
+    let project_id = sqlx::query_scalar!(
+        r#"DELETE FROM project_invites WHERE id = ? AND user_id = ?
+           RETURNING project_id AS "project_id: ProjectId""#,
         id,
         session.user.id
     )
-    .execute(&db)
-    .await?;
-    if deleted.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
+    .fetch_optional(&db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
     live.inbox_changed(session.user.id);
+    live.project_changed(project_id);
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -4,11 +4,12 @@ import { api } from "../api/client";
 import type { UserId } from "../api/schema";
 import type { Occurrence } from "../calendar/occurrences";
 import { change } from "../copy/sync";
+import { type Member, useMembers } from "../project/members";
 import { useSession } from "../session";
 import { useTexts } from "../texts";
 import { ErrorText } from "../ui/error-text";
 import { useAction } from "../ui/use-action";
-import { type Answer, answerOf, invited, type Member, useMembers } from "./people";
+import { type Answer, answerOf, invited } from "./people";
 
 const ANSWERS: Answer[] = ["yes", "maybe", "no"];
 

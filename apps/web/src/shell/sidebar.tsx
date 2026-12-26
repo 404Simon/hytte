@@ -4,27 +4,33 @@ import { UserRound } from "lucide-react";
 import { MiniMonth } from "../calendar/mini-month";
 import { toggleCalendar, useHiddenCalendars } from "../calendar/hidden-calendars";
 import { tones } from "../calendar/tones";
-import { type Calendar, type Project, useCopy } from "../copy/copy";
+import type { Calendar } from "../copy/copy";
+import { CreateProject } from "../project/create-project";
+import { useProjectName } from "../project/use-project-name";
+import { useSortedProjects } from "../project/use-sorted-projects";
 import { useTexts } from "../texts";
 import { Logo } from "../ui/logo";
 
 export function Sidebar() {
-  const { projects: texts, settings } = useTexts();
-  const projects = useCopy((copy) => copy.projects);
-  const name = (project: Project) => (project.kind === "personal" ? texts.personal : project.name);
-  const sorted = projects.toSorted(
-    (a, b) =>
-      Number(b.kind === "personal") - Number(a.kind === "personal") ||
-      name(a).localeCompare(name(b)),
-  );
+  const { settings } = useTexts();
+  const projects = useSortedProjects();
+  const name = useProjectName();
   return (
     <aside className="flex min-h-0 flex-col gap-6 px-4 py-4 max-desktop:hidden">
       <Logo />
       <MiniMonth />
       <nav className="min-h-0 flex-1 space-y-4 overflow-auto">
-        {sorted.map((project) => (
+        {projects.map((project) => (
           <section key={project.id} aria-label={name(project)}>
-            <h2 className="px-2.5 pb-1.5 text-sm font-bold">{name(project)}</h2>
+            <h2 className="pb-0.5 text-sm font-bold">
+              <Link
+                to="/projects/$id"
+                params={{ id: project.id }}
+                className="block truncate rounded-xl px-2.5 py-1.5 hover:bg-hover aria-[current=page]:bg-hover"
+              >
+                {name(project)}
+              </Link>
+            </h2>
             <ul>
               {project.calendars.map((calendar) => (
                 <CalendarRow key={calendar.id} calendar={calendar} />
@@ -32,6 +38,7 @@ export function Sidebar() {
             </ul>
           </section>
         ))}
+        <CreateProject />
       </nav>
       <Link
         to="/settings"

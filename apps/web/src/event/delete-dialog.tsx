@@ -4,7 +4,7 @@ import type { EventId } from "../api/schema";
 import type { Occurrence } from "../calendar/occurrences";
 import { change } from "../copy/sync";
 import { useTexts } from "../texts";
-import { Button } from "../ui/button";
+import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Dialog } from "../ui/dialog";
 import { ErrorText } from "../ui/error-text";
 import { toast } from "../ui/toast";
@@ -23,31 +23,33 @@ export function DeleteDialog({ open, occurrence, onClose, onDeleted }: Props) {
   const { event: texts } = useTexts();
   const { run, pending, error } = useAction();
 
-  function remove(scope: Scope) {
-    run(async () => {
-      const { send, restore } = deletion(occurrence, scope);
-      await change(send());
-      onClose();
-      onDeleted();
-      toast({ text: texts.deleted, undo: () => change(restore()) });
-    });
+  async function remove(scope: Scope) {
+    const { send, restore } = deletion(occurrence, scope);
+    await change(send());
+    onClose();
+    onDeleted();
+    toast({ text: texts.deleted, undo: () => change(restore()) });
   }
 
+  if (!occurrence.event.schedule.repeat) {
+    return (
+      <ConfirmDialog
+        open={open}
+        onClose={onClose}
+        title={texts.confirmDelete}
+        confirm={texts.delete}
+        onConfirm={() => remove("all")}
+      />
+    );
+  }
   return (
     <Dialog open={open} onClose={onClose} title={texts.confirmDelete}>
       <ErrorText>{error}</ErrorText>
-      {occurrence.event.schedule.repeat ? (
-        <ScopeButtons occurrence={occurrence} disabled={pending} onChoose={remove} />
-      ) : (
-        <div className="grid grid-cols-2 gap-3">
-          <Button look="quiet" onClick={onClose}>
-            {texts.keep}
-          </Button>
-          <Button disabled={pending} onClick={() => remove("all")}>
-            {texts.delete}
-          </Button>
-        </div>
-      )}
+      <ScopeButtons
+        occurrence={occurrence}
+        disabled={pending}
+        onChoose={(scope) => run(() => remove(scope))}
+      />
     </Dialog>
   );
 }

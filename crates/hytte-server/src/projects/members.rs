@@ -82,6 +82,7 @@ async fn change_role(
     }
     commit_with_owner(tx, project_id).await?;
     live.projects_changed([user_id]);
+    live.project_changed(project_id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -108,6 +109,7 @@ async fn remove(
     }
     commit_with_owner(tx, project_id).await?;
     live.projects_changed([user_id]);
+    live.project_changed(project_id);
     Ok(StatusCode::NO_CONTENT)
 }
 
