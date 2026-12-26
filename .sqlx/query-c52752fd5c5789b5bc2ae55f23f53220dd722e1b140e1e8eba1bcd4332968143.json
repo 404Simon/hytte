@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM event_answers WHERE event_id = ?1\n         AND user_id NOT IN (SELECT user_id FROM event_participants WHERE event_id = ?1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "c52752fd5c5789b5bc2ae55f23f53220dd722e1b140e1e8eba1bcd4332968143"
+}

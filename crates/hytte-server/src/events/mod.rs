@@ -1,6 +1,7 @@
 mod exceptions;
 mod feed;
 mod occurrences;
+mod people;
 mod text;
 
 use axum::extract::{Path, State};
@@ -13,6 +14,7 @@ use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
 pub use self::feed::{SyncedEvent, changed_since, set_revision, set_revision_in};
+use self::people::Audience;
 pub use self::text::Title;
 use self::text::{Description, Location};
 use crate::app::AppState;
@@ -32,6 +34,7 @@ pub fn router() -> Router<AppState> {
         .route("/events/{id}/split", post(split))
         .merge(exceptions::router())
         .merge(occurrences::router())
+        .merge(people::router())
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
@@ -50,6 +53,8 @@ struct CreateEvent {
     #[serde(default)]
     location: Location,
     schedule: Schedule,
+    #[serde(default)]
+    audience: Audience,
 }
 
 #[derive(Deserialize)]
@@ -60,6 +65,7 @@ struct ChangeEvent {
     description: Option<Description>,
     location: Option<Location>,
     schedule: Option<Schedule>,
+    audience: Option<Audience>,
 }
 
 #[derive(Deserialize)]
@@ -106,6 +112,7 @@ async fn create(
     if created.rows_affected() == 0 {
         return Err(ApiError::Conflict);
     }
+    people::set_audience(&mut tx, event.id, project_id, event.audience).await?;
     live.commit(tx, &[(project_id, Item::Event(event.id))])
         .await?;
     Ok(StatusCode::CREATED)
@@ -139,6 +146,9 @@ async fn change(
     if let Some(schedule) = changes.schedule {
         exceptions::prune(&mut tx, id, &schedule).await?;
         set_schedule(&mut tx, id, schedule).await?;
+    }
+    if let Some(audience) = changes.audience {
+        people::set_audience(&mut tx, id, new_project_id, audience).await?;
     }
     let arrival = (new_project_id, Item::Event(id));
     if new_project_id == project_id {
@@ -205,8 +215,10 @@ async fn split(
         .ok_or(ApiError::NotFound)?;
     let copied = sqlx::query!(
         "INSERT INTO events
-           (id, calendar_id, title, description, location, schedule, first_day, last_day)
-         SELECT ?, calendar_id, title, description, location, schedule, first_day, last_day
+           (id, calendar_id, title, description, location, schedule, first_day, last_day,
+            for_everyone)
+         SELECT ?, calendar_id, title, description, location, schedule, first_day, last_day,
+                for_everyone
          FROM events WHERE id = ? ON CONFLICT DO NOTHING",
         new_id,
         id
@@ -217,6 +229,7 @@ async fn split(
         return Err(ApiError::Conflict);
     }
     exceptions::move_from(&mut tx, id, date, new_id).await?;
+    people::copy(&mut tx, id, date, new_id).await?;
     set_schedule(&mut tx, id, first).await?;
     set_schedule(&mut tx, new_id, second).await?;
     let changed = [id, new_id].map(|id| (project_id, Item::Event(id)));

@@ -23,7 +23,9 @@ pub fn router() -> Router<AppState> {
         .route("/users/{id}", patch(change_role).delete(remove))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, sqlx::Type)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, sqlx::Type,
+)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct UserId(Uuid);

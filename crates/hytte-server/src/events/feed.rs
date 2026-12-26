@@ -4,6 +4,7 @@ use sqlx::{SqliteConnection, SqliteExecutor, types};
 
 use super::EventId;
 use super::exceptions::EventException;
+use super::people::{Audience, GivenAnswer};
 use super::text::{Description, Location, Title};
 use crate::calendars::CalendarId;
 use crate::projects::ProjectId;
@@ -18,6 +19,8 @@ pub struct SyncedEvent {
     location: Location,
     schedule: types::Json<Schedule>,
     exceptions: types::Json<Vec<EventException>>,
+    audience: types::Json<Audience>,
+    answers: types::Json<Vec<GivenAnswer>>,
 }
 
 pub async fn changed_since(
@@ -30,7 +33,22 @@ pub async fn changed_since(
         r#"SELECT id AS "id: EventId", calendar_id AS "calendar_id: CalendarId",
                   title AS "title: Title", description AS "description: Description",
                   location AS "location: Location", schedule AS "schedule: types::Json<Schedule>",
-                  exceptions AS "exceptions!: types::Json<Vec<EventException>>"
+                  exceptions AS "exceptions!: types::Json<Vec<EventException>>",
+                  iif(for_everyone, json_object('kind', 'everyone'), json_object(
+                    'kind', 'chosen',
+                    'members', json((
+                      SELECT json_group_array(lower(hex(user_id)))
+                      FROM event_participants JOIN project_members USING (user_id)
+                      WHERE event_id = live_events.id AND project_id = live_events.project_id
+                    ))
+                  )) AS "audience!: types::Json<Audience>",
+                  (
+                    SELECT json_group_array(json_object(
+                      'user_id', lower(hex(user_id)), 'date', nullif(date, ''), 'answer', answer
+                    ))
+                    FROM event_answers JOIN project_members USING (user_id)
+                    WHERE event_id = live_events.id AND project_id = live_events.project_id
+                  ) AS "answers!: types::Json<Vec<GivenAnswer>>"
            FROM live_events JOIN exceptions_by_event ON event_id = id
            WHERE project_id = ? AND revision > ? ORDER BY revision"#,
         project_id,
