@@ -96,6 +96,11 @@ impl Moment {
     pub fn timestamp(&self) -> Timestamp {
         timestamp(self.local, &self.zone)
     }
+
+    #[must_use]
+    pub fn seen_from(&self, zone: &Zone) -> DateTime {
+        zone.local(self.timestamp())
+    }
 }
 
 impl TryFrom<Shape> for Span {

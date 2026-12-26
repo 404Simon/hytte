@@ -5,6 +5,8 @@ import { ADMIN } from "./e2e/people";
 const PORT = "4810";
 const HTTPS_PORT = "4812";
 const DATA_DIR = "../../target/e2e";
+const COMPACT = "*.compact.spec.ts";
+const DESKTOP = "*.desktop.spec.ts";
 const CI = process.env["CI"] !== undefined;
 
 export default defineConfig({
@@ -14,15 +16,25 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     locale: "en-GB",
+    timezoneId: "Europe/Berlin",
     trace: "retain-on-failure",
     actionTimeout: 5000,
   },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1440, height: 1000 } } },
-    { name: "fold", use: { viewport: { width: 852, height: 883 }, hasTouch: true } },
-    { name: "phone", use: { viewport: { width: 412, height: 915 }, hasTouch: true } },
+    { name: "desktop", testIgnore: COMPACT, use: { viewport: { width: 1440, height: 1000 } } },
+    {
+      name: "fold",
+      testIgnore: DESKTOP,
+      use: { viewport: { width: 852, height: 883 }, hasTouch: true },
+    },
+    {
+      name: "phone",
+      testIgnore: DESKTOP,
+      use: { viewport: { width: 412, height: 915 }, hasTouch: true },
+    },
     {
       name: "webkit",
+      testIgnore: COMPACT,
       use: {
         ...devices["Desktop Safari"],
         baseURL: `https://localhost:${HTTPS_PORT}`,

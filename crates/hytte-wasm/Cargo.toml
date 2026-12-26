@@ -1,0 +1,20 @@
+[package]
+name = "hytte-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+hytte-core = { path = "../hytte-core", features = ["typescript"] }
+serde = { version = "1.0.230", features = ["derive"] }
+tsify = "0.5.8"
+wasm-bindgen = "0.2"

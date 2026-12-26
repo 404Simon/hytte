@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { Schemas } from "../api/client";
 
 export type Calendar = Schemas["Calendar"];
-type CalendarEvent = Schemas["SyncedEvent"];
+export type CalendarEvent = Schemas["SyncedEvent"];
 export type Inbox = Schemas["Inbox"];
 export type Project = Schemas["Project"] & {
   calendars: Calendar[];

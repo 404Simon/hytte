@@ -3,6 +3,14 @@
 FROM lukemathwalker/cargo-chef:latest-rust-1.100.1-slim-trixie@sha256:155d5eaab858c31da5cb7eb8fcd7f14c9efd084c60f47b46708eb0a13a5b75fe AS rust
 WORKDIR /src
 
+FROM rust AS wasm
+RUN rustup target add wasm32-unknown-unknown
+ADD --checksum=sha256:2de6f571dc0dcaa5e141930310b2ac63be16d93712f74897c110399a16203adf --unpack=true \
+    https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.2/wasm-pack-v0.15.2-x86_64-unknown-linux-musl.tar.gz /opt
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
+RUN /opt/wasm-pack-v0.15.2-x86_64-unknown-linux-musl/wasm-pack build crates/hytte-wasm --profile web --target web --out-dir /out
+
 FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 RUN npm install -g pnpm@10.28.0
 WORKDIR /src/apps/web
@@ -11,6 +19,7 @@ RUN pnpm install --frozen-lockfile
 COPY openapi.json /src/
 COPY locales /src/locales
 COPY apps/web ./
+COPY --from=wasm /out src/wasm
 RUN pnpm generate && pnpm build
 
 FROM rust AS recipe

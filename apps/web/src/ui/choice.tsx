@@ -18,7 +18,7 @@ export function Choice<T extends string>({ label, options, value, onChange }: Pr
         {keysOf(options).map((option) => (
           <label
             key={option}
-            className="flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full px-4 font-bold text-soft transition ease-out has-checked:bg-panel has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-accent"
+            className="relative flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full px-4 font-bold text-soft transition ease-out has-checked:bg-panel has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-accent"
           >
             <input
               type="radio"
