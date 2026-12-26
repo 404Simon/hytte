@@ -45,7 +45,7 @@ fn an_invite_creates_one_member() {
     let invite = invite(&server, &admin);
     assert_eq!(
         open_invites(&server, &admin),
-        json!([{ "id": invite["id"], "expiresAt": invite["expiresAt"] }])
+        json!([{ "id": invite["id"], "email": null, "expiresAt": invite["expiresAt"] }])
     );
 
     let taken = accept(&server, &invite, EMAIL);

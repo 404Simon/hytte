@@ -1,3 +1,4 @@
+use std::fmt::{self, Display, Formatter};
 use std::str::FromStr;
 
 use anyhow::Context;
@@ -31,6 +32,12 @@ pub struct UserId(Uuid);
 #[sqlx(transparent)]
 pub struct Email(String);
 
+impl Email {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 impl FromStr for Email {
     type Err = email_address::Error;
 
@@ -54,8 +61,14 @@ impl TryFrom<String> for Email {
 pub struct Name(String);
 
 #[derive(Debug, thiserror::Error)]
-#[error("a name needs 1 to {} characters", Name::MAX_LENGTH)]
+#[error("a name needs 1 to {} printable characters", Name::MAX_LENGTH)]
 pub struct InvalidName;
+
+impl Display for Name {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 impl Name {
     const MAX_LENGTH: usize = 100;
@@ -66,7 +79,10 @@ impl FromStr for Name {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let name = value.trim();
-        if name.is_empty() || name.chars().count() > Self::MAX_LENGTH {
+        if name.is_empty()
+            || name.chars().count() > Self::MAX_LENGTH
+            || name.contains(char::is_control)
+        {
             return Err(InvalidName);
         }
         Ok(Self(name.to_owned()))
@@ -114,6 +130,15 @@ pub async fn ensure_admin(db: &SqlitePool, admin: Option<FirstAdmin>) -> anyhow:
     let name = email.0.split('@').next().unwrap_or_default().parse()?;
     insert(db, email, name, password.hash().await?, Role::Admin).await?;
     Ok(())
+}
+
+pub async fn exists(db: &SqlitePool, email: &Email) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM users WHERE email = ?) AS "exists: bool""#,
+        email
+    )
+    .fetch_one(db)
+    .await
 }
 
 pub async fn insert(

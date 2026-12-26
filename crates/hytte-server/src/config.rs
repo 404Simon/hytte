@@ -7,6 +7,7 @@ use anyhow::{Context, bail};
 use tracing_subscriber::EnvFilter;
 
 use crate::client_ip::TrustedProxies;
+use crate::mail::MailSettings;
 use crate::users::FirstAdmin;
 
 pub struct Config {
@@ -15,6 +16,7 @@ pub struct Config {
     pub log: EnvFilter,
     pub trusted_proxies: TrustedProxies,
     pub first_admin: Option<FirstAdmin>,
+    pub mail: Option<MailSettings>,
 }
 
 impl Config {
@@ -31,6 +33,19 @@ impl Config {
                 (Some(email), Some(password)) => Some(FirstAdmin { email, password }),
                 (None, None) => None,
                 _ => bail!("set both HYTTE_ADMIN_EMAIL and HYTTE_ADMIN_PASSWORD, or neither"),
+            },
+            mail: match (
+                parse("HYTTE_SMTP_URL")?,
+                parse("HYTTE_MAIL_FROM")?,
+                parse("HYTTE_PUBLIC_URL")?,
+            ) {
+                (Some(server), Some(from), Some(public_url)) => Some(MailSettings {
+                    server,
+                    from,
+                    public_url,
+                }),
+                (None, None, _) => None,
+                _ => bail!("email needs HYTTE_SMTP_URL, HYTTE_MAIL_FROM and HYTTE_PUBLIC_URL"),
             },
         })
     }

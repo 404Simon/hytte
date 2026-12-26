@@ -5,6 +5,8 @@ mod config;
 mod db;
 mod error;
 mod invites;
+mod mail;
+mod public_url;
 mod shutdown;
 mod users;
 
@@ -17,6 +19,7 @@ use tokio::net::TcpListener;
 use crate::app::AppState;
 use crate::auth::limit::LoginLimit;
 use crate::config::Config;
+use crate::mail::Mailer;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -32,6 +35,7 @@ async fn main() -> anyhow::Result<()> {
     let router = app::router(AppState {
         db,
         login_limit: Arc::new(LoginLimit::default()),
+        mailer: config.mail.map(Mailer::new).map(Arc::new),
         trusted_proxies: Arc::new(config.trusted_proxies),
     });
     let service = router.into_make_service_with_connect_info::<SocketAddr>();

@@ -19,6 +19,9 @@ fn refuses_to_start_with_invalid_settings() {
         ("HYTTE_BIND", "nowhere"),
         ("HYTTE_LOG", "hytte=loud"),
         ("HYTTE_TRUSTED_PROXIES", "proxy"),
+        ("HYTTE_SMTP_URL", "mail.example.org"),
+        ("HYTTE_MAIL_FROM", "Hytte"),
+        ("HYTTE_PUBLIC_URL", "hytte.example.org"),
         ("HYTTE_ADMIN_EMAIL", "ada"),
         ("HYTTE_ADMIN_PASSWORD", "too short"),
     ] {

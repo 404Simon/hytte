@@ -13,6 +13,8 @@ pub enum ApiError {
     NotFound,
     Conflict,
     TooManyRequests { retry_after: Duration },
+    MailDisabled,
+    MailFailed(anyhow::Error),
     Internal(anyhow::Error),
 }
 
@@ -53,6 +55,11 @@ impl IntoResponse for ApiError {
             Self::TooManyRequests { retry_after } => {
                 let seconds = retry_after.as_secs() + 1;
                 (StatusCode::TOO_MANY_REQUESTS, [(RETRY_AFTER, seconds)]).into_response()
+            }
+            Self::MailDisabled => StatusCode::NOT_IMPLEMENTED.into_response(),
+            Self::MailFailed(error) => {
+                tracing::error!("send email: {error:#}");
+                StatusCode::BAD_GATEWAY.into_response()
             }
             Self::Internal(error) => {
                 tracing::error!("{error:#}");
