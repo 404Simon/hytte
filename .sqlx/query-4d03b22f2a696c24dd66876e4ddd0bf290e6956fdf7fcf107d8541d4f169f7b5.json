@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE event_exceptions SET event_id = ? WHERE event_id = ? AND date >= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "4d03b22f2a696c24dd66876e4ddd0bf290e6956fdf7fcf107d8541d4f169f7b5"
+}

@@ -5,6 +5,7 @@ mod client_ip;
 mod config;
 mod db;
 mod error;
+mod events;
 mod invites;
 mod mail;
 mod projects;

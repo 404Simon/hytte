@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO events\n           (id, calendar_id, title, description, location, schedule, first_day, last_day)\n         SELECT ?, calendar_id, title, description, location, schedule, first_day, last_day\n         FROM events WHERE id = ? ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "08a4d4036cb3c59da597b0a1acc4639c73c9e92816056943e07d2c4b7710a220"
+}

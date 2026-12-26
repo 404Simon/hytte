@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use anyhow::Context;
-use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
+use sqlx::{SqlitePool, SqliteTransaction};
 
 pub async fn open(data_dir: &Path) -> anyhow::Result<SqlitePool> {
     std::fs::create_dir_all(data_dir).with_context(|| format!("create {}", data_dir.display()))?;
@@ -18,4 +18,8 @@ pub async fn open(data_dir: &Path) -> anyhow::Result<SqlitePool> {
         .with_context(|| format!("open {}", path.display()))?;
     sqlx::migrate!().run(&db).await.context("run migrations")?;
     Ok(db)
+}
+
+pub async fn begin_write(db: &SqlitePool) -> sqlx::Result<SqliteTransaction<'static>> {
+    db.begin_with("BEGIN IMMEDIATE").await
 }

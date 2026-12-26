@@ -5,14 +5,14 @@ use axum::http::StatusCode;
 use axum::routing::{get, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::error::ApiError;
 use crate::projects::{ProjectId, ProjectRole, require_role};
-use crate::users::Name;
+use crate::users::{Name, User};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -26,7 +26,7 @@ pub fn router() -> Router<AppState> {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
-struct CalendarId(Uuid);
+pub struct CalendarId(Uuid);
 
 #[derive(Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(try_from = "String")]
@@ -147,4 +147,27 @@ async fn remove(
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn require_calendar(
+    db: impl SqliteExecutor<'_>,
+    id: CalendarId,
+    user: &User,
+    minimum: ProjectRole,
+) -> Result<ProjectId, ApiError> {
+    let calendar = sqlx::query!(
+        r#"SELECT calendars.project_id AS "project_id: ProjectId", role AS "role: ProjectRole"
+           FROM calendars
+           JOIN project_members ON project_members.project_id = calendars.project_id
+           WHERE id = ? AND user_id = ?"#,
+        id,
+        user.id
+    )
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if calendar.role < minimum {
+        return Err(ApiError::Forbidden);
+    }
+    Ok(calendar.project_id)
 }

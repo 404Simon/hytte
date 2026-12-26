@@ -1,49 +1,10 @@
 use reqwest::blocking::Response;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
-use crate::server::{EMAIL, PASSWORD, Server, command_with_admin};
-
-struct Band {
-    server: Server,
-    admin: String,
-    owner: String,
-    path: String,
-    _dir: TempDir,
-}
+use crate::band::Band;
 
 impl Band {
-    fn new() -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        let server = Server::start(&mut command_with_admin(dir.path()));
-        let admin = server.token(EMAIL, PASSWORD);
-        let owner = sign_up(&server, &admin, "owner@example.org");
-        let path = create_project(&server, &owner, "Band");
-        Self {
-            server,
-            admin,
-            owner,
-            path,
-            _dir: dir,
-        }
-    }
-
-    fn member(&self, role: &str) -> String {
-        let member = sign_up(&self.server, &self.admin, &format!("{role}@example.org"));
-        self.server.join(&self.path, &self.owner, &member, role);
-        member
-    }
-
-    fn send(&self, method: Method, path: &str, token: &str, body: &Value) -> Response {
-        self.server
-            .request(method, path)
-            .bearer_auth(token)
-            .json(body)
-            .send()
-            .unwrap()
-    }
-
     fn list(&self, token: &str) -> Response {
         let path = format!("{}/calendars", self.path);
         self.send(Method::GET, &path, token, &Value::Null)
@@ -76,23 +37,6 @@ impl Band {
             calendar["id"].as_str().unwrap()
         )
     }
-}
-
-fn sign_up(server: &Server, admin: &str, email: &str) -> String {
-    server.add_member(admin, email, PASSWORD);
-    server.token(email, PASSWORD)
-}
-
-fn create_project(server: &Server, owner: &str, name: &str) -> String {
-    let project: Value = server
-        .request(Method::POST, "/projects")
-        .bearer_auth(owner)
-        .json(&json!({ "name": name }))
-        .send()
-        .unwrap()
-        .json()
-        .unwrap();
-    format!("/projects/{}", project["id"].as_str().unwrap())
 }
 
 #[test]
@@ -152,7 +96,7 @@ fn viewers_only_see_calendars() {
 #[test]
 fn calendars_are_private_to_the_project() {
     let band = Band::new();
-    let outsider = sign_up(&band.server, &band.admin, "outsider@example.org");
+    let outsider = band.outsider();
     let gigs: Value = band.create(&band.owner, "Gigs", "#d50000").json().unwrap();
     let path = band.calendar_path(&gigs);
 
@@ -172,7 +116,7 @@ fn calendars_are_private_to_the_project() {
 fn a_calendar_is_only_reachable_through_its_own_project() {
     let band = Band::new();
     let gigs: Value = band.create(&band.owner, "Gigs", "#d50000").json().unwrap();
-    let other = create_project(&band.server, &band.owner, "Choir");
+    let other = band.project("Choir");
     let path = format!("{other}/calendars/{}", gigs["id"].as_str().unwrap());
 
     assert_eq!(

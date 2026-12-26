@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT schedule AS \"schedule: types::Json<Schedule>\" FROM events WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "schedule: types::Json<Schedule>",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "schedule"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "987cc30a667996e24eda05272990672ea98ceab103c1554d40c6a563771829ba"
+}

@@ -1,0 +1,27 @@
+use serde::{Deserialize, Serialize};
+
+pub type Title = Text<500>;
+pub type Location = Text<1_000>;
+pub type Description = Text<20_000>;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, sqlx::Type)]
+#[serde(try_from = "String")]
+#[sqlx(transparent)]
+pub struct Text<const MAX: usize>(String);
+
+#[derive(Debug, thiserror::Error)]
+#[error("the text is longer than {max} characters")]
+pub struct TooLong {
+    max: usize,
+}
+
+impl<const MAX: usize> TryFrom<String> for Text<MAX> {
+    type Error = TooLong;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        if value.chars().count() > MAX {
+            return Err(TooLong { max: MAX });
+        }
+        Ok(Self(value))
+    }
+}
