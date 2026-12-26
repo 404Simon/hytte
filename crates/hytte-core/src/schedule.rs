@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Range, Repeat, RepeatEnd, Span};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Parts")]
 pub struct Schedule {
     span: Span,
@@ -28,13 +28,13 @@ pub enum InvalidSchedule {
     StartNotInRepeat,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Exception {
     Cancelled,
     Moved(Span),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Occurrence {
     pub date: Date,
     pub span: Span,
@@ -52,12 +52,12 @@ impl Schedule {
     }
 
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         &self.span
     }
 
     #[must_use]
-    pub fn repeats(&self) -> bool {
+    pub const fn repeats(&self) -> bool {
         self.repeat.is_some()
     }
 
@@ -121,7 +121,7 @@ impl Schedule {
                     count: NonZeroU32::new(count.get() - passed.get())?,
                 },
             ),
-            end => (
+            end @ (RepeatEnd::Never | RepeatEnd::Until { .. }) => (
                 RepeatEnd::Until {
                     date: date.yesterday().ok()?,
                 },

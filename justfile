@@ -13,7 +13,11 @@ prepare-queries:
     touch crates/hytte-server/src/main.rs
     SQLX_OFFLINE=false DATABASE_URL=sqlite:target/queries.db SQLX_OFFLINE_DIR="$PWD/.sqlx" cargo check
 
+check-queries: prepare-queries
+    test -z "$(git status --porcelain .sqlx)"
+
 check:
     cargo fmt --all -- --check
+    cargo deny check
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo test --workspace --locked

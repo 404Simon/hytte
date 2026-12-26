@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used, reason = "a failing test helper should panic")]
+
 use hytte_core::{Range, Span};
 use serde_json::{Value, json};
 

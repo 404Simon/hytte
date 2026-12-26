@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used, reason = "a failing test helper should panic")]
+
 use std::collections::BTreeMap;
 
 use hytte_core::{Date, Exception, Occurrence, Range, Schedule, Span};

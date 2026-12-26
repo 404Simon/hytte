@@ -16,7 +16,7 @@ struct Window {
     failures: u32,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Blocked {
     pub retry_after: Duration,
 }

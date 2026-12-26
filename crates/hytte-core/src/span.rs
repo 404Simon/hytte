@@ -8,18 +8,18 @@ use crate::{Range, Zone};
 
 pub(crate) const YEARS: RangeInclusive<i16> = 1600..=2400;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Shape", into = "Shape")]
 pub struct Span(Shape);
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Shape {
     AllDay { start: Date, end: Date },
     Timed { start: Moment, end: Moment },
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Moment {
     pub local: DateTime,
     pub zone: Zone,
@@ -35,7 +35,7 @@ pub enum InvalidSpan {
 
 impl Span {
     #[must_use]
-    pub fn shape(&self) -> &Shape {
+    pub const fn shape(&self) -> &Shape {
         &self.0
     }
 
