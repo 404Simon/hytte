@@ -1,3 +1,5 @@
+mod members;
+
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{get, patch};
@@ -16,6 +18,7 @@ pub fn router() -> Router<AppState> {
         .route("/projects", get(list).post(create))
         .route("/projects/{id}", patch(rename).delete(remove))
         .route("/admin/projects", get(list_shared))
+        .merge(members::router())
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
@@ -23,7 +26,7 @@ pub fn router() -> Router<AppState> {
 #[sqlx(transparent)]
 pub struct ProjectId(Uuid);
 
-#[derive(Clone, Copy, Debug, Serialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 enum ProjectRole {
@@ -144,7 +147,7 @@ pub async fn insert_shared(
     sqlx::query!("INSERT INTO projects (id, name) VALUES (?, ?)", id, name)
         .execute(&mut *db)
         .await?;
-    add_member(db, id, owner, ProjectRole::Owner).await?;
+    members::insert(db, id, owner, ProjectRole::Owner).await?;
     Ok(id)
 }
 
@@ -157,34 +160,33 @@ pub async fn insert_personal(db: &mut SqliteConnection, user_id: UserId) -> sqlx
     )
     .execute(&mut *db)
     .await?;
-    add_member(db, id, user_id, ProjectRole::Owner).await
+    members::insert(db, id, user_id, ProjectRole::Owner).await?;
+    Ok(())
 }
 
-pub async fn delete_abandoned(db: &mut SqliteConnection) -> sqlx::Result<()> {
+pub async fn repair_ownership(db: &mut SqliteConnection) -> sqlx::Result<()> {
     sqlx::query!("DELETE FROM projects WHERE id NOT IN (SELECT project_id FROM project_members)")
-        .execute(db)
+        .execute(&mut *db)
         .await?;
-    Ok(())
-}
-
-async fn add_member(
-    db: &mut SqliteConnection,
-    project_id: ProjectId,
-    user_id: UserId,
-    role: ProjectRole,
-) -> sqlx::Result<()> {
-    sqlx::query!(
-        "INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)",
-        project_id,
-        user_id,
-        role
-    )
-    .execute(db)
-    .await?;
-    Ok(())
+    members::replace_missing_owners(db).await
 }
 
 async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<(), ApiError> {
+    match find_visible(db, id, user).await? {
+        (ProjectKind::Personal, _) => Err(ApiError::Conflict),
+        (ProjectKind::Shared { .. }, Some(ProjectRole::Owner)) => Ok(()),
+        (ProjectKind::Shared { .. }, _) => match user.role {
+            Role::Admin => Ok(()),
+            Role::Member => Err(ApiError::Forbidden),
+        },
+    }
+}
+
+async fn find_visible(
+    db: &SqlitePool,
+    id: ProjectId,
+    user: &User,
+) -> Result<(ProjectKind, Option<ProjectRole>), ApiError> {
     let project = sqlx::query!(
         r#"SELECT name AS "name: Name", role AS "role?: ProjectRole"
            FROM projects LEFT JOIN project_members ON project_id = id AND user_id = ?
@@ -195,11 +197,8 @@ async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    match (ProjectKind::from(project.name), project.role, user.role) {
-        (ProjectKind::Personal, Some(_), _) => Err(ApiError::Conflict),
-        (ProjectKind::Shared { .. }, Some(ProjectRole::Owner), _)
-        | (ProjectKind::Shared { .. }, _, Role::Admin) => Ok(()),
-        (ProjectKind::Shared { .. }, Some(_), Role::Member) => Err(ApiError::Forbidden),
-        (_, None, _) => Err(ApiError::NotFound),
+    match (project.name.into(), project.role, user.role) {
+        (ProjectKind::Personal, None, _) | (_, None, Role::Member) => Err(ApiError::NotFound),
+        (kind, role, _) => Ok((kind, role)),
     }
 }

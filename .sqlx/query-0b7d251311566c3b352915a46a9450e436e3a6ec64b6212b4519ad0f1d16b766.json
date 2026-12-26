@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO project_members (project_id, user_id, role, joined_at_ms)\n         VALUES (?, ?, ?, CAST(unixepoch('subsec') * 1000 AS INTEGER))\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "0b7d251311566c3b352915a46a9450e436e3a6ec64b6212b4519ad0f1d16b766"
+}

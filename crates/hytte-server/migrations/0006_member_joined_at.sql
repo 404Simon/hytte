@@ -1,0 +1,1 @@
+ALTER TABLE project_members ADD COLUMN joined_at_ms INTEGER NOT NULL DEFAULT 0;

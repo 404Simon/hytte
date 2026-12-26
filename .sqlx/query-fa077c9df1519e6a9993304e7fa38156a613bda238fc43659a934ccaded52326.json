@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE project_members SET role = 'owner'\n         WHERE (project_id, user_id) IN (\n           SELECT project_id, user_id FROM (\n             SELECT project_id, user_id, row_number() OVER (\n               PARTITION BY project_id ORDER BY role = 'editor' DESC, joined_at_ms, user_id\n             ) AS position\n             FROM project_members\n             WHERE project_id NOT IN (SELECT project_id FROM project_members WHERE role = 'owner')\n           ) WHERE position = 1\n         )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "fa077c9df1519e6a9993304e7fa38156a613bda238fc43659a934ccaded52326"
+}
