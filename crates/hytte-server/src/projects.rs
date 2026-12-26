@@ -7,14 +7,15 @@ use sqlx::{SqliteConnection, SqlitePool};
 use uuid::Uuid;
 
 use crate::app::AppState;
-use crate::auth::session::Session;
+use crate::auth::session::{AdminSession, Session};
 use crate::error::ApiError;
-use crate::users::{Name, UserId};
+use crate::users::{Name, Role, User, UserId};
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/projects", get(list).post(create))
         .route("/projects/{id}", patch(rename).delete(remove))
+        .route("/admin/projects", get(list_shared))
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
@@ -73,6 +74,26 @@ async fn list(
     Ok(Json(projects))
 }
 
+#[derive(Serialize)]
+struct SharedProject {
+    id: ProjectId,
+    name: Name,
+}
+
+async fn list_shared(
+    _: AdminSession,
+    State(db): State<SqlitePool>,
+) -> Result<Json<Vec<SharedProject>>, ApiError> {
+    let projects = sqlx::query_as!(
+        SharedProject,
+        r#"SELECT id AS "id: ProjectId", name AS "name!: Name" FROM projects
+           WHERE name IS NOT NULL ORDER BY name COLLATE NOCASE, id"#
+    )
+    .fetch_all(&db)
+    .await?;
+    Ok(Json(projects))
+}
+
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
@@ -95,7 +116,7 @@ async fn rename(
     Path(id): Path<ProjectId>,
     Json(ProjectDetails { name }): Json<ProjectDetails>,
 ) -> Result<StatusCode, ApiError> {
-    require_shared_owner(&db, id, session.user.id).await?;
+    require_manager(&db, id, &session.user).await?;
     sqlx::query!("UPDATE projects SET name = ? WHERE id = ?", name, id)
         .execute(&db)
         .await?;
@@ -107,7 +128,7 @@ async fn remove(
     State(db): State<SqlitePool>,
     Path(id): Path<ProjectId>,
 ) -> Result<StatusCode, ApiError> {
-    require_shared_owner(&db, id, session.user.id).await?;
+    require_manager(&db, id, &session.user).await?;
     sqlx::query!("DELETE FROM projects WHERE id = ?", id)
         .execute(&db)
         .await?;
@@ -163,25 +184,22 @@ async fn add_member(
     Ok(())
 }
 
-async fn require_shared_owner(
-    db: &SqlitePool,
-    id: ProjectId,
-    user_id: UserId,
-) -> Result<(), ApiError> {
-    let project = sqlx::query_as!(
-        Project,
-        r#"SELECT id AS "id: ProjectId", name AS "kind: Name", role AS "role: ProjectRole"
-           FROM projects JOIN project_members ON project_id = id
-           WHERE id = ? AND user_id = ?"#,
-        id,
-        user_id
+async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<(), ApiError> {
+    let project = sqlx::query!(
+        r#"SELECT name AS "name: Name", role AS "role?: ProjectRole"
+           FROM projects LEFT JOIN project_members ON project_id = id AND user_id = ?
+           WHERE id = ?"#,
+        user.id,
+        id
     )
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    match (project.role, project.kind) {
-        (ProjectRole::Owner, ProjectKind::Shared { .. }) => Ok(()),
-        (ProjectRole::Owner, ProjectKind::Personal) => Err(ApiError::Conflict),
-        (ProjectRole::Editor | ProjectRole::Viewer, _) => Err(ApiError::Forbidden),
+    match (ProjectKind::from(project.name), project.role, user.role) {
+        (ProjectKind::Personal, Some(_), _) => Err(ApiError::Conflict),
+        (ProjectKind::Shared { .. }, Some(ProjectRole::Owner), _)
+        | (ProjectKind::Shared { .. }, _, Role::Admin) => Ok(()),
+        (ProjectKind::Shared { .. }, Some(_), Role::Member) => Err(ApiError::Forbidden),
+        (_, None, _) => Err(ApiError::NotFound),
     }
 }
