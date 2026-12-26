@@ -18,6 +18,7 @@ fn refuses_to_start_with_invalid_settings() {
     for (name, value) in [
         ("HYTTE_BIND", "nowhere"),
         ("HYTTE_LOG", "hytte=loud"),
+        ("HYTTE_TRUSTED_PROXIES", "proxy"),
         ("HYTTE_ADMIN_EMAIL", "ada"),
         ("HYTTE_ADMIN_PASSWORD", "too short"),
     ] {

@@ -6,6 +6,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 
+use crate::app::AppState;
 use crate::error::ApiError;
 use crate::users::{Email, Role, User, UserId};
 
@@ -23,10 +24,10 @@ impl Session {
     }
 }
 
-impl FromRequestParts<SqlitePool> for Session {
+impl FromRequestParts<AppState> for Session {
     type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, db: &SqlitePool) -> Result<Self, ApiError> {
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
         let token = parts
             .headers
             .get(AUTHORIZATION)
@@ -39,7 +40,7 @@ impl FromRequestParts<SqlitePool> for Session {
                FROM sessions JOIN users ON users.id = user_id WHERE token_hash = ?"#,
             token_hash
         )
-        .fetch_optional(db)
+        .fetch_optional(&state.db)
         .await?
         .ok_or(ApiError::Unauthorized)?;
         Ok(Self { user, token_hash })

@@ -6,12 +6,14 @@ use std::str::FromStr;
 use anyhow::{Context, bail};
 use tracing_subscriber::EnvFilter;
 
+use crate::client_ip::TrustedProxies;
 use crate::users::FirstAdmin;
 
 pub struct Config {
     pub bind: SocketAddr,
     pub data_dir: PathBuf,
     pub log: EnvFilter,
+    pub trusted_proxies: TrustedProxies,
     pub first_admin: Option<FirstAdmin>,
 }
 
@@ -21,6 +23,10 @@ impl Config {
             bind: parse("HYTTE_BIND")?.unwrap_or(([0, 0, 0, 0], 4800).into()),
             data_dir: parse("HYTTE_DATA_DIR")?.unwrap_or("/data".into()),
             log: parse("HYTTE_LOG")?.unwrap_or(EnvFilter::new("info")),
+            trusted_proxies: match parse("HYTTE_TRUSTED_PROXIES")? {
+                Some(proxies) => proxies,
+                None => "172.16.0.0/12".parse()?,
+            },
             first_admin: match (parse("HYTTE_ADMIN_EMAIL")?, parse("HYTTE_ADMIN_PASSWORD")?) {
                 (Some(email), Some(password)) => Some(FirstAdmin { email, password }),
                 (None, None) => None,
