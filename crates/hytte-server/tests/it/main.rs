@@ -13,4 +13,5 @@ mod projects;
 mod serve;
 mod server;
 mod smtp;
+mod trash;
 mod users;

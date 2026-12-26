@@ -12,6 +12,7 @@ mod projects;
 mod public_url;
 mod settings;
 mod shutdown;
+mod trash;
 mod users;
 
 use std::net::SocketAddr;
@@ -32,6 +33,7 @@ async fn main() -> anyhow::Result<()> {
     let shutdown = shutdown::signal()?;
     let db = db::open(&config.data_dir).await?;
     users::ensure_admin(&db, config.first_admin).await?;
+    tokio::spawn(trash::purge_hourly(db.clone()));
     let listener = TcpListener::bind(config.bind)
         .await
         .with_context(|| format!("bind {}", config.bind))?;

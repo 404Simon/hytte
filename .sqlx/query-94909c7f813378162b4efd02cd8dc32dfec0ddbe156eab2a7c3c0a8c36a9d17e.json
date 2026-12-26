@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM calendars WHERE deleted_at <= unixepoch('now', '-30 days')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "94909c7f813378162b4efd02cd8dc32dfec0ddbe156eab2a7c3c0a8c36a9d17e"
+}

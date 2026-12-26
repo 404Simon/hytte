@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM events WHERE deleted_at <= unixepoch('now', '-30 days')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "6eebc0b9008d8c1793796e88c0b6027e9b6d66f0790a09adff5268aeb655b9dd"
+}

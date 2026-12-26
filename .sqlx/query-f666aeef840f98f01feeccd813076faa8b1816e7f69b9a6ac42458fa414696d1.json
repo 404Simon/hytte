@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT events.id AS \"id: EventId\", calendar_id AS \"calendar_id: CalendarId\",\n                  title AS \"title: Title\", first_day, events.deleted_at AS \"deleted_at!\"\n           FROM events JOIN live_calendars ON live_calendars.id = calendar_id\n           WHERE project_id = ? AND events.deleted_at IS NOT NULL\n           ORDER BY events.deleted_at DESC, events.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: EventId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "calendar_id: CalendarId",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "calendar_id"
+          }
+        }
+      },
+      {
+        "name": "title: Title",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "first_day",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "first_day"
+          }
+        }
+      },
+      {
+        "name": "deleted_at!",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "f666aeef840f98f01feeccd813076faa8b1816e7f69b9a6ac42458fa414696d1"
+}

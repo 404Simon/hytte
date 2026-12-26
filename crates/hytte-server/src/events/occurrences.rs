@@ -47,22 +47,20 @@ async fn list(
     let [from, to] = [range.from().to_string(), range.to().to_string()];
     let events = sqlx::query_as!(
         Event,
-        r#"SELECT events.id AS "id: EventId", calendar_id AS "calendar_id: CalendarId",
+        r#"SELECT id AS "id: EventId", calendar_id AS "calendar_id: CalendarId",
                   title AS "title: Title", description AS "description: Description",
                   location AS "location: Location", schedule AS "schedule: types::Json<Schedule>",
                   (SELECT json_group_array(json_object(
                      'date', date,
-                     'cancelled', json(iif(cancelled, 'true', 'false')),
+                     'cancelled', json(iif(cancelled_at IS NULL, 'false', 'true')),
                      'changes', json(changes)
-                   )) FROM event_exceptions WHERE event_id = events.id
+                   )) FROM event_exceptions WHERE event_id = live_events.id
                   ) AS "exceptions!: types::Json<Vec<EventException>>"
-           FROM events
-           JOIN calendars ON calendars.id = calendar_id
-           JOIN project_members ON project_members.project_id = calendars.project_id
+           FROM live_events JOIN project_members USING (project_id)
            WHERE user_id = ?
              AND (last_day IS NULL
                   OR (first_day <= date(?, '+2 days') AND last_day >= date(?, '-2 days')))
-           ORDER BY first_day, events.id"#,
+           ORDER BY first_day, id"#,
         session.user.id,
         to,
         from

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: CalendarId\", name AS \"name: Name\", color AS \"color: Color\"\n           FROM calendars WHERE project_id = ? ORDER BY name COLLATE NOCASE, id",
+  "query": "SELECT id AS \"id: CalendarId\", name AS \"name: Name\", color AS \"color: Color\",\n                  deleted_at AS \"deleted_at!\"\n           FROM calendars WHERE project_id = ? AND deleted_at IS NOT NULL\n           ORDER BY deleted_at DESC, id",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "color"
           }
         }
+      },
+      {
+        "name": "deleted_at!",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "deleted_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -43,8 +54,9 @@
     "nullable": [
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "57351ca9e1a23bd58b740369671eb00ab863338115780fb297891af3c2bab138"
+  "hash": "05c1e9e043bddd09ed4da659131767d7a7e71c811d8a7725b93d6c0476835e38"
 }

@@ -11,7 +11,7 @@ use crate::auth;
 use crate::auth::limit::LoginLimit;
 use crate::client_ip::TrustedProxies;
 use crate::mail::Mailer;
-use crate::{calendars, events, invites, projects, settings, users};
+use crate::{calendars, events, invites, projects, settings, trash, users};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
@@ -30,6 +30,7 @@ pub fn router(state: AppState) -> Router {
         .merge(invites::router())
         .merge(projects::router())
         .merge(settings::router())
+        .merge(trash::router())
         .merge(users::router());
     Router::new()
         .nest("/api/v1", api)

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE events SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL\n           RETURNING calendar_id AS \"calendar_id: CalendarId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "calendar_id: CalendarId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "calendar_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d2991335f34817a6b97b63da9287751b0bd322fcfd08736d2889bbc1b45971cc"
+}
