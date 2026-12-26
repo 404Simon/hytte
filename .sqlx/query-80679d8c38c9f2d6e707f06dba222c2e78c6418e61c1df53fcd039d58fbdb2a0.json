@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: EventId\", calendar_id AS \"calendar_id: CalendarId\",\n                  title AS \"title: Title\", description AS \"description: Description\",\n                  location AS \"location: Location\", schedule AS \"schedule: types::Json<Schedule>\",\n                  exceptions AS \"exceptions!: types::Json<Vec<EventException>>\",\n                  iif(for_everyone, json_object('kind', 'everyone'), json_object(\n                    'kind', 'chosen',\n                    'members', json((\n                      SELECT json_group_array(lower(hex(user_id)))\n                      FROM event_participants JOIN project_members USING (user_id)\n                      WHERE event_id = live_events.id AND project_id = live_events.project_id\n                    ))\n                  )) AS \"audience!: types::Json<Audience>\",\n                  (\n                    SELECT json_group_array(json_object(\n                      'user_id', lower(hex(user_id)), 'date', nullif(date, ''), 'answer', answer\n                    ))\n                    FROM event_answers JOIN project_members USING (user_id)\n                    WHERE event_id = live_events.id AND project_id = live_events.project_id\n                  ) AS \"answers!: types::Json<Vec<GivenAnswer>>\",\n                  (\n                    SELECT reminders FROM event_reminders\n                    WHERE event_id = live_events.id AND user_id = ?\n                  ) AS \"reminders: types::Json<Reminders>\"\n           FROM live_events JOIN exceptions_by_event ON event_id = id\n           WHERE project_id = ? AND revision > ? ORDER BY revision",
+  "query": "SELECT id AS \"id: EventId\", calendar_id AS \"calendar_id: CalendarId\",\n                  title AS \"title: Title\", description AS \"description: Description\",\n                  location AS \"location: Location\", schedule AS \"schedule: types::Json<Schedule>\",\n                  exceptions AS \"exceptions!: types::Json<Vec<EventException>>\",\n                  (\n                    SELECT audience FROM audiences WHERE event_id = live_events.id AND date = ''\n                  ) AS \"audience!: types::Json<Audience>\",\n                  (\n                    SELECT json_group_array(json_object(\n                      'user_id', lower(hex(user_id)), 'date', nullif(date, ''), 'answer', answer\n                    ))\n                    FROM event_answers JOIN project_members USING (user_id)\n                    WHERE event_id = live_events.id AND project_id = live_events.project_id\n                  ) AS \"answers!: types::Json<Vec<GivenAnswer>>\",\n                  (\n                    SELECT reminders FROM event_reminders\n                    WHERE event_id = live_events.id AND user_id = ?\n                  ) AS \"reminders: types::Json<Reminders>\"\n           FROM live_events JOIN exceptions_by_event ON event_id = id\n           WHERE project_id = ? AND revision > ? ORDER BY revision",
   "describe": {
     "columns": [
       {
@@ -72,7 +72,7 @@
       {
         "name": "exceptions!: types::Json<Vec<EventException>>",
         "ordinal": 6,
-        "type_info": "Integer",
+        "type_info": "Null",
         "origin": "Expression"
       },
       {
@@ -84,7 +84,7 @@
       {
         "name": "answers!: types::Json<Vec<GivenAnswer>>",
         "ordinal": 8,
-        "type_info": "Integer",
+        "type_info": "Null",
         "origin": "Expression"
       },
       {
@@ -110,10 +110,10 @@
       false,
       false,
       true,
-      null,
+      true,
       true,
       true
     ]
   },
-  "hash": "6883eea78f5288b39495a16329edc24422d1bc3d5051e26134b14cc413c8fd99"
+  "hash": "80679d8c38c9f2d6e707f06dba222c2e78c6418e61c1df53fcd039d58fbdb2a0"
 }

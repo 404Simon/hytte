@@ -38,14 +38,9 @@ pub async fn changed_since(
                   title AS "title: Title", description AS "description: Description",
                   location AS "location: Location", schedule AS "schedule: types::Json<Schedule>",
                   exceptions AS "exceptions!: types::Json<Vec<EventException>>",
-                  iif(for_everyone, json_object('kind', 'everyone'), json_object(
-                    'kind', 'chosen',
-                    'members', json((
-                      SELECT json_group_array(lower(hex(user_id)))
-                      FROM event_participants JOIN project_members USING (user_id)
-                      WHERE event_id = live_events.id AND project_id = live_events.project_id
-                    ))
-                  )) AS "audience!: types::Json<Audience>",
+                  (
+                    SELECT audience FROM audiences WHERE event_id = live_events.id AND date = ''
+                  ) AS "audience!: types::Json<Audience>",
                   (
                     SELECT json_group_array(json_object(
                       'user_id', lower(hex(user_id)), 'date', nullif(date, ''), 'answer', answer

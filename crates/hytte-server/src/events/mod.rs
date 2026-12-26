@@ -114,7 +114,7 @@ async fn create(
     if created.rows_affected() == 0 {
         return Err(ApiError::Conflict);
     }
-    people::set_audience(&mut tx, event.id, project_id, event.audience).await?;
+    people::set_audience(&mut tx, event.id, None, project_id, event.audience).await?;
     live.commit(tx, &[(project_id, Item::Event(event.id))])
         .await?;
     Ok(StatusCode::CREATED)
@@ -150,7 +150,7 @@ async fn change(
         set_schedule(&mut tx, id, schedule).await?;
     }
     if let Some(audience) = changes.audience {
-        people::set_audience(&mut tx, id, new_project_id, audience).await?;
+        people::set_audience(&mut tx, id, None, new_project_id, audience).await?;
     }
     let arrival = (new_project_id, Item::Event(id));
     if new_project_id == project_id {

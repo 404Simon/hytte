@@ -6,6 +6,7 @@ use hytte_core::{Date, Schedule, Span};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool, types};
 
+use super::people::{self, Audience};
 use super::text::{Description, Location, Title};
 use super::{EventId, load_schedule, require_event};
 use crate::app::AppState;
@@ -34,6 +35,8 @@ pub struct Changes {
     pub location: Option<Location>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub span: Option<Span>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audience: Option<Audience>,
 }
 
 impl Changes {
@@ -43,6 +46,7 @@ impl Changes {
             description: self.description.or(earlier.description),
             location: self.location.or(earlier.location),
             span: self.span.or(earlier.span),
+            audience: self.audience.or(earlier.audience),
         }
     }
 }
@@ -59,12 +63,16 @@ async fn change(
     State(db): State<SqlitePool>,
     State(live): State<Live>,
     Path((id, date)): Path<(EventId, Date)>,
-    Json(changes): Json<Changes>,
+    Json(mut changes): Json<Changes>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
     let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
     let earlier = load_changes(&mut tx, id, date).await?;
+    let audience = changes.audience.take();
     save(&mut tx, id, date, false, changes.or(earlier)).await?;
+    if let Some(audience) = audience {
+        people::set_audience(&mut tx, id, Some(date), project_id, audience).await?;
+    }
     live.commit(tx, &[(project_id, Item::Event(id))]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -177,6 +185,13 @@ pub async fn prune(
             .await?;
             sqlx::query!(
                 "DELETE FROM event_answers WHERE event_id = ? AND date = ?",
+                id,
+                date
+            )
+            .execute(&mut *db)
+            .await?;
+            sqlx::query!(
+                "DELETE FROM event_participants WHERE event_id = ? AND date = ?",
                 id,
                 date
             )

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM event_participants WHERE event_id = ? AND date = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "02b4cf4bd6af9f5a6ea6c224cb1efb48c94ade892c83e1eaa11525e919e81279"
+}
