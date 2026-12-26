@@ -93,7 +93,7 @@ impl Band {
     }
 
     fn received(&self, token: &str) -> Value {
-        self.get("/project-invites", token)
+        self.get("/inbox", token)["projectInvites"].clone()
     }
 
     fn answer(&self, token: &str, invite: &Value, answer: &str) -> StatusCode {

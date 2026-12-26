@@ -254,3 +254,17 @@ fn invalid_repetitions_are_rejected() {
         );
     }
 }
+
+#[test]
+fn a_schedule_is_over_after_its_last_occurrence() {
+    let twice = json!({ "kind": "count", "count": 2 });
+    let endless = weekly("2026-12-01", &never());
+    let counted = weekly("2026-12-01", &twice);
+    let single = Schedule::from(timed("2026-12-01", "09:00", "10:00"));
+
+    assert!(!endless.is_over(date("2030-01-01")));
+    assert!(!counted.is_over(date("2026-12-08")));
+    assert!(counted.is_over(date("2026-12-09")));
+    assert!(!single.is_over(date("2026-12-01")));
+    assert!(single.is_over(date("2026-12-02")));
+}

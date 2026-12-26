@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT user_id AS \"user_id: UserId\" FROM project_members\n               WHERE project_id = ?1 AND (\n                 EXISTS(SELECT 1 FROM events WHERE id = ?2 AND for_everyone)\n                 OR EXISTS(\n                   SELECT 1 FROM event_exceptions\n                   WHERE event_id = ?2 AND for_everyone AND date >= date('now', '-1 day')\n                 )\n                 OR EXISTS(\n                   SELECT 1 FROM event_participants\n                   WHERE event_id = ?2 AND event_participants.user_id = project_members.user_id\n                     AND (date = '' OR date >= date('now', '-1 day'))\n                 )\n               )",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id: UserId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "project_members",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8566b1e658e93fff27c8602599aea8ef33c29c971523f548d551943a042277a9"
+}

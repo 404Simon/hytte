@@ -62,6 +62,12 @@ impl Schedule {
     }
 
     #[must_use]
+    pub fn is_over(&self, today: Date) -> bool {
+        let length = self.span.last_day() - self.span.first_day();
+        !self.dates().any(|date| date + length >= today)
+    }
+
+    #[must_use]
     pub fn repeats_on(&self, date: Date) -> bool {
         self.repeats() && self.dates().find(|other| *other >= date) == Some(date)
     }
@@ -145,6 +151,12 @@ impl Schedule {
                     .expect("a schedule only holds rules that fit its start"),
             ),
         }
+    }
+}
+
+impl From<Span> for Schedule {
+    fn from(span: Span) -> Self {
+        Self { span, repeat: None }
     }
 }
 

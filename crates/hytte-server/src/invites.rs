@@ -13,6 +13,7 @@ use crate::auth::password::NewPassword;
 use crate::auth::session::{AdminSession, Session};
 use crate::auth::token::{self, Token};
 use crate::auth::{self, LoginResponse};
+use crate::changes::Live;
 use crate::error::ApiError;
 use crate::mail::{Language, Mailer};
 use crate::projects::{self, invites::ProjectInviteId};
@@ -163,6 +164,7 @@ async fn lookup(
 async fn claim(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Json(request): Json<InviteToken>,
 ) -> Result<StatusCode, ApiError> {
     let token_hash = token::hash(&request.token);
@@ -178,6 +180,7 @@ async fn claim(
     .ok_or(ApiError::NotFound)?;
     projects::invites::assign(&mut tx, project_invite_id, session.user.id).await?;
     tx.commit().await?;
+    live.inbox_changed(session.user.id);
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT created_by AS \"created_by: UserId\" FROM events WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "created_by: UserId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "created_by"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "7e89d817c49f5732cbe32ff3b4c923ed4a2ca4f15fe8ce84e2b79e88ca996ec3"
+}

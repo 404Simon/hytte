@@ -5,13 +5,14 @@ use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use uuid::Uuid;
 
 use super::{ProjectId, ProjectRole, members, require_manager};
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::auth::token::Token;
+use crate::changes::Live;
 use crate::error::ApiError;
 use crate::invites;
 use crate::mail::{Language, Mailer};
@@ -22,7 +23,6 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/projects/{id}/invites", get(list).post(create))
         .route("/projects/{id}/invites/{invite_id}", delete(revoke))
-        .route("/project-invites", get(list_received))
         .route("/project-invites/{id}/accept", post(accept))
         .route("/project-invites/{id}/decline", post(decline))
 }
@@ -49,7 +49,7 @@ struct CreatedProjectInvite {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ReceivedInvite {
+pub struct ReceivedInvite {
     id: ProjectInviteId,
     project_name: Name,
     role: ProjectRole,
@@ -86,6 +86,7 @@ async fn list(
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     State(mailer): State<Option<Arc<Mailer>>>,
     Path(project_id): Path<ProjectId>,
     Json(request): Json<CreateProjectInvite>,
@@ -145,6 +146,9 @@ async fn create(
         invites::insert(&mut tx, token, Some(&email), Some(id)).await?;
     }
     tx.commit().await?;
+    if let Some(user_id) = user_id {
+        live.inbox_changed(user_id);
+    }
     let created = CreatedProjectInvite {
         invite: ProjectInvite { id, email, role },
         token: secret,
@@ -180,27 +184,30 @@ async fn is_member_or_invited(
 async fn revoke(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((project_id, id)): Path<(ProjectId, ProjectInviteId)>,
 ) -> Result<StatusCode, ApiError> {
     require_manager(&db, project_id, &session.user).await?;
-    let deleted = sqlx::query!(
-        "DELETE FROM project_invites WHERE id = ? AND project_id = ?",
+    let recipient = sqlx::query_scalar!(
+        r#"DELETE FROM project_invites WHERE id = ? AND project_id = ?
+           RETURNING user_id AS "user_id: UserId""#,
         id,
         project_id
     )
-    .execute(&db)
-    .await?;
-    if deleted.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
+    .fetch_optional(&db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if let Some(user_id) = recipient {
+        live.inbox_changed(user_id);
     }
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn list_received(
-    session: Session,
-    State(db): State<SqlitePool>,
-) -> Result<Json<Vec<ReceivedInvite>>, ApiError> {
-    let invites = sqlx::query_as!(
+pub async fn received_by(
+    db: impl SqliteExecutor<'_>,
+    user_id: UserId,
+) -> sqlx::Result<Vec<ReceivedInvite>> {
+    sqlx::query_as!(
         ReceivedInvite,
         r#"SELECT project_invites.id AS "id: ProjectInviteId", projects.name AS "project_name!: Name",
                   project_invites.role AS "role: ProjectRole", inviter.name AS "invited_by?: Name"
@@ -208,16 +215,16 @@ async fn list_received(
            JOIN projects ON projects.id = project_id
            LEFT JOIN users AS inviter ON inviter.id = invited_by
            WHERE user_id = ? ORDER BY project_invites.id"#,
-        session.user.id
+        user_id
     )
-    .fetch_all(&db)
-    .await?;
-    Ok(Json(invites))
+    .fetch_all(db)
+    .await
 }
 
 async fn accept(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<ProjectInviteId>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = db.begin().await?;
@@ -232,12 +239,14 @@ async fn accept(
     .ok_or(ApiError::NotFound)?;
     members::insert(&mut tx, invite.project_id, session.user.id, invite.role).await?;
     tx.commit().await?;
+    live.inbox_changed(session.user.id);
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn decline(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<ProjectInviteId>,
 ) -> Result<StatusCode, ApiError> {
     let deleted = sqlx::query!(
@@ -250,6 +259,7 @@ async fn decline(
     if deleted.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    live.inbox_changed(session.user.id);
     Ok(StatusCode::NO_CONTENT)
 }
 

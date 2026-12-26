@@ -1,0 +1,107 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT news.id AS \"id: NewsId\", event_id AS \"event_id: EventId\",\n                  project_id AS \"project_id: ProjectId\", nullif(date, '') AS \"date: String\",\n                  coalesce(changes ->> '$.title', title) AS \"title!: Title\",\n                  users.name AS \"caused_by?: Name\", content AS \"content: types::Json<Content>\",\n                  news.created_at, read_at IS NOT NULL AS \"read!: bool\"\n           FROM news\n           JOIN events ON events.id = event_id\n           JOIN calendars ON calendars.id = calendar_id\n           JOIN project_members USING (project_id, user_id)\n           LEFT JOIN event_exceptions USING (event_id, date)\n           LEFT JOIN users ON users.id = caused_by\n           WHERE user_id = ? ORDER BY news.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: NewsId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "event_id: EventId",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "event_id"
+          }
+        }
+      },
+      {
+        "name": "project_id: ProjectId",
+        "ordinal": 2,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "name": "date: String",
+        "ordinal": 3,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "title!: Title",
+        "ordinal": 4,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "caused_by?: Name",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "content: types::Json<Content>",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "read!: bool",
+        "ordinal": 8,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7b5beb57dee033b4377a3ee93caf0f71d3b12721066ed0d3176662285ca97be9"
+}

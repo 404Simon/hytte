@@ -55,7 +55,8 @@ impl Span {
         }
     }
 
-    pub(crate) fn starting_on(&self, date: Date) -> Self {
+    #[must_use]
+    pub fn starting_on(&self, date: Date) -> Self {
         let offset = date - self.first_day();
         let shift = |moment: &Moment| Moment {
             local: moment.local + offset,

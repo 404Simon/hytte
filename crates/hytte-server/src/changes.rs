@@ -15,6 +15,7 @@ use crate::calendars::{self, Calendar, CalendarId};
 use crate::error::ApiError;
 use crate::events::{self, EventId, SyncedEvent};
 use crate::projects::{ProjectId, ProjectRole, require_role};
+use crate::users::UserId;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -33,6 +34,7 @@ pub enum Item {
 #[derive(Clone, Copy)]
 enum Signal {
     Changed(ProjectId),
+    Inbox(UserId),
     Shutdown,
 }
 
@@ -57,6 +59,10 @@ impl Live {
             self.send(Signal::Changed(*project_id));
         }
         Ok(())
+    }
+
+    pub fn inbox_changed(&self, user_id: UserId) {
+        self.send(Signal::Inbox(user_id));
     }
 
     pub fn shut_down(&self) {
@@ -159,9 +165,14 @@ async fn list(
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ChangedProject {
-    project_id: ProjectId,
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum Update {
+    Project { project_id: ProjectId },
+    Inbox,
 }
 
 async fn listen(
@@ -175,8 +186,8 @@ async fn listen(
         signals: live.0.subscribe(),
     };
     let events = stream::unfold(listener, async |mut listener| {
-        let project_id = listener.next().await?;
-        let event = Event::default().json_data(ChangedProject { project_id });
+        let update = listener.next().await?;
+        let event = Event::default().json_data(update);
         Some((event, listener))
     });
     Sse::new(events).keep_alive(KeepAlive::default())
@@ -189,18 +200,30 @@ struct Listener {
 }
 
 impl Listener {
-    async fn next(&mut self) -> Option<ProjectId> {
-        while let Ok(Signal::Changed(project_id)) = self.signals.recv().await {
-            match self.session.is_member(&self.db, project_id).await {
-                Ok(Some(true)) => return Some(project_id),
-                Ok(Some(false)) => {}
-                Ok(None) => return None,
+    async fn next(&mut self) -> Option<Update> {
+        loop {
+            let seen = match self.signals.recv().await.ok()? {
+                Signal::Shutdown => return None,
+                Signal::Inbox(user_id) if user_id != self.session.user.id => continue,
+                Signal::Inbox(_) => {
+                    let active = self.session.is_active(&self.db).await;
+                    active.map(|active| active.then_some(Some(Update::Inbox)))
+                }
+                Signal::Changed(project_id) => {
+                    let member = self.session.is_member(&self.db, project_id).await;
+                    member.map(|member| {
+                        member.map(|member| member.then_some(Update::Project { project_id }))
+                    })
+                }
+            };
+            match seen {
+                Ok(Some(None)) => {}
+                Ok(update) => return update.flatten(),
                 Err(error) => {
                     tracing::error!("check a live connection: {error:#}");
                     return None;
                 }
             }
         }
-        None
     }
 }
