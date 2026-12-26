@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT calendars.project_id AS \"project_id: ProjectId\", role AS \"role: ProjectRole\"\n           FROM calendars\n           JOIN project_members ON project_members.project_id = calendars.project_id\n           WHERE id = ? AND user_id = ?",
+  "query": "SELECT project_id AS \"project_id: ProjectId\", role AS \"role: ProjectRole\"\n           FROM live_calendars JOIN project_members USING (project_id)\n           WHERE id = ? AND user_id = ?",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "ff2a85bf9af4615d43bddbe0b2436c3db2c602cdcf6ff23c9ef3c9fc19953c60"
+  "hash": "dcc38ad35bae166ca7b2b7eae6bde70f13c482d6c3e83db783887d0d2a60e259"
 }

@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
-use self::text::{Description, Location, Title};
+pub use self::text::Title;
+use self::text::{Description, Location};
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::calendars::{CalendarId, require_calendar};
@@ -24,6 +25,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/events", post(create))
         .route("/events/{id}", patch(change).delete(remove))
+        .route("/events/{id}/restore", post(restore))
         .route("/events/{id}/split", post(split))
         .merge(exceptions::router())
         .merge(occurrences::router())
@@ -142,9 +144,31 @@ async fn remove(
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
     require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
-    sqlx::query!("DELETE FROM events WHERE id = ?", id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query!(
+        "UPDATE events SET deleted_at = unixepoch() WHERE id = ?",
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn restore(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path(id): Path<EventId>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = begin_write(&db).await?;
+    let calendar_id = sqlx::query_scalar!(
+        r#"UPDATE events SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL
+           RETURNING calendar_id AS "calendar_id: CalendarId""#,
+        id
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    require_calendar(&mut *tx, calendar_id, &session.user, ProjectRole::Editor).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -237,11 +261,9 @@ async fn require_event(
     minimum: ProjectRole,
 ) -> Result<ProjectId, ApiError> {
     let event = sqlx::query!(
-        r#"SELECT calendars.project_id AS "project_id: ProjectId", role AS "role: ProjectRole"
-           FROM events
-           JOIN calendars ON calendars.id = calendar_id
-           JOIN project_members ON project_members.project_id = calendars.project_id
-           WHERE events.id = ? AND user_id = ?"#,
+        r#"SELECT project_id AS "project_id: ProjectId", role AS "role: ProjectRole"
+           FROM live_events JOIN project_members USING (project_id)
+           WHERE id = ? AND user_id = ?"#,
         id,
         user.id
     )

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE calendars SET deleted_at = unixepoch()\n         WHERE id = ? AND project_id = ? AND deleted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "340358c940b6c566e3956a7d22936eeda5120518871fbd5760e9b8dc7eb07c54"
+}

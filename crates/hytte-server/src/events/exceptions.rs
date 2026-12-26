@@ -89,7 +89,8 @@ async fn restore(
     require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
     let date = date.to_string();
     let restored = sqlx::query!(
-        "UPDATE event_exceptions SET cancelled = 0 WHERE event_id = ? AND date = ? AND cancelled",
+        "UPDATE event_exceptions SET cancelled_at = NULL
+         WHERE event_id = ? AND date = ? AND cancelled_at IS NOT NULL",
         id,
         date
     )
@@ -112,7 +113,7 @@ async fn load_changes(
     }
     let date = date.to_string();
     let exception = sqlx::query!(
-        r#"SELECT cancelled AS "cancelled: bool", changes AS "changes: types::Json<Changes>"
+        r#"SELECT cancelled_at IS NOT NULL AS "cancelled!: bool", changes AS "changes: types::Json<Changes>"
            FROM event_exceptions WHERE event_id = ? AND date = ?"#,
         id,
         date
@@ -136,8 +137,9 @@ async fn save(
     let date = date.to_string();
     let changes = types::Json(changes);
     sqlx::query!(
-        "INSERT INTO event_exceptions (event_id, date, cancelled, changes) VALUES (?, ?, ?, ?)
-         ON CONFLICT DO UPDATE SET cancelled = excluded.cancelled, changes = excluded.changes",
+        "INSERT INTO event_exceptions (event_id, date, cancelled_at, changes)
+         VALUES (?, ?, iif(?, unixepoch(), NULL), ?)
+         ON CONFLICT DO UPDATE SET cancelled_at = excluded.cancelled_at, changes = excluded.changes",
         id,
         date,
         cancelled,

@@ -6,7 +6,8 @@ CREATE TABLE events (
   location TEXT NOT NULL,
   schedule TEXT NOT NULL,
   first_day TEXT NOT NULL,
-  last_day TEXT
+  last_day TEXT,
+  deleted_at INTEGER
 ) STRICT;
 
 CREATE INDEX events_calendar_id ON events(calendar_id);
@@ -14,7 +15,11 @@ CREATE INDEX events_calendar_id ON events(calendar_id);
 CREATE TABLE event_exceptions (
   event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
   date TEXT NOT NULL,
-  cancelled INTEGER NOT NULL CHECK (cancelled IN (0, 1)),
+  cancelled_at INTEGER,
   changes TEXT NOT NULL,
   PRIMARY KEY (event_id, date)
 ) STRICT, WITHOUT ROWID;
+
+CREATE VIEW live_events AS
+SELECT events.*, project_id FROM events JOIN live_calendars ON live_calendars.id = calendar_id
+WHERE events.deleted_at IS NULL;

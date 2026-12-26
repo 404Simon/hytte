@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO event_exceptions (event_id, date, cancelled_at, changes)\n         VALUES (?, ?, iif(?, unixepoch(), NULL), ?)\n         ON CONFLICT DO UPDATE SET cancelled_at = excluded.cancelled_at, changes = excluded.changes",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "88172c7a72e607f4c6aa8b25c4384687d1c6a428d9e0c5b2867edfabe8387a11"
+}

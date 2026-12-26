@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, put};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteExecutor, SqlitePool};
@@ -21,6 +21,10 @@ pub fn router() -> Router<AppState> {
             "/projects/{id}/calendars/{calendar_id}",
             put(replace).delete(remove),
         )
+        .route(
+            "/projects/{id}/calendars/{calendar_id}/restore",
+            post(restore),
+        )
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
@@ -31,11 +35,11 @@ pub struct CalendarId(Uuid);
 #[derive(Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(try_from = "String")]
 #[sqlx(transparent)]
-struct Color(String);
+pub struct Color(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a color looks like #1a2b3c")]
-struct InvalidColor;
+pub struct InvalidColor;
 
 impl FromStr for Color {
     type Err = InvalidColor;
@@ -80,7 +84,7 @@ async fn list(
     let calendars = sqlx::query_as!(
         Calendar,
         r#"SELECT id AS "id: CalendarId", name AS "name: Name", color AS "color: Color"
-           FROM calendars WHERE project_id = ? ORDER BY name COLLATE NOCASE, id"#,
+           FROM live_calendars WHERE project_id = ? ORDER BY name COLLATE NOCASE, id"#,
         project_id
     )
     .fetch_all(&db)
@@ -116,7 +120,8 @@ async fn replace(
 ) -> Result<StatusCode, ApiError> {
     require_role(&db, project_id, &session.user, ProjectRole::Editor).await?;
     let replaced = sqlx::query!(
-        "UPDATE calendars SET name = ?, color = ? WHERE id = ? AND project_id = ?",
+        "UPDATE calendars SET name = ?, color = ?
+         WHERE id = ? AND project_id = ? AND deleted_at IS NULL",
         name,
         color,
         id,
@@ -137,13 +142,34 @@ async fn remove(
 ) -> Result<StatusCode, ApiError> {
     require_role(&db, project_id, &session.user, ProjectRole::Editor).await?;
     let removed = sqlx::query!(
-        "DELETE FROM calendars WHERE id = ? AND project_id = ?",
+        "UPDATE calendars SET deleted_at = unixepoch()
+         WHERE id = ? AND project_id = ? AND deleted_at IS NULL",
         id,
         project_id
     )
     .execute(&db)
     .await?;
     if removed.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn restore(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path((project_id, id)): Path<(ProjectId, CalendarId)>,
+) -> Result<StatusCode, ApiError> {
+    require_role(&db, project_id, &session.user, ProjectRole::Editor).await?;
+    let restored = sqlx::query!(
+        "UPDATE calendars SET deleted_at = NULL
+         WHERE id = ? AND project_id = ? AND deleted_at IS NOT NULL",
+        id,
+        project_id
+    )
+    .execute(&db)
+    .await?;
+    if restored.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
@@ -156,9 +182,8 @@ pub async fn require_calendar(
     minimum: ProjectRole,
 ) -> Result<ProjectId, ApiError> {
     let calendar = sqlx::query!(
-        r#"SELECT calendars.project_id AS "project_id: ProjectId", role AS "role: ProjectRole"
-           FROM calendars
-           JOIN project_members ON project_members.project_id = calendars.project_id
+        r#"SELECT project_id AS "project_id: ProjectId", role AS "role: ProjectRole"
+           FROM live_calendars JOIN project_members USING (project_id)
            WHERE id = ? AND user_id = ?"#,
         id,
         user.id
