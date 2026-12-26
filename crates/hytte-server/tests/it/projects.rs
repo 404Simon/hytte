@@ -115,15 +115,48 @@ fn owners_create_rename_and_delete_projects() {
 }
 
 #[test]
-fn projects_are_hidden_from_everyone_else() {
+fn projects_are_hidden_from_other_members() {
     let fixture = Fixture::new();
-    let band: Value = fixture.create(&fixture.bob, "Band").json().unwrap();
+    let band: Value = fixture.create(&fixture.ada, "Band").json().unwrap();
 
-    assert_eq!(fixture.list(&fixture.ada).len(), 1);
+    assert_eq!(fixture.list(&fixture.bob).len(), 1);
     assert_eq!(
-        fixture.rename(&fixture.ada, &band, "Mine"),
+        fixture.rename(&fixture.bob, &band, "Mine"),
         StatusCode::NOT_FOUND
     );
-    assert_eq!(fixture.remove(&fixture.ada, &band), StatusCode::NOT_FOUND);
-    assert_eq!(fixture.list(&fixture.bob)[1], band);
+    assert_eq!(fixture.remove(&fixture.bob, &band), StatusCode::NOT_FOUND);
+    assert_eq!(fixture.list(&fixture.ada)[1], band);
+}
+
+#[test]
+fn admins_manage_shared_projects_but_not_personal_ones() {
+    let fixture = Fixture::new();
+    let band: Value = fixture.create(&fixture.bob, "Band").json().unwrap();
+    let list_shared = || -> Value {
+        fixture
+            .server
+            .request(Method::GET, "/admin/projects")
+            .bearer_auth(&fixture.ada)
+            .send()
+            .unwrap()
+            .json()
+            .unwrap()
+    };
+
+    assert_eq!(list_shared(), json!([{ "id": band["id"], "name": "Band" }]));
+    assert_eq!(fixture.list(&fixture.ada).len(), 1);
+
+    let personal = &fixture.list(&fixture.bob)[0];
+    assert_eq!(
+        fixture.remove(&fixture.ada, personal),
+        StatusCode::NOT_FOUND
+    );
+
+    assert_eq!(
+        fixture.rename(&fixture.ada, &band, "Choir"),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(fixture.list(&fixture.bob)[1]["name"], "Choir");
+    assert_eq!(fixture.remove(&fixture.ada, &band), StatusCode::NO_CONTENT);
+    assert_eq!(list_shared(), json!([]));
 }
