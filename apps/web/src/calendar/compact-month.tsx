@@ -7,11 +7,11 @@ import { DayEvents } from "./day-events";
 import { DayNumber } from "./day-number";
 import { isOn, type Occurrence, useOccurrences } from "./occurrences";
 import { tones } from "./tones";
-import { useDay } from "./use-day";
+import { useCalendar } from "./use-calendar";
 import { WeekdayRow } from "./weekday-row";
 
 export function CompactMonth() {
-  const { day } = useDay();
+  const { day } = useCalendar();
   const weeks = weeksOfMonth(day);
   const [first = day] = weeks;
   const occurrences = useOccurrences(first, addDays(first, (weeks.length + 1) * 7));
@@ -31,7 +31,7 @@ export function CompactMonth() {
 }
 
 function DayCell({ date, occurrences }: { date: Day; occurrences: Occurrence[] }) {
-  const { day, today, show } = useDay();
+  const { day, today, show } = useCalendar();
   const { longDay } = useFormat();
   const events = occurrences.filter((occurrence) => isOn(date, occurrence)).slice(0, 4);
   return (

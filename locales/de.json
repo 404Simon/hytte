@@ -93,6 +93,12 @@
     "nothing": "Nichts geplant",
     "more": "{count} weitere",
     "back": "Zurück",
-    "forward": "Weiter"
+    "forward": "Weiter",
+    "views": {
+      "month": "Monat",
+      "week": "Woche",
+      "agenda": "Liste"
+    },
+    "weekNumber": "Woche {number}"
   }
 }

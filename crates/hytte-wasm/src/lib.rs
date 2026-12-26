@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use hytte_core::{Date, Exception, Place, Range, Schedule, SeenOccurrence, Span, Zone};
+use hytte_core::{Block, Date, Exception, Place, Range, Schedule, SeenOccurrence, Span, Zone};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tsify::{Ts, Tsify};
@@ -98,6 +98,15 @@ pub fn place_in_lanes(
         first.parse()?,
         columns,
     ))
+}
+
+#[wasm_bindgen(js_name = placeInColumns)]
+pub fn place_in_columns(
+    occurrences: Vec<Ts<SeenOccurrence>>,
+    #[wasm_bindgen(unchecked_param_type = "Day")] day: &str,
+) -> Result<Vec<Ts<Block>>, JsError> {
+    let occurrences = received(occurrences)?;
+    sent(hytte_core::place_in_columns(&occurrences, day.parse()?))
 }
 
 fn received<T: Tsify + DeserializeOwned>(values: Vec<Ts<T>>) -> Result<Vec<T>, JsError>

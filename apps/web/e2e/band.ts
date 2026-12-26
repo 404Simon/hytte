@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { newEventId } from "../src/api/event-id";
 import { required, type Schemas } from "../src/api/client";
@@ -8,7 +8,7 @@ import { apiOf, createPerson, logIn } from "./people";
 
 const ZONE = "Europe/Berlin";
 
-export function timed(day: string, start: string, end: string): Schemas["Span"] {
+function timed(day: string, start: string, end: string): Schemas["Span"] {
   const at = (time: string) => ({ local: asMoment(`${day}T${time}:00`), zone: ZONE });
   return { kind: "timed", start: at(start), end: at(end) };
 }
@@ -32,6 +32,9 @@ export async function openBand(page: Page) {
     event: Partial<Schemas["CreateEvent"]> & Pick<Schemas["CreateEvent"], "title" | "schedule">,
   ) => api.POST("/events", { body: { id: newEventId(), calendarId: calendar.id, ...event } });
 
+  const createToday = (title: string) =>
+    createEvent({ title, schedule: { span: timed("2026-12-26", "15:00", "16:30") } });
+
   await createEvent({
     title: "Rehearsal",
     location: "Studio 4",
@@ -45,5 +48,6 @@ export async function openBand(page: Page) {
   await page.clock.setFixedTime("2026-12-26T12:00:00Z");
   await page.goto("/login");
   await logIn(page, nina);
-  return { nina, api, project, calendar, createEvent };
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("December");
+  return { nina, api, project, calendar, createEvent, createToday };
 }

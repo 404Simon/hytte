@@ -19,3 +19,7 @@ export function momentAt(time: number): Moment {
 export function dayOf(moment: Moment): Day {
   return asDay(moment.slice(0, 10));
 }
+
+export function minuteOf(moment: Moment): number {
+  return Number(moment.slice(11, 13)) * 60 + Number(moment.slice(14, 16));
+}

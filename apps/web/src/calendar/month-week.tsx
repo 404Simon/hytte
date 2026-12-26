@@ -7,7 +7,7 @@ import { DayNumber } from "./day-number";
 import { EventChip } from "./event-chip";
 import { lanesOf } from "./lanes";
 import type { Occurrence } from "./occurrences";
-import { useDay } from "./use-day";
+import { useCalendar } from "./use-calendar";
 
 const DAY_HEIGHT = 45;
 const LANE_HEIGHT = 29;
@@ -24,7 +24,7 @@ interface Props {
 export function MonthWeek({ first, month, occurrences, height, onOpen }: Props) {
   const { calendar } = useTexts();
   const { longDay } = useFormat();
-  const { today } = useDay();
+  const { today } = useCalendar();
   const placed = lanesOf(occurrences, first, WEEK.length);
   const room = height - DAY_HEIGHT;
   const lanes = Math.max(0, ...placed.map(({ lane }) => lane + 1));
@@ -59,7 +59,13 @@ export function MonthWeek({ first, month, occurrences, height, onOpen }: Props) 
       {placed
         .filter(({ lane }) => lane < shownLanes)
         .map((place) => (
-          <EventChip key={place.occurrence.id} place={place} week={first} />
+          <EventChip
+            key={place.occurrence.id}
+            place={place}
+            row={place.lane + 2}
+            first={first}
+            last={addDays(first, 6)}
+          />
         ))}
       {WEEK.map((column) => ({ column, count: hiddenOn(column) }))
         .filter(({ count }) => count > 0)

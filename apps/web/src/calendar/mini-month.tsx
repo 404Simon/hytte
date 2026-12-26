@@ -11,11 +11,11 @@ import {
   weeksOfMonth,
 } from "../time/days";
 import { useFormat } from "../time/format";
-import { useDay } from "./use-day";
+import { useCalendar } from "./use-calendar";
 
 export function MiniMonth() {
   const { letter, longDay } = useFormat();
-  const { day, show } = useDay();
+  const { day, show } = useCalendar();
   const today = useToday();
   return (
     <div className="grid grid-cols-7 text-center text-xs font-semibold">

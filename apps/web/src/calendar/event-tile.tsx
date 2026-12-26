@@ -4,7 +4,7 @@ import { fill, useTexts } from "../texts";
 import { useNow } from "../time/clock";
 import { useFormat } from "../time/format";
 import type { Occurrence } from "./occurrences";
-import { tones } from "./tones";
+import { slab, tones } from "./tones";
 
 export function EventTile({ occurrence }: { occurrence: Occurrence }) {
   const now = useNow();
@@ -14,7 +14,7 @@ export function EventTile({ occurrence }: { occurrence: Occurrence }) {
       style={tones(calendar)}
       className={clsx(
         "calendar-color flex items-center justify-between gap-3 rounded-[17px] px-4 py-3",
-        end <= now ? "bg-(--slab)/45 text-(--slab-soft)" : "bg-(--slab) text-(--slab-ink)",
+        slab(end <= now),
       )}
     >
       <div className="min-w-0">
