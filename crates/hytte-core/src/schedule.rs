@@ -5,11 +5,15 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+#[cfg(feature = "typescript")]
+use wasm_bindgen::prelude::*;
 
 use crate::{Range, Repeat, RepeatEnd, Span};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(try_from = "Parts")]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+#[cfg_attr(feature = "typescript", tsify(type = "Schemas[\"Schedule\"]"))]
 pub struct Schedule {
     span: Span,
     repeat: Option<Repeat>,
@@ -154,6 +158,11 @@ impl Schedule {
             part(self.span.clone(), first_end),
             part(self.span.starting_on(date), second_end),
         ))
+    }
+
+    pub fn moved(&self, date: Date, span: &Span) -> Result<Self, InvalidSchedule> {
+        let first_day = self.span.first_day() + (span.first_day() - date);
+        Self::new(span.starting_on(first_day), self.repeat.clone())
     }
 
     fn includes(&self, date: Date) -> bool {

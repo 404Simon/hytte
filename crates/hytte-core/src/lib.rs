@@ -4,6 +4,7 @@ mod range;
 mod repeat;
 mod schedule;
 mod seen;
+mod sentence;
 mod span;
 mod zone;
 
@@ -14,5 +15,6 @@ pub use range::{InvalidRange, Range};
 pub use repeat::{InvalidRule, Pattern, Repeat, RepeatEnd, Rule, Unit};
 pub use schedule::{Exception, InvalidSchedule, Occurrence, Schedule};
 pub use seen::SeenOccurrence;
+pub use sentence::{Sentence, SentenceReader, When, Words};
 pub use span::{InvalidSpan, Moment, Shape, Span};
 pub use zone::{UnknownZone, Zone};

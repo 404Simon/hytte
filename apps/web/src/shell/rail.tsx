@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { UserRound } from "lucide-react";
 
 import { ViewLinks } from "../calendar/view-links";
+import { CreateButton } from "../event/create-button";
 import { useTexts } from "../texts";
 import { LogoMark } from "../ui/logo";
 
@@ -15,6 +16,7 @@ export function Rail() {
       <div className="mb-3">
         <LogoMark />
       </div>
+      <CreateButton className="mb-2 grid size-13 place-items-center rounded-[18px]" />
       <ViewLinks icons className={ITEM} />
       <Link to="/settings" aria-label={settings.title} className={`${ITEM} mt-auto`}>
         <UserRound size={22} />

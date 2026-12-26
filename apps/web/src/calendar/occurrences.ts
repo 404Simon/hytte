@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 
-import type { CalendarId } from "../api/schema";
+import type { CalendarId, EventId } from "../api/schema";
 import { type Calendar, type CalendarEvent, type Project, useCopy } from "../copy/copy";
 import type { Day } from "../time/days";
+import { ownZone } from "../time/moments";
 import { Repetition, type SeenOccurrence } from "../wasm/hytte_wasm";
 import { useHiddenCalendars } from "./hidden-calendars";
 
@@ -75,21 +76,21 @@ export function occurrenceOn(source: Source, date: Day): Occurrence | undefined 
   return seen && describe(source, seen);
 }
 
+export function occurrenceId(event: EventId, date: Day): string {
+  return `${event}_${date}`;
+}
+
 function describe(source: Source, seen: SeenOccurrence): Occurrence {
   const { event } = source;
   const changes = event.exceptions.find(({ date }) => date === seen.date)?.changes;
   return {
     ...seen,
     ...source,
-    id: `${event.id}_${seen.date}`,
+    id: occurrenceId(event.id, seen.date),
     title: changes?.title ?? event.title,
     location: changes?.location ?? event.location,
     description: changes?.description ?? event.description,
   };
-}
-
-function ownZone(): string {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 function repetitionOf(event: CalendarEvent): Repetition {

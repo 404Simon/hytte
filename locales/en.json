@@ -167,7 +167,8 @@
       "this": "Only this one",
       "following": "This and all later ones",
       "all": "All of them"
-    }
+    },
+    "edit": "Edit"
   },
   "repeat": {
     "every": {
@@ -193,5 +194,47 @@
     "color": "Color",
     "delete": "Delete calendar",
     "deleted": "{calendar} moved to the trash"
+  },
+  "editor": {
+    "create": "New event",
+    "change": "Edit event",
+    "title": "Title",
+    "example": "Coffee with Mira fri 15:00",
+    "hint": "Just type. Hytte finds the day and time.",
+    "calendar": "Calendar",
+    "starts": "Starts",
+    "ends": "Ends",
+    "repeats": "Repeats",
+    "repeatsNever": "Never",
+    "repeatEnds": "Until",
+    "repeatEnd": {
+      "never": "Forever",
+      "until": "A date",
+      "count": "A number of times"
+    },
+    "lastDay": "Last day",
+    "howOften": "How many times",
+    "location": "Place",
+    "description": "Notes",
+    "audience": "Who is it for?",
+    "audiences": {
+      "everyone": "Everyone",
+      "chosen": "Some people"
+    },
+    "add": "Add event",
+    "back": "Back",
+    "created": "Added to {calendar}",
+    "changed": "Saved",
+    "whichOnes": "This event repeats. Which ones do you want to change?",
+    "invalid": "Hytte cannot save this. Check the dates.",
+    "noCalendar": "An event needs a calendar, and you have none yet.",
+    "openProject": "Open {project}"
+  },
+  "sentence": {
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "on": "on",
+    "at": "at",
+    "clock": "o’clock"
   }
 }

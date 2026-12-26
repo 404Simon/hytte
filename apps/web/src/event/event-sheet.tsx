@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { CalendarDays, MapPin, Repeat, Text, Trash2 } from "lucide-react";
+import { CalendarDays, MapPin, Pencil, Repeat, Text, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import type { Occurrence } from "../calendar/occurrences";
@@ -12,6 +12,7 @@ import { DeleteDialog } from "./delete-dialog";
 import { useOccurrence } from "./find-occurrence";
 import { Guests } from "./guests";
 import { useRepeatText } from "./repeat";
+import { startChanging } from "./use-editor";
 import { When } from "./when";
 
 export function EventSheet({ dock }: { dock: HTMLElement | undefined }) {
@@ -41,14 +42,24 @@ export function EventSheet({ dock }: { dock: HTMLElement | undefined }) {
         className="calendar-color bg-linear-[var(--slab),var(--color-panel)_30rem] text-ink"
         actions={
           project.role !== "viewer" && (
-            <button
-              type="button"
-              aria-label={texts.delete}
-              onClick={() => setDeleting(true)}
-              className={ROUND_BUTTON}
-            >
-              <Trash2 size={20} />
-            </button>
+            <>
+              <button
+                type="button"
+                aria-label={texts.edit}
+                onClick={() => startChanging(occurrence)}
+                className={ROUND_BUTTON}
+              >
+                <Pencil size={20} />
+              </button>
+              <button
+                type="button"
+                aria-label={texts.delete}
+                onClick={() => setDeleting(true)}
+                className={ROUND_BUTTON}
+              >
+                <Trash2 size={20} />
+              </button>
+            </>
           )
         }
       >

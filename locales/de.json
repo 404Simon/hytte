@@ -167,7 +167,8 @@
       "this": "Nur diesen",
       "following": "Diesen und alle späteren",
       "all": "Alle"
-    }
+    },
+    "edit": "Bearbeiten"
   },
   "repeat": {
     "every": {
@@ -193,5 +194,47 @@
     "color": "Farbe",
     "delete": "Kalender löschen",
     "deleted": "{calendar} in den Papierkorb verschoben"
+  },
+  "editor": {
+    "create": "Neuer Termin",
+    "change": "Termin bearbeiten",
+    "title": "Titel",
+    "example": "Kaffee mit Mira Freitag 15:00",
+    "hint": "Einfach tippen. Hytte erkennt Tag und Uhrzeit.",
+    "calendar": "Kalender",
+    "starts": "Beginnt",
+    "ends": "Endet",
+    "repeats": "Wiederholt sich",
+    "repeatsNever": "Nie",
+    "repeatEnds": "Bis",
+    "repeatEnd": {
+      "never": "Für immer",
+      "until": "Zu einem Datum",
+      "count": "Zu einer Anzahl"
+    },
+    "lastDay": "Letzter Tag",
+    "howOften": "Wie oft",
+    "location": "Ort",
+    "description": "Notizen",
+    "audience": "Für wen?",
+    "audiences": {
+      "everyone": "Alle",
+      "chosen": "Einige"
+    },
+    "add": "Hinzufügen",
+    "back": "Zurück",
+    "created": "Zu {calendar} hinzugefügt",
+    "changed": "Gespeichert",
+    "whichOnes": "Dieser Termin wiederholt sich. Welche möchtest du ändern?",
+    "invalid": "Hytte kann das nicht speichern. Prüfe die Daten.",
+    "noCalendar": "Ein Termin braucht einen Kalender, und du hast noch keinen.",
+    "openProject": "{project} öffnen"
+  },
+  "sentence": {
+    "today": "heute",
+    "tomorrow": "morgen",
+    "on": "am",
+    "at": "um",
+    "clock": "uhr"
   }
 }

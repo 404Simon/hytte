@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use hytte_core::{
-    Block, Date, Exception, Pattern, Place, Range, Rule, Schedule, SeenOccurrence, Span, Zone,
+    Block, Date, Exception, Pattern, Place, Range, Rule, Schedule, SeenOccurrence, Sentence,
+    SentenceReader, Span, Words, Zone,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -22,7 +23,6 @@ pub struct Repetition {
 
 #[derive(Deserialize, Tsify)]
 pub struct RepeatedEvent {
-    #[tsify(type = "Schemas[\"Schedule\"]")]
     schedule: Schedule,
     exceptions: Vec<EventException>,
 }
@@ -37,7 +37,7 @@ struct EventException {
 
 #[derive(Deserialize, Tsify)]
 struct Changes {
-    #[tsify(optional, type = "Schemas[\"Span\"] | null")]
+    #[tsify(optional, type = "Span | null")]
     span: Option<Span>,
 }
 
@@ -104,6 +104,41 @@ impl Repetition {
 #[wasm_bindgen(js_name = patternOf)]
 pub fn pattern_of(rule: &str) -> Result<Ts<Pattern>, JsError> {
     Ok(rule.parse::<Rule>()?.pattern().into_ts()?)
+}
+
+#[wasm_bindgen(js_name = laterPart)]
+pub fn later_part(
+    schedule: &Ts<Schedule>,
+    #[wasm_bindgen(unchecked_param_type = "Day")] date: &str,
+) -> Result<Ts<Schedule>, JsError> {
+    let (_, later) = schedule
+        .to_rust()?
+        .split(date.parse()?)
+        .ok_or_else(|| JsError::new("the series has no later part on this date"))?;
+    Ok(later.into_ts()?)
+}
+
+#[wasm_bindgen(js_name = moveSeries)]
+pub fn move_series(
+    schedule: &Ts<Schedule>,
+    #[wasm_bindgen(unchecked_param_type = "Day")] date: &str,
+    span: &Ts<Span>,
+) -> Result<Ts<Schedule>, JsError> {
+    let schedule = schedule.to_rust()?;
+    Ok(schedule.moved(date.parse()?, &span.to_rust()?)?.into_ts()?)
+}
+
+#[wasm_bindgen(js_name = readSentence)]
+pub fn read_sentence(
+    text: &str,
+    #[wasm_bindgen(unchecked_param_type = "Day")] today: &str,
+    #[wasm_bindgen(unchecked_param_type = "Day")] usual_day: &str,
+    words: &Ts<Words>,
+) -> Result<Ts<Sentence>, JsError> {
+    let reader = SentenceReader::new(words.to_rust()?)?;
+    Ok(reader
+        .read(text, today.parse()?, usual_day.parse()?)
+        .into_ts()?)
 }
 
 #[wasm_bindgen(js_name = placeInLanes)]

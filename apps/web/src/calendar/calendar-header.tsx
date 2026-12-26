@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
 
+import { CreateButton } from "../event/create-button";
 import { Landscape } from "../landscape/landscape";
 import { fill, useTexts } from "../texts";
 import { monthOf, weekNumber, yearOf } from "../time/days";
@@ -54,12 +55,18 @@ export function CalendarHeader() {
         >
           <UserRound size={20} />
         </Link>
-        <nav className={`${GLASS} p-[3px] max-desktop:hidden`}>
-          <ViewLinks
-            labels
-            className="flex h-8.5 items-center rounded-full px-4 text-sm font-bold text-soft aria-[current=page]:bg-ink aria-[current=page]:text-panel"
+        <div className="flex gap-2 max-desktop:hidden">
+          <nav className={`${GLASS} p-[3px]`}>
+            <ViewLinks
+              labels
+              className="flex h-8.5 items-center rounded-full px-4 text-sm font-bold text-soft aria-[current=page]:bg-ink aria-[current=page]:text-panel"
+            />
+          </nav>
+          <CreateButton
+            label
+            className="flex h-10 items-center gap-1.5 rounded-full pr-4.5 pl-3 text-sm font-bold"
           />
-        </nav>
+        </div>
       </div>
       <h1
         className={clsx(

@@ -65,3 +65,13 @@ export async function openBand(page: Page) {
 
   return { nina, api, project, calendar, createEvent, createToday, addMember, rehearsal };
 }
+
+export async function openAgenda(page: Page) {
+  const band = await openBand(page);
+  await page.getByRole("link", { name: "Agenda" }).click();
+  return band;
+}
+
+export function eventOn(page: Page, day: string, name: string) {
+  return page.getByRole("region", { name: day }).getByRole("link", { name });
+}
