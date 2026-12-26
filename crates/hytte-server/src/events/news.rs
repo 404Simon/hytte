@@ -7,18 +7,20 @@ use super::audience::{date_key, is_for};
 use super::exceptions::Changes;
 use super::text::{Location, Title};
 use super::{EventId, yesterday};
+use utoipa::ToSchema;
+
 use crate::news::Subject;
 use crate::projects::{ProjectId, member_ids};
 use crate::users::UserId;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, ToSchema)]
 #[serde(tag = "kind")]
-enum Content {
+pub enum EventNews {
     #[serde(rename = "eventChanged")]
     Changed {
         title: Title,
-        before: Box<Details>,
-        after: Box<Details>,
+        before: Box<EventDetails>,
+        after: Box<EventDetails>,
     },
     #[serde(rename = "eventAnswered")]
     Answered {
@@ -27,8 +29,8 @@ enum Content {
     },
 }
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
-struct Details {
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct EventDetails {
     cancelled: bool,
     schedule: Schedule,
     location: Location,
@@ -56,7 +58,7 @@ pub struct Watch {
     project_id: ProjectId,
     event_id: EventId,
     date: Option<Date>,
-    before: Box<Details>,
+    before: Box<EventDetails>,
     audience: Vec<UserId>,
 }
 
@@ -71,13 +73,13 @@ impl Watch {
             project_id,
             event_id,
             date,
-            before: Box::new(Details::load(db, event_id, date).await?),
+            before: Box::new(EventDetails::load(db, event_id, date).await?),
             audience: audience(db, project_id, event_id, date).await?,
         })
     }
 
     pub async fn finish(self, db: &mut SqliteConnection, caused_by: UserId) -> anyhow::Result<()> {
-        let after = Box::new(Details::load(db, self.event_id, self.date).await?);
+        let after = Box::new(EventDetails::load(db, self.event_id, self.date).await?);
         let yesterday = yesterday(&mut *db).await?;
         let over = self.before.schedule.is_over(yesterday) && after.schedule.is_over(yesterday);
         if self.before == after || over {
@@ -100,11 +102,11 @@ impl Watch {
                 .map(serde_json::from_value)
                 .transpose()?;
             let before = match unread {
-                Some(Content::Changed { before, .. }) => before,
+                Some(EventNews::Changed { before, .. }) => before,
                 _ => self.before.clone(),
             };
             if before != after {
-                let content = Content::Changed {
+                let content = EventNews::Changed {
                     title: title.clone(),
                     before,
                     after: after.clone(),
@@ -116,7 +118,7 @@ impl Watch {
     }
 }
 
-impl Details {
+impl EventDetails {
     async fn load(
         db: &mut SqliteConnection,
         id: EventId,
@@ -218,7 +220,7 @@ pub async fn record_answer(
     }
     let title = load_title(db, id, date).await?;
     subject
-        .tell(db, creator, Content::Answered { title, answer })
+        .tell(db, creator, EventNews::Answered { title, answer })
         .await
 }
 

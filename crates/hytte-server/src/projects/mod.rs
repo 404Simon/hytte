@@ -1,12 +1,14 @@
 pub mod invites;
 mod members;
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, patch};
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -14,23 +16,25 @@ use crate::auth::session::{AdminSession, Session};
 use crate::error::ApiError;
 use crate::users::{Name, Role, User, UserId};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/projects", get(list).post(create))
-        .route("/projects/{id}", patch(rename).delete(remove))
-        .route("/admin/projects", get(list_shared))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list, create))
+        .routes(routes!(rename, remove))
+        .routes(routes!(list_shared))
         .merge(invites::router())
         .merge(members::router())
 }
 
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, sqlx::Type,
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema, sqlx::Type,
 )]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct ProjectId(Uuid);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Serialize, Deserialize, sqlx::Type)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Serialize, Deserialize, ToSchema, sqlx::Type,
+)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 pub enum ProjectRole {
@@ -39,7 +43,7 @@ pub enum ProjectRole {
     Owner,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum ProjectKind {
     Personal,
@@ -52,7 +56,7 @@ impl From<Option<Name>> for ProjectKind {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct Project {
     id: ProjectId,
     #[serde(flatten)]
@@ -60,11 +64,12 @@ struct Project {
     role: ProjectRole,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct ProjectDetails {
     name: Name,
 }
 
+#[utoipa::path(get, path = "/projects", responses((status = 200, body = Vec<Project>)))]
 async fn list(
     session: Session,
     State(db): State<SqlitePool>,
@@ -81,12 +86,13 @@ async fn list(
     Ok(Json(projects))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct SharedProject {
     id: ProjectId,
     name: Name,
 }
 
+#[utoipa::path(get, path = "/admin/projects", responses((status = 200, body = Vec<SharedProject>)))]
 async fn list_shared(
     _: AdminSession,
     State(db): State<SqlitePool>,
@@ -101,6 +107,12 @@ async fn list_shared(
     Ok(Json(projects))
 }
 
+#[utoipa::path(
+    post,
+    path = "/projects",
+    request_body = ProjectDetails,
+    responses((status = 201, body = Project)),
+)]
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
@@ -117,6 +129,12 @@ async fn create(
     Ok((StatusCode::CREATED, Json(project)))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/projects/{id}",
+    request_body = ProjectDetails,
+    responses((status = 204)),
+)]
 async fn rename(
     session: Session,
     State(db): State<SqlitePool>,
@@ -130,6 +148,7 @@ async fn rename(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(delete, path = "/projects/{id}", responses((status = 204)))]
 async fn remove(
     session: Session,
     State(db): State<SqlitePool>,

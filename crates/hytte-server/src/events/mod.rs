@@ -9,10 +9,9 @@ mod occurrences;
 mod reminders;
 mod text;
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{patch, post};
-use axum::{Json, Router};
 use hytte_core::{Date, Schedule};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
@@ -22,8 +21,13 @@ use self::audience::{Audience, set_audience};
 use self::edit::Edit;
 pub use self::feed::{SyncedEvent, changed_since};
 pub use self::invites::{EventInvite, unanswered_invites};
+pub use self::news::EventNews;
 pub use self::text::Title;
 use self::text::{Description, Location};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::calendars::{CalendarId, require_calendar};
@@ -33,19 +37,19 @@ use crate::error::ApiError;
 use crate::projects::{ProjectId, ProjectRole};
 use crate::users::User;
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/events", post(create))
-        .route("/events/{id}", patch(change).delete(remove))
-        .route("/events/{id}/restore", post(restore))
-        .route("/events/{id}/split", post(split))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(create))
+        .routes(routes!(change, remove))
+        .routes(routes!(restore))
+        .routes(routes!(split))
         .merge(exceptions::router())
         .merge(occurrences::router())
         .merge(answers::router())
         .merge(reminders::router())
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct EventId(Uuid);
@@ -56,7 +60,7 @@ impl From<EventId> for Uuid {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct CreateEvent {
     id: EventId,
@@ -71,7 +75,7 @@ struct CreateEvent {
     audience: Audience,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct ChangeEvent {
     calendar_id: Option<CalendarId>,
@@ -82,13 +86,14 @@ struct ChangeEvent {
     audience: Option<Audience>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct SplitEvent {
     date: Date,
     new_id: EventId,
 }
 
+#[utoipa::path(post, path = "/events", request_body = CreateEvent, responses((status = 201)))]
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
@@ -142,6 +147,7 @@ async fn create(
     Ok(StatusCode::CREATED)
 }
 
+#[utoipa::path(patch, path = "/events/{id}", request_body = ChangeEvent, responses((status = 204)))]
 async fn change(
     session: Session,
     State(db): State<SqlitePool>,
@@ -184,6 +190,7 @@ async fn change(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(delete, path = "/events/{id}", responses((status = 204)))]
 async fn remove(
     session: Session,
     State(db): State<SqlitePool>,
@@ -202,6 +209,7 @@ async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(post, path = "/events/{id}/restore", responses((status = 204)))]
 async fn restore(
     session: Session,
     State(db): State<SqlitePool>,
@@ -227,6 +235,12 @@ async fn restore(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    post,
+    path = "/events/{id}/split",
+    request_body = SplitEvent,
+    responses((status = 201)),
+)]
 async fn split(
     session: Session,
     State(db): State<SqlitePool>,

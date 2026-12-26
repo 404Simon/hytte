@@ -1,26 +1,26 @@
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, patch};
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool, SqliteTransaction};
 
 use super::{ProjectId, ProjectRole, find_visible, require_manager};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::error::ApiError;
 use crate::users::{Email, Name, UserId};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/projects/{id}/members", get(list))
-        .route(
-            "/projects/{id}/members/{user_id}",
-            patch(change_role).delete(remove),
-        )
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list))
+        .routes(routes!(change_role, remove))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct Member {
     id: UserId,
     email: Email,
@@ -28,11 +28,12 @@ struct Member {
     role: ProjectRole,
 }
 
-#[derive(Deserialize)]
-struct ChangeRole {
+#[derive(Deserialize, ToSchema)]
+struct ChangeProjectRole {
     role: ProjectRole,
 }
 
+#[utoipa::path(get, path = "/projects/{id}/members", responses((status = 200, body = Vec<Member>)))]
 async fn list(
     session: Session,
     State(db): State<SqlitePool>,
@@ -52,11 +53,17 @@ async fn list(
     Ok(Json(members))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/projects/{id}/members/{user_id}",
+    request_body = ChangeProjectRole,
+    responses((status = 204)),
+)]
 async fn change_role(
     session: Session,
     State(db): State<SqlitePool>,
     Path((project_id, user_id)): Path<(ProjectId, UserId)>,
-    Json(ChangeRole { role }): Json<ChangeRole>,
+    Json(ChangeProjectRole { role }): Json<ChangeProjectRole>,
 ) -> Result<StatusCode, ApiError> {
     require_manager(&db, project_id, &session.user).await?;
     let mut tx = db.begin().await?;
@@ -75,6 +82,7 @@ async fn change_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(delete, path = "/projects/{id}/members/{user_id}", responses((status = 204)))]
 async fn remove(
     session: Session,
     State(db): State<SqlitePool>,

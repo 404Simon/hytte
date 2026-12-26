@@ -5,10 +5,12 @@ use sqlx::{SqliteConnection, types};
 use super::exceptions::Changes;
 use super::text::Title;
 use super::{EventId, yesterday};
+use utoipa::ToSchema;
+
 use crate::projects::ProjectId;
 use crate::users::{Name, UserId};
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EventInvite {
     event_id: EventId,

@@ -7,12 +7,14 @@ pub mod token;
 use std::sync::Arc;
 use std::time::Instant;
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::{get, post};
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::client_ip::ClientIp;
@@ -22,27 +24,33 @@ use limit::LoginLimit;
 use password::NewPassword;
 use session::Session;
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/auth/login", post(login))
-        .route("/auth/logout", post(logout))
-        .route("/auth/me", get(me))
-        .route("/auth/password", post(change_password))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(login))
+        .routes(routes!(logout))
+        .routes(routes!(me))
+        .routes(routes!(change_password))
         .merge(reset::router())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct LoginRequest {
     email: Email,
     password: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct LoginResponse {
     token: String,
     user: User,
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/login",
+    request_body = LoginRequest,
+    responses((status = 200, body = LoginResponse)),
+)]
 async fn login(
     State(db): State<SqlitePool>,
     State(limit): State<Arc<LoginLimit>>,
@@ -79,13 +87,19 @@ pub async fn start_session(db: &SqlitePool, user: User) -> anyhow::Result<LoginR
     Ok(LoginResponse { token, user })
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct ChangePassword {
     current_password: String,
     new_password: NewPassword,
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/password",
+    request_body = ChangePassword,
+    responses((status = 204)),
+)]
 async fn change_password(
     session: Session,
     State(db): State<SqlitePool>,
@@ -118,11 +132,13 @@ async fn change_password(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(post, path = "/auth/logout", responses((status = 204)))]
 async fn logout(State(db): State<SqlitePool>, session: Session) -> Result<StatusCode, ApiError> {
     session.delete(&db).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(get, path = "/auth/me", responses((status = 200, body = User)))]
 async fn me(session: Session) -> Json<User> {
     Json(session.user)
 }

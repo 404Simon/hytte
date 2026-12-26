@@ -16,6 +16,9 @@ prepare-queries:
 check-queries: prepare-queries
     test -z "$(git status --porcelain .sqlx)"
 
+openapi:
+    cargo run --quiet --package hytte-server -- openapi > openapi.json
+
 check:
     cargo fmt --all -- --check
     cargo deny check

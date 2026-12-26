@@ -3,24 +3,26 @@ use std::ops::RangeInclusive;
 use jiff::Timestamp;
 use jiff::civil::{Date, DateTime, Time};
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 use crate::{Range, Zone};
 
 pub(crate) const YEARS: RangeInclusive<i16> = 1600..=2400;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(try_from = "Shape", into = "Shape")]
 pub struct Span(Shape);
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Shape {
     AllDay { start: Date, end: Date },
     Timed { start: Moment, end: Moment },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Moment {
+    #[schema(value_type = String, format = "local-date-time")]
     pub local: DateTime,
     pub zone: Zone,
 }

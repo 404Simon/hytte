@@ -34,6 +34,10 @@ use crate::mail::Mailer;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("openapi") {
+        println!("{}", app::openapi().to_pretty_json()?);
+        return Ok(());
+    }
     let config = Config::from_env()?;
     tracing_subscriber::fmt().with_env_filter(config.log).init();
     let shutdown = shutdown::signal()?;

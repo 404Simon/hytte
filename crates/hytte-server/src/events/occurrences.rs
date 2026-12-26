@@ -1,23 +1,26 @@
+use axum::Json;
 use axum::extract::{Query, State};
-use axum::routing::get;
-use axum::{Json, Router};
-use hytte_core::{Date, Exception, Range, Schedule, Span};
+use hytte_core::{Date, Exception, Range, Schedule, Span, Zone};
 use serde::Serialize;
 use sqlx::{SqlitePool, types};
 
 use super::EventId;
 use super::exceptions::{Changes, EventException};
 use super::text::{Description, Location, Title};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::calendars::CalendarId;
 use crate::error::ApiError;
 
-pub fn router() -> Router<AppState> {
-    Router::new().route("/occurrences", get(list))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(list))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct EventOccurrence {
     event_id: EventId,
@@ -39,6 +42,7 @@ struct Event {
     exceptions: types::Json<Vec<EventException>>,
 }
 
+#[utoipa::path(get, path = "/occurrences", params(("from" = Date, Query), ("to" = Date, Query), ("zone" = Zone, Query)), responses((status = 200, body = Vec<EventOccurrence>)))]
 async fn list(
     session: Session,
     State(db): State<SqlitePool>,

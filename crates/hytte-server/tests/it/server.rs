@@ -4,7 +4,11 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 
 use reqwest::Method;
 use reqwest::blocking::{Client, RequestBuilder, Response};
+use reqwest::header::CONTENT_TYPE;
+use serde::Serialize;
 use serde_json::{Value, json};
+
+use crate::contract::Exchange;
 
 pub const EMAIL: &str = "ada@example.org";
 pub const PASSWORD: &str = "correct horse";
@@ -35,8 +39,8 @@ impl Server {
         )
     }
 
-    pub fn request(&self, method: Method, path: &str) -> RequestBuilder {
-        Client::new().request(method, format!("{}/api/v1{path}", self.url))
+    pub fn request(&self, method: Method, path: &str) -> Request {
+        Request(Client::new().request(method, format!("{}/api/v1{path}", self.url)))
     }
 
     pub fn login(&self, email: &str, password: &str) -> Response {
@@ -104,6 +108,45 @@ impl Drop for Server {
         drop(self.process.kill());
         drop(self.process.wait());
     }
+}
+
+pub struct Request(RequestBuilder);
+
+impl Request {
+    pub fn bearer_auth(self, token: &str) -> Self {
+        Self(self.0.bearer_auth(token))
+    }
+
+    pub fn header(self, name: &str, value: &str) -> Self {
+        Self(self.0.header(name, value))
+    }
+
+    pub fn json(self, body: &impl Serialize) -> Self {
+        Self(self.0.json(body))
+    }
+
+    pub fn send(self) -> reqwest::Result<Response> {
+        let (client, request) = self.0.build_split();
+        let request = request?;
+        let exchange = Exchange::new(&request);
+        let response = client.execute(request)?;
+        if !response.status().is_success() || is_stream(&response) {
+            return Ok(response);
+        }
+        let mut answer = http::Response::new(());
+        *answer.status_mut() = response.status();
+        *answer.headers_mut() = response.headers().clone();
+        let body = response.bytes()?;
+        exchange.check(answer.status(), &body);
+        Ok(answer.map(|()| body).into())
+    }
+}
+
+fn is_stream(response: &Response) -> bool {
+    response
+        .headers()
+        .get(CONTENT_TYPE)
+        .is_some_and(|kind| kind == "text/event-stream")
 }
 
 pub fn command(data_dir: &Path) -> Command {

@@ -6,6 +6,7 @@ use lettre::message::header::ContentType;
 use lettre::transport::smtp::{self, AsyncSmtpTransportBuilder};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use serde::Deserialize;
+use utoipa::ToSchema;
 
 use crate::public_url::PublicUrl;
 use crate::users::{Email, Name};
@@ -14,7 +15,7 @@ type Transport = AsyncSmtpTransport<Tokio1Executor>;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
     De,

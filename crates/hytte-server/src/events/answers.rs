@@ -1,13 +1,16 @@
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::put;
-use axum::{Json, Router};
 use hytte_core::Date;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
 
 use super::audience::{date_key, is_for};
 use super::{EventId, exceptions, news, require_event};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::changes::{Change, Live};
@@ -16,16 +19,13 @@ use crate::error::ApiError;
 use crate::projects::ProjectRole;
 use crate::users::{User, UserId};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/events/{id}/answer", put(answer).delete(withdraw))
-        .route(
-            "/events/{id}/occurrences/{date}/answer",
-            put(answer_occurrence).delete(withdraw_from_occurrence),
-        )
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(answer, withdraw))
+        .routes(routes!(answer_occurrence, withdraw_from_occurrence))
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 pub enum Answer {
@@ -34,19 +34,26 @@ pub enum Answer {
     Maybe,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, ToSchema)]
 #[serde(rename_all(serialize = "camelCase"))]
+#[schema(rename_all = "camelCase")]
 pub struct GivenAnswer {
     user_id: UserId,
     date: Option<Date>,
     answer: Answer,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct GiveAnswer {
     answer: Answer,
 }
 
+#[utoipa::path(
+    put,
+    path = "/events/{id}/answer",
+    request_body = GiveAnswer,
+    responses((status = 204)),
+)]
 async fn answer(
     session: Session,
     State(db): State<SqlitePool>,
@@ -57,6 +64,7 @@ async fn answer(
     save_answer(&db, &live, &session.user, id, None, Some(answer)).await
 }
 
+#[utoipa::path(delete, path = "/events/{id}/answer", responses((status = 204)))]
 async fn withdraw(
     session: Session,
     State(db): State<SqlitePool>,
@@ -66,6 +74,12 @@ async fn withdraw(
     save_answer(&db, &live, &session.user, id, None, None).await
 }
 
+#[utoipa::path(
+    put,
+    path = "/events/{id}/occurrences/{date}/answer",
+    request_body = GiveAnswer,
+    responses((status = 204)),
+)]
 async fn answer_occurrence(
     session: Session,
     State(db): State<SqlitePool>,
@@ -76,6 +90,7 @@ async fn answer_occurrence(
     save_answer(&db, &live, &session.user, id, Some(date), Some(answer)).await
 }
 
+#[utoipa::path(delete, path = "/events/{id}/occurrences/{date}/answer", responses((status = 204)))]
 async fn withdraw_from_occurrence(
     session: Session,
     State(db): State<SqlitePool>,

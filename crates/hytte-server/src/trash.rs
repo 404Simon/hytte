@@ -1,10 +1,12 @@
 use std::time::Duration;
 
+use axum::Json;
 use axum::extract::{Path, State};
-use axum::routing::get;
-use axum::{Json, Router};
 use serde::Serialize;
 use sqlx::SqlitePool;
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::auth::session::Session;
@@ -15,18 +17,18 @@ use crate::news;
 use crate::projects::{ProjectId, ProjectRole, require_role};
 use crate::users::Name;
 
-pub fn router() -> Router<AppState> {
-    Router::new().route("/projects/{id}/trash", get(show))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(show))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct Trash {
     calendars: Vec<TrashedCalendar>,
     events: Vec<TrashedEvent>,
     occurrences: Vec<TrashedOccurrence>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct TrashedCalendar {
     id: CalendarId,
@@ -35,25 +37,28 @@ struct TrashedCalendar {
     deleted_at: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct TrashedEvent {
     id: EventId,
     calendar_id: CalendarId,
     title: Title,
+    #[schema(format = Date)]
     first_day: String,
     deleted_at: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct TrashedOccurrence {
     event_id: EventId,
+    #[schema(format = Date)]
     date: String,
     title: Title,
     deleted_at: i64,
 }
 
+#[utoipa::path(get, path = "/projects/{id}/trash", responses((status = 200, body = Trash)))]
 async fn show(
     session: Session,
     State(db): State<SqlitePool>,

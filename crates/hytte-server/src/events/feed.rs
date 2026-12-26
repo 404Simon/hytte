@@ -7,12 +7,14 @@ use super::answers::GivenAnswer;
 use super::audience::Audience;
 use super::exceptions::EventException;
 use super::text::{Description, Location, Title};
+use utoipa::ToSchema;
+
 use crate::calendars::CalendarId;
 use crate::projects::ProjectId;
 use crate::reminders::Reminders;
 use crate::users::UserId;
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncedEvent {
     id: EventId,
@@ -20,10 +22,15 @@ pub struct SyncedEvent {
     title: Title,
     description: Description,
     location: Location,
+    #[schema(value_type = Schedule)]
     schedule: types::Json<Schedule>,
+    #[schema(value_type = Vec<EventException>)]
     exceptions: types::Json<Vec<EventException>>,
+    #[schema(value_type = Audience)]
     audience: types::Json<Audience>,
+    #[schema(value_type = Vec<GivenAnswer>)]
     answers: types::Json<Vec<GivenAnswer>>,
+    #[schema(value_type = Option<Reminders>)]
     reminders: Option<types::Json<Reminders>>,
 }
 

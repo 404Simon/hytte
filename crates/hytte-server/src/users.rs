@@ -2,13 +2,15 @@ use std::fmt::{self, Display, Formatter};
 use std::str::FromStr;
 
 use anyhow::Context;
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, patch};
-use axum::{Json, Router};
 use email_address::EmailAddress;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool, SqliteTransaction};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -17,20 +19,20 @@ use crate::auth::session::AdminSession;
 use crate::error::ApiError;
 use crate::projects;
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/users", get(list).post(create))
-        .route("/users/{id}", patch(change_role).delete(remove))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list, create))
+        .routes(routes!(change_role, remove))
 }
 
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, sqlx::Type,
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema, sqlx::Type,
 )]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct UserId(Uuid);
 
-#[derive(Clone, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(try_from = "String")]
 #[sqlx(transparent)]
 pub struct Email(String);
@@ -58,7 +60,7 @@ impl TryFrom<String> for Email {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(try_from = "String")]
 #[sqlx(transparent)]
 pub struct Name(String);
@@ -100,7 +102,7 @@ impl TryFrom<String> for Name {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 pub enum Role {
@@ -108,7 +110,7 @@ pub enum Role {
     Member,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct User {
     pub id: UserId,
     pub email: Email,
@@ -191,13 +193,14 @@ impl From<sqlx::Error> for InsertError {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct CreateUser {
     email: Email,
     name: Name,
     password: NewPassword,
 }
 
+#[utoipa::path(get, path = "/users", responses((status = 200, body = Vec<User>)))]
 async fn list(_: AdminSession, State(db): State<SqlitePool>) -> Result<Json<Vec<User>>, ApiError> {
     let users = sqlx::query_as!(
         User,
@@ -209,6 +212,12 @@ async fn list(_: AdminSession, State(db): State<SqlitePool>) -> Result<Json<Vec<
     Ok(Json(users))
 }
 
+#[utoipa::path(
+    post,
+    path = "/users",
+    request_body = CreateUser,
+    responses((status = 201, body = User)),
+)]
 async fn create(
     _: AdminSession,
     State(db): State<SqlitePool>,
@@ -228,11 +237,12 @@ async fn create(
     Ok((StatusCode::CREATED, Json(user)))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct ChangeRole {
     role: Role,
 }
 
+#[utoipa::path(patch, path = "/users/{id}", request_body = ChangeRole, responses((status = 204)))]
 async fn change_role(
     _: AdminSession,
     State(db): State<SqlitePool>,
@@ -250,6 +260,7 @@ async fn change_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(delete, path = "/users/{id}", responses((status = 204)))]
 async fn remove(
     _: AdminSession,
     State(db): State<SqlitePool>,

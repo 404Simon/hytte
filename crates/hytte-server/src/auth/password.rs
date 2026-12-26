@@ -7,6 +7,7 @@ use argon2::password_hash::{Error, PasswordHasher, PasswordVerifier};
 use serde::Deserialize;
 use sqlx::SqliteExecutor;
 use tokio::task::spawn_blocking;
+use utoipa::ToSchema;
 
 use crate::users::{Email, Name, Role, User, UserId};
 
@@ -14,7 +15,7 @@ const MIN_LENGTH: usize = 10;
 
 static NOBODY: LazyLock<Result<String, Error>> = LazyLock::new(|| hash("nobody"));
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(try_from = "String")]
 pub struct NewPassword(String);
 

@@ -1,14 +1,16 @@
 use std::ops::ControlFlow;
 
+use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::response::Sse;
 use axum::response::sse::{Event, KeepAlive};
-use axum::routing::get;
-use axum::{Json, Router};
 use futures_util::{Stream, stream};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use tokio::sync::broadcast;
+use utoipa::{IntoParams, ToSchema};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -19,32 +21,35 @@ use crate::error::ApiError;
 use crate::events::{self, SyncedEvent};
 use crate::projects::{ProjectId, ProjectRole, is_member, require_role};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/projects/{id}/changes", get(list))
-        .route("/live", get(listen))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list))
+        .routes(routes!(listen))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 struct Since {
     #[serde(default)]
+    #[param(required = false)]
     since: i64,
 }
 
-#[derive(Serialize)]
-struct Changes {
+#[derive(Serialize, ToSchema)]
+struct ProjectChanges {
     revision: i64,
     calendars: Vec<Calendar>,
     events: Vec<SyncedEvent>,
     removed: Vec<Uuid>,
 }
 
+#[utoipa::path(get, path = "/projects/{id}/changes", params(Since), responses((status = 200, body = ProjectChanges)))]
 async fn list(
     session: Session,
     State(db): State<SqlitePool>,
     Path(project_id): Path<ProjectId>,
     Query(Since { since }): Query<Since>,
-) -> Result<Json<Changes>, ApiError> {
+) -> Result<Json<ProjectChanges>, ApiError> {
     let mut snapshot = db.begin().await?;
     require_role(
         &mut *snapshot,
@@ -64,7 +69,7 @@ async fn list(
     )
     .fetch_all(&mut *snapshot)
     .await?;
-    Ok(Json(Changes {
+    Ok(Json(ProjectChanges {
         revision,
         calendars: calendars::changed_since(&mut *snapshot, project_id, since, session.user.id)
             .await?,
@@ -73,17 +78,21 @@ async fn list(
     }))
 }
 
-#[derive(Serialize)]
-#[serde(
-    tag = "kind",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
+#[derive(Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "camelCase")]
 enum Update {
-    Project { project_id: ProjectId },
+    #[serde(rename_all = "camelCase")]
+    Project {
+        project_id: ProjectId,
+    },
     Inbox,
 }
 
+#[utoipa::path(
+    get,
+    path = "/live",
+    responses((status = 200, body = Update, content_type = "text/event-stream")),
+)]
 async fn listen(
     session: Session,
     State(db): State<SqlitePool>,

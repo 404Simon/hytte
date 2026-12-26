@@ -1,37 +1,48 @@
+use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::{get, post};
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::auth::session::Session;
+use crate::calendars::CalendarNews;
 use crate::changes::Live;
 use crate::error::ApiError;
-use crate::events::{self, EventInvite};
+use crate::events::{self, EventInvite, EventNews};
 use crate::news::{self, News, NewsId};
 use crate::projects::invites::{ReceivedInvite, received_by};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/inbox", get(show))
-        .route("/inbox/read", post(mark_read))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(show))
+        .routes(routes!(mark_read))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct Inbox {
     project_invites: Vec<ReceivedInvite>,
     event_invites: Vec<EventInvite>,
-    news: Vec<News>,
+    news: Vec<News<NewsContent>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(untagged)]
+enum NewsContent {
+    Calendar(CalendarNews),
+    Event(EventNews),
+}
+
+#[derive(Deserialize, ToSchema)]
 struct MarkRead {
     until: NewsId,
 }
 
+#[utoipa::path(get, path = "/inbox", responses((status = 200, body = Inbox)))]
 async fn show(session: Session, State(db): State<SqlitePool>) -> Result<Json<Inbox>, ApiError> {
     let mut snapshot = db.begin().await?;
     Ok(Json(Inbox {
@@ -41,6 +52,7 @@ async fn show(session: Session, State(db): State<SqlitePool>) -> Result<Json<Inb
     }))
 }
 
+#[utoipa::path(post, path = "/inbox/read", request_body = MarkRead, responses((status = 204)))]
 async fn mark_read(
     session: Session,
     State(db): State<SqlitePool>,

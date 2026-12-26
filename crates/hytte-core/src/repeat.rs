@@ -5,23 +5,30 @@ use chrono::{Datelike, TimeZone};
 use jiff::civil::Date;
 use rrule::{Frequency, RRule, RRuleSet, Tz, Unvalidated};
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Repeat {
     pub rule: Rule,
     pub end: RepeatEnd,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RepeatEnd {
     Never,
-    Count { count: NonZeroU32 },
-    Until { date: Date },
+    Count {
+        #[schema(value_type = u32, minimum = 1)]
+        count: NonZeroU32,
+    },
+    Until {
+        date: Date,
+    },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(try_from = "String", into = "String")]
+#[schema(value_type = String)]
 pub struct Rule(RRule<Unvalidated>);
 
 #[derive(Debug, thiserror::Error)]
