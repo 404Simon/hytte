@@ -55,6 +55,24 @@ impl Span {
         }
     }
 
+    pub(crate) fn starting_on(&self, date: Date) -> Self {
+        let offset = date - self.first_day();
+        let shift = |moment: &Moment| Moment {
+            local: moment.local + offset,
+            zone: moment.zone.clone(),
+        };
+        Self(match &self.0 {
+            Shape::AllDay { start, end } => Shape::AllDay {
+                start: *start + offset,
+                end: *end + offset,
+            },
+            Shape::Timed { start, end } => Shape::Timed {
+                start: shift(start),
+                end: shift(end),
+            },
+        })
+    }
+
     #[must_use]
     pub fn overlaps(&self, range: &Range) -> bool {
         match &self.0 {

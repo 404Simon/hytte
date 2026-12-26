@@ -1,0 +1,157 @@
+use std::collections::BTreeMap;
+use std::num::NonZeroU32;
+
+use jiff::ToSpan;
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::{Range, Repeat, RepeatEnd, Span};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Parts")]
+pub struct Schedule {
+    span: Span,
+    repeat: Option<Repeat>,
+}
+
+#[derive(Deserialize)]
+struct Parts {
+    span: Span,
+    repeat: Option<Repeat>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum InvalidSchedule {
+    #[error(transparent)]
+    Rule(#[from] rrule::RRuleError),
+    #[error("the repetition does not include the first day")]
+    StartNotInRepeat,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Exception {
+    Cancelled,
+    Moved(Span),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Occurrence {
+    pub date: Date,
+    pub span: Span,
+}
+
+impl Schedule {
+    pub fn new(span: Span, repeat: Option<Repeat>) -> Result<Self, InvalidSchedule> {
+        if let Some(repeat) = &repeat {
+            let start = span.first_day();
+            if repeat.dates(start)?.next() != Some(start) {
+                return Err(InvalidSchedule::StartNotInRepeat);
+            }
+        }
+        Ok(Self { span, repeat })
+    }
+
+    #[must_use]
+    pub fn span(&self) -> &Span {
+        &self.span
+    }
+
+    #[must_use]
+    pub fn repeats(&self) -> bool {
+        self.repeat.is_some()
+    }
+
+    #[must_use]
+    pub fn repeats_on(&self, date: Date) -> bool {
+        self.repeats() && self.dates().find(|other| *other >= date) == Some(date)
+    }
+
+    #[must_use]
+    pub fn occurrences(
+        &self,
+        range: &Range,
+        exceptions: &BTreeMap<Date, Exception>,
+    ) -> Vec<Occurrence> {
+        let margin = 2.days();
+        let length = self.span.last_day() - self.span.first_day();
+        let earliest = range.from() - length - margin;
+        let latest = range.to() + margin;
+        let regular = self
+            .dates()
+            .skip_while(|date| *date < earliest)
+            .take_while(|date| *date <= latest)
+            .filter(|date| !exceptions.contains_key(date))
+            .map(|date| Occurrence {
+                date,
+                span: self.span.starting_on(date),
+            });
+        let moved = exceptions
+            .iter()
+            .filter_map(|(date, exception)| match exception {
+                Exception::Cancelled => None,
+                Exception::Moved(span) => Some(Occurrence {
+                    date: *date,
+                    span: span.clone(),
+                }),
+            });
+        regular
+            .chain(moved)
+            .filter(|occurrence| occurrence.span.overlaps(range))
+            .collect()
+    }
+
+    #[must_use]
+    pub fn split(&self, date: Date) -> Option<(Self, Self)> {
+        let repeat = self.repeat.as_ref()?;
+        let before = self.dates().take_while(|other| *other < date).count();
+        if self.dates().nth(before) != Some(date) {
+            return None;
+        }
+        let passed = NonZeroU32::new(before.try_into().ok()?)?;
+        let (first_end, second_end) = match repeat.end {
+            RepeatEnd::Count { count } => (
+                RepeatEnd::Count { count: passed },
+                RepeatEnd::Count {
+                    count: NonZeroU32::new(count.get() - passed.get())?,
+                },
+            ),
+            end => (
+                RepeatEnd::Until {
+                    date: date.yesterday().ok()?,
+                },
+                end,
+            ),
+        };
+        let part = |span, end| Self {
+            span,
+            repeat: Some(Repeat {
+                rule: repeat.rule.clone(),
+                end,
+            }),
+        };
+        Some((
+            part(self.span.clone(), first_end),
+            part(self.span.starting_on(date), second_end),
+        ))
+    }
+
+    fn dates(&self) -> Box<dyn Iterator<Item = Date>> {
+        let start = self.span.first_day();
+        match &self.repeat {
+            None => Box::new(std::iter::once(start)),
+            Some(repeat) => Box::new(
+                repeat
+                    .dates(start)
+                    .expect("a schedule only holds rules that fit its start"),
+            ),
+        }
+    }
+}
+
+impl TryFrom<Parts> for Schedule {
+    type Error = InvalidSchedule;
+
+    fn try_from(Parts { span, repeat }: Parts) -> Result<Self, Self::Error> {
+        Self::new(span, repeat)
+    }
+}
