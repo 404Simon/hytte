@@ -2,6 +2,7 @@ mod auth;
 mod invite_email;
 mod invites;
 mod login_limit;
+mod password_reset;
 mod serve;
 mod server;
 mod smtp;

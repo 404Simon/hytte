@@ -5,7 +5,10 @@ use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{Error, PasswordHasher, PasswordVerifier};
 use serde::Deserialize;
+use sqlx::SqliteExecutor;
 use tokio::task::spawn_blocking;
+
+use crate::users::{Email, Name, Role, User, UserId};
 
 const MIN_LENGTH: usize = 10;
 
@@ -51,6 +54,22 @@ pub async fn verify(password: String, hash: String) -> anyhow::Result<bool> {
 pub async fn verify_nobody(password: String) -> anyhow::Result<()> {
     spawn_blocking(move || matches(&password, NOBODY.as_ref().map_err(Clone::clone)?)).await??;
     Ok(())
+}
+
+pub async fn store(
+    db: impl SqliteExecutor<'_>,
+    user_id: UserId,
+    password_hash: String,
+) -> sqlx::Result<User> {
+    sqlx::query_as!(
+        User,
+        r#"UPDATE users SET password_hash = ? WHERE id = ?
+           RETURNING id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role""#,
+        password_hash,
+        user_id
+    )
+    .fetch_one(db)
+    .await
 }
 
 fn hash(password: &str) -> Result<String, Error> {

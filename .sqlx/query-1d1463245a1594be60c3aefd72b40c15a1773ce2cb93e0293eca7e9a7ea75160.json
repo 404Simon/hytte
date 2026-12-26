@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n             SELECT 1 FROM password_resets WHERE token_hash = ? AND expires_at > unixepoch()\n           ) AS \"exists: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "exists: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1d1463245a1594be60c3aefd72b40c15a1773ce2cb93e0293eca7e9a7ea75160"
+}

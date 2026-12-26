@@ -30,4 +30,8 @@ impl PublicUrl {
     pub fn invite(&self, token: &str) -> String {
         format!("{}invite#{token}", self.0)
     }
+
+    pub fn password_reset(&self, token: &str) -> String {
+        format!("{}reset-password#{token}", self.0)
+    }
 }

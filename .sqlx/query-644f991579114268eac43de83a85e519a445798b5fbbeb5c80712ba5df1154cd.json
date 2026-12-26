@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO password_resets (user_id, token_hash, expires_at)\n         VALUES (?, ?, unixepoch('now', '+1 hour'))\n         ON CONFLICT (user_id) DO UPDATE\n         SET token_hash = excluded.token_hash, expires_at = excluded.expires_at\n         WHERE expires_at <= unixepoch('now', '+55 minutes')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "644f991579114268eac43de83a85e519a445798b5fbbeb5c80712ba5df1154cd"
+}
