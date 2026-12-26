@@ -33,6 +33,15 @@ impl Session {
         Ok(())
     }
 
+    pub async fn is_active(&self, db: &SqlitePool) -> sqlx::Result<bool> {
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM sessions WHERE token_hash = ?) AS "exists: bool""#,
+            self.token_hash
+        )
+        .fetch_one(db)
+        .await
+    }
+
     pub async fn is_member(
         &self,
         db: &SqlitePool,

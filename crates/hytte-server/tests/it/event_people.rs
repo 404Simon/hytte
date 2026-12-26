@@ -5,7 +5,7 @@ use crate::band::Band;
 use crate::events::{Event, once, weekly};
 
 impl Band {
-    fn user_id(&self, token: &str) -> Value {
+    pub fn user_id(&self, token: &str) -> Value {
         let user: Value = self.server.me(token).json().unwrap();
         user["id"].clone()
     }
@@ -20,19 +20,19 @@ impl Band {
             .clone()
     }
 
-    fn answer(&self, token: &str, path: &str, answer: &str) -> StatusCode {
+    pub fn answer(&self, token: &str, path: &str, answer: &str) -> StatusCode {
         let path = format!("{path}/answer");
         self.send(Method::PUT, &path, token, &json!({ "answer": answer }))
             .status()
     }
 
-    fn choose(&self, event: &Event, members: &[&Value]) -> StatusCode {
+    pub fn choose(&self, event: &Event, members: &[&Value]) -> StatusCode {
         let changes = json!({ "audience": chosen(members) });
         self.change(&self.owner, &event.path, &changes)
     }
 }
 
-fn chosen(members: &[&Value]) -> Value {
+pub fn chosen(members: &[&Value]) -> Value {
     json!({ "kind": "chosen", "members": members })
 }
 

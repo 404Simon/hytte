@@ -4,7 +4,7 @@ pub type Title = Text<500>;
 pub type Location = Text<1_000>;
 pub type Description = Text<20_000>;
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, sqlx::Type)]
 #[serde(try_from = "String")]
 #[sqlx(transparent)]
 pub struct Text<const MAX: usize>(String);

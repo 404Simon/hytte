@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE news SET read_at = unixepoch() WHERE user_id = ? AND id <= ? AND read_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "40f9542c7ddca4431c1b180b38b5090b9f111a7486d4f08e09bbc5c431c6f921"
+}

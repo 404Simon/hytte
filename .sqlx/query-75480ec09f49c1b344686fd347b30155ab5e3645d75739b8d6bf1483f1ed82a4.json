@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM news\n                   WHERE user_id = ? AND event_id = ? AND date = ? AND read_at IS NULL\n                     AND content ->> '$.kind' = 'changed'\n                   RETURNING content AS \"content: types::Json<Content>\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "content: types::Json<Content>",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "75480ec09f49c1b344686fd347b30155ab5e3645d75739b8d6bf1483f1ed82a4"
+}

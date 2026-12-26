@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO news (id, user_id, event_id, date, caused_by, content)\n         VALUES (?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "6c02ba6e93a791ebac0d2420999bca409c13af58530c5a25a134fc49d35f02db"
+}

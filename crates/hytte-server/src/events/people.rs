@@ -14,6 +14,7 @@ use crate::auth::session::Session;
 use crate::changes::{Item, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
+use crate::inbox;
 use crate::projects::{ProjectId, ProjectRole};
 use crate::users::{User, UserId};
 
@@ -39,7 +40,7 @@ pub enum Audience {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
-enum Answer {
+pub enum Answer {
     Yes,
     No,
     Maybe,
@@ -113,39 +114,36 @@ async fn save_answer(
     if !is_for(&mut tx, id, &date, user.id).await? {
         return Err(ApiError::Forbidden);
     }
-    match answer {
-        Some(answer) => {
-            sqlx::query!(
-                "INSERT OR REPLACE INTO event_answers (event_id, user_id, date, answer)
+    let changed = match answer {
+        Some(answer) => sqlx::query!(
+            "INSERT OR REPLACE INTO event_answers (event_id, user_id, date, answer)
                  VALUES (?, ?, ?, ?)",
-                id,
-                user.id,
-                date,
-                answer
-            )
-            .execute(&mut *tx)
-            .await?;
-        }
-        None => {
-            sqlx::query!(
-                "DELETE FROM event_answers WHERE event_id = ? AND user_id = ? AND date = ?",
-                id,
-                user.id,
-                date
-            )
-            .execute(&mut *tx)
-            .await?;
-        }
+            id,
+            user.id,
+            date,
+            answer
+        ),
+        None => sqlx::query!(
+            "DELETE FROM event_answers WHERE event_id = ? AND user_id = ? AND date = ?",
+            id,
+            user.id,
+            date
+        ),
+    }
+    .execute(&mut *tx)
+    .await?;
+    if changed.rows_affected() > 0 {
+        inbox::record_answer(&mut tx, id, &date, user.id, answer).await?;
     }
     live.commit(tx, &[(project_id, Item::Event(id))]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn date_key(date: Option<Date>) -> String {
+pub fn date_key(date: Option<Date>) -> String {
     date.map_or_default(|date| date.to_string())
 }
 
-async fn is_for(
+pub async fn is_for(
     db: &mut SqliteConnection,
     id: EventId,
     date: &str,
@@ -176,6 +174,7 @@ pub async fn set_audience(
     id: EventId,
     date: Option<Date>,
     project_id: ProjectId,
+    invited_by: UserId,
     audience: Audience,
 ) -> Result<(), ApiError> {
     let for_everyone = matches!(audience, Audience::Everyone);
@@ -199,19 +198,23 @@ pub async fn set_audience(
     }
     .execute(&mut *db)
     .await?;
-    sqlx::query!(
-        "DELETE FROM event_participants WHERE event_id = ? AND date = ?",
+    let earlier = sqlx::query_scalar!(
+        r#"SELECT user_id AS "user_id: UserId" FROM event_participants
+           WHERE event_id = ? AND date = ?"#,
         id,
         key
     )
-    .execute(&mut *db)
-    .await?;
-    for user_id in members {
+    .fetch_all(&mut *db)
+    .await?
+    .into_iter()
+    .collect();
+    for user_id in members.difference(&earlier) {
         let added = sqlx::query!(
-            "INSERT INTO event_participants (event_id, date, user_id)
-             SELECT ?, ?, user_id FROM project_members WHERE project_id = ? AND user_id = ?",
+            "INSERT INTO event_participants (event_id, date, user_id, invited_by)
+             SELECT ?, ?, user_id, ? FROM project_members WHERE project_id = ? AND user_id = ?",
             id,
             key,
+            invited_by,
             project_id,
             user_id
         )
@@ -220,6 +223,16 @@ pub async fn set_audience(
         if added.rows_affected() == 0 {
             return Err(ApiError::NotAMember);
         }
+    }
+    for user_id in earlier.difference(&members) {
+        sqlx::query!(
+            "DELETE FROM event_participants WHERE event_id = ? AND date = ? AND user_id = ?",
+            id,
+            key,
+            user_id
+        )
+        .execute(&mut *db)
+        .await?;
     }
     remove_unasked_answers(db, id).await?;
     Ok(())
@@ -255,8 +268,8 @@ pub async fn copy(
 ) -> sqlx::Result<()> {
     let date = date.to_string();
     sqlx::query!(
-        "INSERT INTO event_participants (event_id, date, user_id)
-         SELECT ?, date, user_id FROM event_participants WHERE event_id = ? AND date = ''",
+        "INSERT INTO event_participants (event_id, date, user_id, invited_by)
+         SELECT ?, date, user_id, invited_by FROM event_participants WHERE event_id = ? AND date = ''",
         new_id,
         id
     )

@@ -14,16 +14,19 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
+pub use self::exceptions::Changes;
 pub use self::feed::{SyncedEvent, changed_since, set_revision, set_revision_in};
 use self::people::Audience;
-pub use self::text::Title;
-use self::text::{Description, Location};
+pub use self::people::{Answer, date_key, is_for};
+use self::text::Description;
+pub use self::text::{Location, Title};
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::calendars::{CalendarId, require_calendar};
 use crate::changes::{Item, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
+use crate::inbox::{self, Watch};
 use crate::projects::{ProjectId, ProjectRole};
 use crate::users::User;
 
@@ -98,8 +101,9 @@ async fn create(
     } = event.schedule.into();
     let created = sqlx::query!(
         "INSERT INTO events
-           (id, calendar_id, title, description, location, schedule, first_day, last_day)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+           (id, calendar_id, title, description, location, schedule, first_day, last_day,
+            created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         event.id,
         event.calendar_id,
         event.title,
@@ -107,14 +111,23 @@ async fn create(
         event.location,
         schedule,
         first_day,
-        last_day
+        last_day,
+        session.user.id
     )
     .execute(&mut *tx)
     .await?;
     if created.rows_affected() == 0 {
         return Err(ApiError::Conflict);
     }
-    people::set_audience(&mut tx, event.id, None, project_id, event.audience).await?;
+    people::set_audience(
+        &mut tx,
+        event.id,
+        None,
+        project_id,
+        session.user.id,
+        event.audience,
+    )
+    .await?;
     live.commit(tx, &[(project_id, Item::Event(event.id))])
         .await?;
     Ok(StatusCode::CREATED)
@@ -133,6 +146,7 @@ async fn change(
         None => project_id,
         Some(id) => require_calendar(&mut *tx, id, &session.user, ProjectRole::Editor).await?,
     };
+    let watch = Watch::start(&mut tx, project_id, id, None).await?;
     sqlx::query!(
         "UPDATE events SET calendar_id = coalesce(?, calendar_id), title = coalesce(?, title),
            description = coalesce(?, description), location = coalesce(?, location)
@@ -150,8 +164,9 @@ async fn change(
         set_schedule(&mut tx, id, schedule).await?;
     }
     if let Some(audience) = changes.audience {
-        people::set_audience(&mut tx, id, None, new_project_id, audience).await?;
+        people::set_audience(&mut tx, id, None, new_project_id, session.user.id, audience).await?;
     }
+    watch.finish(&mut tx, session.user.id).await?;
     let arrival = (new_project_id, Item::Event(id));
     if new_project_id == project_id {
         live.commit(tx, &[arrival]).await?;
@@ -170,12 +185,14 @@ async fn remove(
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
     let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    let watch = Watch::start(&mut tx, project_id, id, None).await?;
     sqlx::query!(
         "UPDATE events SET deleted_at = unixepoch() WHERE id = ?",
         id
     )
     .execute(&mut *tx)
     .await?;
+    watch.finish(&mut tx, session.user.id).await?;
     live.commit(tx, &[(project_id, Item::Removed(id.0))])
         .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -189,8 +206,8 @@ async fn restore(
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
     let calendar_id = sqlx::query_scalar!(
-        r#"UPDATE events SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL
-           RETURNING calendar_id AS "calendar_id: CalendarId""#,
+        r#"SELECT calendar_id AS "calendar_id: CalendarId" FROM events
+           WHERE id = ? AND deleted_at IS NOT NULL"#,
         id
     )
     .fetch_optional(&mut *tx)
@@ -198,6 +215,11 @@ async fn restore(
     .ok_or(ApiError::NotFound)?;
     let project_id =
         require_calendar(&mut *tx, calendar_id, &session.user, ProjectRole::Editor).await?;
+    let watch = Watch::start(&mut tx, project_id, id, None).await?;
+    sqlx::query!("UPDATE events SET deleted_at = NULL WHERE id = ?", id)
+        .execute(&mut *tx)
+        .await?;
+    watch.finish(&mut tx, session.user.id).await?;
     live.commit(tx, &[(project_id, Item::Event(id))]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -218,9 +240,9 @@ async fn split(
     let copied = sqlx::query!(
         "INSERT INTO events
            (id, calendar_id, title, description, location, schedule, first_day, last_day,
-            for_everyone)
+            for_everyone, created_by)
          SELECT ?, calendar_id, title, description, location, schedule, first_day, last_day,
-                for_everyone
+                for_everyone, created_by
          FROM events WHERE id = ? ON CONFLICT DO NOTHING",
         new_id,
         id
@@ -232,6 +254,7 @@ async fn split(
     }
     exceptions::move_from(&mut tx, id, date, new_id).await?;
     people::copy(&mut tx, id, date, new_id).await?;
+    inbox::move_from(&mut tx, id, date, new_id).await?;
     reminders::copy(&mut tx, id, new_id).await?;
     set_schedule(&mut tx, id, first).await?;
     set_schedule(&mut tx, new_id, second).await?;

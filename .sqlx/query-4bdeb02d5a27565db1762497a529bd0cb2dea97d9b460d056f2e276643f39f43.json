@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE events SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL\n           RETURNING calendar_id AS \"calendar_id: CalendarId\"",
+  "query": "SELECT calendar_id AS \"calendar_id: CalendarId\" FROM events\n           WHERE id = ? AND deleted_at IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "d2991335f34817a6b97b63da9287751b0bd322fcfd08736d2889bbc1b45971cc"
+  "hash": "4bdeb02d5a27565db1762497a529bd0cb2dea97d9b460d056f2e276643f39f43"
 }

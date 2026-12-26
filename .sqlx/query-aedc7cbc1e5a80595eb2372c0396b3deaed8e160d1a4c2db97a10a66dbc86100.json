@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT date('now', '-1 day') AS \"date!: String\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "date!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "aedc7cbc1e5a80595eb2372c0396b3deaed8e160d1a4c2db97a10a66dbc86100"
+}

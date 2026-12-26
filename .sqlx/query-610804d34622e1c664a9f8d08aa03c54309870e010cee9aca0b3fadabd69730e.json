@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM news WHERE read_at <= unixepoch('now', '-90 days')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "610804d34622e1c664a9f8d08aa03c54309870e010cee9aca0b3fadabd69730e"
+}

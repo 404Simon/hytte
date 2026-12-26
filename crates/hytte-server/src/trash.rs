@@ -11,6 +11,7 @@ use crate::auth::session::Session;
 use crate::calendars::{CalendarId, Color};
 use crate::error::ApiError;
 use crate::events::{EventId, Title};
+use crate::inbox;
 use crate::projects::{ProjectId, ProjectRole, require_role};
 use crate::users::Name;
 
@@ -103,8 +104,10 @@ pub async fn purge_hourly(db: SqlitePool) {
     let mut hours = tokio::time::interval(Duration::from_hours(1));
     loop {
         hours.tick().await;
-        if let Err(error) = purge(&db).await {
-            tracing::error!("empty the trash: {error:#}");
+        for purged in [purge(&db).await, inbox::purge_read(&db).await] {
+            if let Err(error) = purged {
+                tracing::error!("delete old data: {error:#}");
+            }
         }
     }
 }

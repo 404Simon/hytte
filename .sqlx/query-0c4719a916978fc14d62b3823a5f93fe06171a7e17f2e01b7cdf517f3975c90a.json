@@ -1,0 +1,57 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT deleted_at IS NOT NULL OR cancelled_at IS NOT NULL AS \"cancelled!: bool\",\n                      schedule AS \"schedule: types::Json<Schedule>\",\n                      location AS \"location: Location\", changes AS \"changes?: types::Json<Changes>\"\n               FROM events\n               LEFT JOIN event_exceptions ON event_id = id AND date = ?\n               WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "cancelled!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "schedule: types::Json<Schedule>",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "schedule"
+          }
+        }
+      },
+      {
+        "name": "location: Location",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "location"
+          }
+        }
+      },
+      {
+        "name": "changes?: types::Json<Changes>",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_exceptions",
+            "name": "changes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "0c4719a916978fc14d62b3823a5f93fe06171a7e17f2e01b7cdf517f3975c90a"
+}

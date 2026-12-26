@@ -15,24 +15,27 @@ impl Band {
             .unwrap()
     }
 
-    fn listen(&self, token: &str) -> LiveConnection {
+    pub fn listen(&self, token: &str) -> LiveConnection {
         let response = self.send(Method::GET, "/live", token, &Value::Null);
         assert_eq!(response.status(), StatusCode::OK);
         LiveConnection(BufReader::new(response))
     }
 }
 
-struct LiveConnection(BufReader<Response>);
+pub struct LiveConnection(BufReader<Response>);
 
 impl LiveConnection {
-    fn next(&mut self) -> Option<String> {
+    pub fn next(&mut self) -> Option<String> {
         self.0
             .by_ref()
             .lines()
             .map_while(Result::ok)
             .find_map(|line| {
                 let data: Value = serde_json::from_str(line.strip_prefix("data: ")?).unwrap();
-                Some(format!("/projects/{}", data["projectId"].as_str().unwrap()))
+                Some(match data["kind"].as_str().unwrap() {
+                    "project" => format!("/projects/{}", data["projectId"].as_str().unwrap()),
+                    kind => kind.to_owned(),
+                })
             })
     }
 }

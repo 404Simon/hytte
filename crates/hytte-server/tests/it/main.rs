@@ -5,6 +5,7 @@ mod changes;
 mod event_exceptions;
 mod event_people;
 mod events;
+mod inbox;
 mod invite_email;
 mod invites;
 mod login_limit;
