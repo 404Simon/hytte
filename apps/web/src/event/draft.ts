@@ -1,0 +1,82 @@
+import type { Schemas } from "../api/client";
+import type { CalendarId } from "../api/schema";
+import type { Occurrence } from "../calendar/occurrences";
+import { addDays, type Day } from "../time/days";
+import {
+  addMilliseconds,
+  atTime,
+  dayOf,
+  millisecondsBetween,
+  minuteOf,
+  type Moment,
+  ownZone,
+  timeOf,
+} from "../time/moments";
+import type { When } from "../wasm/hytte_wasm";
+
+export interface Draft {
+  title: string;
+  calendarId: CalendarId;
+  allDay: boolean;
+  start: Moment;
+  end: Moment;
+  repeat: Schemas["Repeat"] | null;
+  location: string;
+  description: string;
+  audience: Schemas["Audience"];
+}
+
+const HOUR = 3_600_000;
+const LATEST_START = 22;
+
+export function newDraft(day: Day, now: Moment, calendarId: CalendarId): Draft {
+  const hour = Math.min(Math.floor(minuteOf(now) / 60) + 1, LATEST_START);
+  const start = atTime(day, `${String(hour).padStart(2, "0")}:00`);
+  return {
+    title: "",
+    calendarId,
+    allDay: true,
+    start,
+    end: addMilliseconds(start, HOUR),
+    repeat: null,
+    location: "",
+    description: "",
+    audience: { kind: "everyone" },
+  };
+}
+
+export function draftOf(occurrence: Occurrence): Draft {
+  const { event, date, calendar, title, location, description, allDay } = occurrence;
+  const changes = event.exceptions.find((exception) => exception.date === date)?.changes;
+  return {
+    title,
+    calendarId: calendar.id,
+    allDay,
+    start: allDay ? atTime(occurrence.firstDay, "09:00") : occurrence.start,
+    end: allDay ? atTime(occurrence.lastDay, "10:00") : occurrence.end,
+    repeat: event.schedule.repeat ?? null,
+    location,
+    description,
+    audience: changes?.audience ?? event.audience,
+  };
+}
+
+export function moveTo(draft: Draft, start: Moment): Draft {
+  const length = millisecondsBetween(draft.start, draft.end);
+  return { ...draft, start, end: addMilliseconds(start, length) };
+}
+
+export function follow(draft: Draft, when: When): Draft {
+  if (when.kind === "day") return moveTo(draft, atTime(when.day, timeOf(draft.start)));
+  return { ...draft, allDay: false, start: when.start, end: when.end };
+}
+
+export function spanOf({ allDay, start, end }: Draft): Schemas["Span"] {
+  if (allDay) return { kind: "allDay", start: dayOf(start), end: addDays(dayOf(end), 1) };
+  const zone = ownZone();
+  return { kind: "timed", start: { local: start, zone }, end: { local: end, zone } };
+}
+
+export function differs(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) !== JSON.stringify(b);
+}

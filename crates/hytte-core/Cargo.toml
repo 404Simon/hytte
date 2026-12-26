@@ -16,6 +16,7 @@ typescript = ["dep:tsify", "dep:wasm-bindgen"]
 [dependencies]
 chrono = { version = "0.4.46", default-features = false }
 jiff = { version = "1.1.1", default-features = false, features = ["std", "serde", "tzdb-bundle-always"] }
+regex = "1.12"
 rrule = { version = "0.14.0", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.24"

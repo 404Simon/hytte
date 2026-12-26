@@ -1,19 +1,18 @@
-import type { Occurrence } from "../calendar/occurrences";
 import { useTexts } from "../texts";
 import { Button } from "../ui/button";
-import { type Scope, scopesOf } from "./scope";
+import type { Scope } from "./scope";
 
 interface Props {
-  occurrence: Occurrence;
+  scopes: readonly Scope[];
   disabled: boolean;
   onChoose: (scope: Scope) => void;
 }
 
-export function ScopeButtons({ occurrence, disabled, onChoose }: Props) {
+export function ScopeButtons({ scopes, disabled, onChoose }: Props) {
   const { event: texts } = useTexts();
   return (
     <div className="grid gap-2">
-      {scopesOf(occurrence).map((scope) => (
+      {scopes.map((scope) => (
         <Button key={scope} look="quiet" disabled={disabled} onClick={() => onChoose(scope)}>
           {texts.scopes[scope]}
         </Button>

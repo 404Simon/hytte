@@ -9,7 +9,7 @@ import { Dialog } from "../ui/dialog";
 import { ErrorText } from "../ui/error-text";
 import { toast } from "../ui/toast";
 import { useAction } from "../ui/use-action";
-import type { Scope } from "./scope";
+import { type Scope, scopesOf } from "./scope";
 import { ScopeButtons } from "./scope-buttons";
 
 interface Props {
@@ -46,7 +46,7 @@ export function DeleteDialog({ open, occurrence, onClose, onDeleted }: Props) {
     <Dialog open={open} onClose={onClose} title={texts.confirmDelete}>
       <ErrorText>{error}</ErrorText>
       <ScopeButtons
-        occurrence={occurrence}
+        scopes={scopesOf(occurrence)}
         disabled={pending}
         onChoose={(scope) => run(() => remove(scope))}
       />

@@ -1,4 +1,5 @@
 import { ViewLinks } from "../calendar/view-links";
+import { CreateButton } from "../event/create-button";
 
 export function Tabs() {
   return (
@@ -8,6 +9,7 @@ export function Tabs() {
         labels
         className="grid flex-1 place-content-center justify-items-center rounded-full text-xs font-semibold text-soft aria-[current=page]:bg-hover aria-[current=page]:text-ink"
       />
+      <CreateButton className="grid size-13 shrink-0 place-items-center rounded-full" />
     </nav>
   );
 }

@@ -293,3 +293,14 @@ fn a_schedule_is_over_after_its_last_occurrence() {
     assert!(!single.is_over(date("2026-12-01")));
     assert!(single.is_over(date("2026-12-02")));
 }
+
+#[test]
+fn moving_one_date_moves_the_whole_series() {
+    let meeting = weekly("2026-12-01", &json!({ "kind": "never" }));
+    let moved = meeting
+        .moved(date("2026-12-15"), &timed("2026-12-17", "20:00", "22:00"))
+        .unwrap();
+    assert_eq!(*moved.span(), timed("2026-12-03", "20:00", "22:00"));
+    assert!(moved.repeats_on(date("2026-12-31")));
+    assert!(!moved.repeats_on(date("2027-01-05")));
+}

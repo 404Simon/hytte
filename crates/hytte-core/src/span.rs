@@ -4,6 +4,8 @@ use jiff::Timestamp;
 use jiff::civil::{Date, DateTime, Time};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+#[cfg(feature = "typescript")]
+use wasm_bindgen::prelude::*;
 
 use crate::{Range, Zone};
 
@@ -11,6 +13,8 @@ pub(crate) const YEARS: RangeInclusive<i16> = 1600..=2400;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(try_from = "Shape", into = "Shape")]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+#[cfg_attr(feature = "typescript", tsify(type = "Schemas[\"Span\"]"))]
 pub struct Span(Shape);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

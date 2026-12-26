@@ -1050,6 +1050,7 @@ dependencies = [
  "chrono",
  "jiff",
  "proptest",
+ "regex",
  "rrule",
  "serde",
  "serde_json",
