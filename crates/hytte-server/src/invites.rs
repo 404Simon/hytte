@@ -24,6 +24,7 @@ pub fn router() -> Router<AppState> {
         .route("/invites/{id}", delete(revoke))
         .route("/invites/accept", post(accept))
         .route("/invites/claim", post(claim))
+        .route("/invites/lookup", post(lookup))
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
@@ -125,14 +126,44 @@ async fn revoke(
 }
 
 #[derive(Deserialize)]
-struct ClaimInvite {
+struct InviteToken {
     token: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InviteDetails {
+    email: Option<Email>,
+    project_name: Option<Name>,
+    invited_by: Option<Name>,
+}
+
+async fn lookup(
+    State(db): State<SqlitePool>,
+    Json(request): Json<InviteToken>,
+) -> Result<Json<InviteDetails>, ApiError> {
+    let token_hash = token::hash(&request.token);
+    let details = sqlx::query_as!(
+        InviteDetails,
+        r#"SELECT invites.email AS "email: Email", projects.name AS "project_name?: Name",
+                  inviter.name AS "invited_by?: Name"
+           FROM invites
+           LEFT JOIN project_invites ON project_invites.id = project_invite_id
+           LEFT JOIN projects ON projects.id = project_id
+           LEFT JOIN users AS inviter ON inviter.id = invited_by
+           WHERE token_hash = ? AND expires_at > unixepoch()"#,
+        token_hash
+    )
+    .fetch_optional(&db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    Ok(Json(details))
 }
 
 async fn claim(
     session: Session,
     State(db): State<SqlitePool>,
-    Json(request): Json<ClaimInvite>,
+    Json(request): Json<InviteToken>,
 ) -> Result<StatusCode, ApiError> {
     let token_hash = token::hash(&request.token);
     let mut tx = db.begin().await?;

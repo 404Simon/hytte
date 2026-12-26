@@ -214,6 +214,28 @@ fn someone_new_signs_up_and_then_decides() {
 }
 
 #[test]
+fn a_link_shows_who_invites_to_what_until_it_is_used() {
+    let band = Band::owned_by_bob();
+    let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
+    let lookup = || {
+        band.server
+            .request(Method::POST, "/invites/lookup")
+            .json(&json!({ "token": invite["token"] }))
+            .send()
+            .unwrap()
+    };
+    let members = band.get(&format!("{}/members", band.path), &band.bob);
+
+    assert_eq!(
+        lookup().json::<Value>().unwrap(),
+        json!({ "email": NEW, "projectName": "Band", "invitedBy": members[0]["name"] })
+    );
+
+    band.sign_up(&invite["token"], NEW);
+    assert_eq!(lookup().status(), StatusCode::NOT_FOUND);
+}
+
+#[test]
 fn a_link_also_works_for_an_existing_account() {
     let band = Band::owned_by_bob();
     let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
