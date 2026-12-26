@@ -14,12 +14,23 @@ impl Band {
         self.send(method, path, &self.owner, &Value::Null).status()
     }
 
-    pub fn split(&self, event: &Event, date: &str) -> (StatusCode, Event) {
+    pub fn change_following(
+        &self,
+        event: &Event,
+        date: &str,
+        changes: &Value,
+    ) -> (StatusCode, Event) {
         let new = Event::new_id();
-        let path = format!("{}/split", event.path);
-        let body = json!({ "date": date, "newId": new.id });
-        let response = self.send(Method::POST, &path, &self.owner, &body);
-        (response.status(), new)
+        let path = format!("{}/following/{date}", event.path);
+        let body = json!({ "newId": new.id, "changes": changes });
+        let status = self.change(&self.owner, &path, &body);
+        (status, new)
+    }
+
+    fn remove_following(&self, event: &Event, date: &str) -> (StatusCode, Event) {
+        let new = Event::new_id();
+        let path = format!("{}/following/{date}?newId={}", event.path, new.id);
+        (self.call(Method::DELETE, &path), new)
     }
 
     fn december_of(&self, event: &Event) -> Vec<(String, String)> {
@@ -141,7 +152,7 @@ fn a_new_schedule_keeps_the_exceptions_that_still_fit() {
 }
 
 #[test]
-fn a_series_splits_into_two_that_change_separately() {
+fn later_occurrences_change_without_the_earlier_ones() {
     let band = Band::new();
     let rehearsal = band.rehearsal();
     for (date, title) in [("2026-12-08", "Recording"), ("2026-12-22", "Party")] {
@@ -149,10 +160,9 @@ fn a_series_splits_into_two_that_change_separately() {
         band.change(&band.owner, &on(&rehearsal, date), &changes);
     }
 
-    let (status, following) = band.split(&rehearsal, "2026-12-15");
-    assert_eq!(status, StatusCode::CREATED);
     let changes = json!({ "title": "Practice" });
-    band.change(&band.owner, &following.path, &changes);
+    let (status, following) = band.change_following(&rehearsal, "2026-12-15", &changes);
+    assert_eq!(status, StatusCode::NO_CONTENT);
 
     assert_eq!(
         band.december_of(&rehearsal),
@@ -169,12 +179,41 @@ fn a_series_splits_into_two_that_change_separately() {
 }
 
 #[test]
-fn a_series_splits_only_at_a_later_occurrence() {
+fn later_occurrences_are_deleted_and_restored() {
+    let band = Band::new();
+    let rehearsal = band.rehearsal();
+    let early = [("2026-12-01", "Rehearsal"), ("2026-12-08", "Rehearsal")];
+
+    let (status, following) = band.remove_following(&rehearsal, "2026-12-15");
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(band.december().len(), early.len());
+    assert_eq!(band.december_of(&rehearsal), titled(early));
+
+    let restore = format!("{}/restore", following.path);
+    assert_eq!(band.call(Method::POST, &restore), StatusCode::NO_CONTENT);
+    assert_eq!(band.december().len(), 5);
+}
+
+#[test]
+fn only_a_later_occurrence_has_following_ones() {
     let band = Band::new();
     let rehearsal = band.rehearsal();
 
     for date in ["2026-12-01", "2026-12-09"] {
-        assert_eq!(band.split(&rehearsal, date).0, StatusCode::NOT_FOUND);
+        let (changed, _) = band.change_following(&rehearsal, date, &json!({ "title": "Practice" }));
+        let (removed, _) = band.remove_following(&rehearsal, date);
+        assert_eq!([changed, removed], [StatusCode::NOT_FOUND; 2]);
     }
     assert_eq!(band.december().len(), 5);
+}
+
+#[test]
+fn a_failed_change_leaves_the_series_whole() {
+    let band = Band::new();
+    let rehearsal = band.rehearsal();
+    let missing = json!({ "calendarId": "00000000-0000-4000-8000-000000000000" });
+
+    let (status, _) = band.change_following(&rehearsal, "2026-12-15", &missing);
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(band.december_of(&rehearsal).len(), 5);
 }

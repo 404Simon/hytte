@@ -163,7 +163,7 @@ fn both_parts_of_a_split_series_keep_participants_and_answers() {
         band.answer(&band.owner, &path, "no");
     }
 
-    let (_, following) = band.split(&rehearsal, "2026-12-15");
+    let (_, following) = band.change_following(&rehearsal, "2026-12-15", &json!({}));
 
     for (event, date) in [(&rehearsal, "2026-12-08"), (&following, "2026-12-22")] {
         let synced = band.synced(event);
@@ -218,7 +218,7 @@ fn someone_can_be_invited_to_a_single_occurrence() {
         json!([given(&guest_id, Some("2026-12-08"), "yes")])
     );
 
-    let (_, following) = band.split(&rehearsal, "2026-12-15");
+    let (_, following) = band.change_following(&rehearsal, "2026-12-15", &json!({}));
     let exceptions = band.synced(&following)["exceptions"].clone();
     assert_eq!(
         exceptions[0]["changes"]["audience"],

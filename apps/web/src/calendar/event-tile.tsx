@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 
 import { fill, useTexts } from "../texts";
+import { EventLink } from "../event/event-link";
 import { useNow } from "../time/clock";
 import { useFormat } from "../time/format";
 import type { Occurrence } from "./occurrences";
@@ -10,10 +11,11 @@ export function EventTile({ occurrence }: { occurrence: Occurrence }) {
   const now = useNow();
   const { title, location, calendar, end } = occurrence;
   return (
-    <div
+    <EventLink
+      occurrence={occurrence}
       style={tones(calendar)}
       className={clsx(
-        "calendar-color flex items-center justify-between gap-3 rounded-[17px] px-4 py-3",
+        "calendar-color flex items-center justify-between gap-3 rounded-[17px] px-4 py-3 transition ease-out hover:brightness-105 active:scale-98",
         slab(end <= now),
       )}
     >
@@ -26,7 +28,7 @@ export function EventTile({ occurrence }: { occurrence: Occurrence }) {
       <p className="shrink-0 text-right font-semibold tabular-nums">
         <When occurrence={occurrence} />
       </p>
-    </div>
+    </EventLink>
   );
 }
 

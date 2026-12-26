@@ -6,6 +6,8 @@ use jiff::civil::Date;
 use rrule::{Frequency, RRule, RRuleSet, Tz, Unvalidated};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+#[cfg(feature = "typescript")]
+use wasm_bindgen::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Repeat {
@@ -30,6 +32,23 @@ pub enum RepeatEnd {
 #[serde(try_from = "String", into = "String")]
 #[schema(value_type = String)]
 pub struct Rule(RRule<Unvalidated>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub struct Pattern {
+    pub unit: Unit,
+    pub interval: u16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub enum Unit {
+    Day,
+    Week,
+    Month,
+    Year,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum InvalidRule {
@@ -61,6 +80,25 @@ impl Repeat {
             .into_iter()
             .map_while(|date| from_utc_midnight(&date))
             .take_while(move |date| *date <= until))
+    }
+}
+
+impl Rule {
+    #[must_use]
+    pub fn pattern(&self) -> Pattern {
+        let unit = match self.0.get_freq() {
+            Frequency::Yearly => Unit::Year,
+            Frequency::Monthly => Unit::Month,
+            Frequency::Weekly => Unit::Week,
+            Frequency::Daily => Unit::Day,
+            Frequency::Hourly | Frequency::Minutely | Frequency::Secondly => {
+                unreachable!("a rule repeats at most once a day")
+            }
+        };
+        Pattern {
+            unit,
+            interval: self.0.get_interval(),
+        }
     }
 }
 

@@ -3,6 +3,7 @@ mod audience;
 mod edit;
 mod exceptions;
 mod feed;
+mod following;
 mod invites;
 mod news;
 mod occurrences;
@@ -42,8 +43,8 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(create))
         .routes(routes!(change, remove))
         .routes(routes!(restore))
-        .routes(routes!(split))
         .merge(exceptions::router())
+        .merge(following::router())
         .merge(occurrences::router())
         .merge(answers::router())
         .merge(reminders::router())
@@ -84,13 +85,6 @@ struct ChangeEvent {
     location: Option<Location>,
     schedule: Option<Schedule>,
     audience: Option<Audience>,
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-struct SplitEvent {
-    date: Date,
-    new_id: EventId,
 }
 
 #[utoipa::path(post, path = "/events", request_body = CreateEvent, responses((status = 201)))]
@@ -156,38 +150,49 @@ async fn change(
     Json(changes): Json<ChangeEvent>,
 ) -> Result<StatusCode, ApiError> {
     let mut edit = Edit::open(&db, &session.user, id, None).await?;
-    let old_project_id = edit.project_id;
-    let project_id = match changes.calendar_id {
-        None => old_project_id,
-        Some(id) => require_calendar(edit.db(), id, &session.user, ProjectRole::Editor).await?,
-    };
-    sqlx::query!(
-        "UPDATE events SET calendar_id = coalesce(?, calendar_id), title = coalesce(?, title),
-           description = coalesce(?, description), location = coalesce(?, location)
-         WHERE id = ?",
-        changes.calendar_id,
-        changes.title,
-        changes.description,
-        changes.location,
-        id
-    )
-    .execute(edit.db())
-    .await?;
-    if let Some(schedule) = changes.schedule {
-        exceptions::prune(edit.db(), id, &schedule).await?;
-        set_schedule(edit.db(), id, schedule).await?;
-    }
-    if let Some(audience) = changes.audience {
-        set_audience(edit.db(), id, None, project_id, session.user.id, audience).await?;
-    }
-    let updated = Change::updated(project_id, id);
-    if project_id == old_project_id {
-        edit.save(&live, &[updated]).await?;
-    } else {
-        edit.save(&live, &[Change::removed(old_project_id, id), updated])
-            .await?;
-    }
+    let updates = changes.apply(&mut edit, &session.user, id).await?;
+    edit.save(&live, &updates).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+impl ChangeEvent {
+    async fn apply(
+        self,
+        edit: &mut Edit,
+        user: &User,
+        id: EventId,
+    ) -> Result<Vec<Change>, ApiError> {
+        let old_project_id = edit.project_id;
+        let project_id = match self.calendar_id {
+            None => old_project_id,
+            Some(id) => require_calendar(edit.db(), id, user, ProjectRole::Editor).await?,
+        };
+        sqlx::query!(
+            "UPDATE events SET calendar_id = coalesce(?, calendar_id), title = coalesce(?, title),
+               description = coalesce(?, description), location = coalesce(?, location)
+             WHERE id = ?",
+            self.calendar_id,
+            self.title,
+            self.description,
+            self.location,
+            id
+        )
+        .execute(edit.db())
+        .await?;
+        if let Some(schedule) = self.schedule {
+            exceptions::prune(edit.db(), id, &schedule).await?;
+            set_schedule(edit.db(), id, schedule).await?;
+        }
+        if let Some(audience) = self.audience {
+            set_audience(edit.db(), id, None, project_id, user.id, audience).await?;
+        }
+        let updated = Change::updated(project_id, id);
+        Ok(if project_id == old_project_id {
+            vec![updated]
+        } else {
+            vec![Change::removed(old_project_id, id), updated]
+        })
+    }
 }
 
 #[utoipa::path(delete, path = "/events/{id}", responses((status = 204)))]
@@ -198,15 +203,19 @@ async fn remove(
     Path(id): Path<EventId>,
 ) -> Result<StatusCode, ApiError> {
     let mut edit = Edit::open(&db, &session.user, id, None).await?;
+    let removed = delete(&mut edit, id).await?;
+    edit.save(&live, &[removed]).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn delete(edit: &mut Edit, id: EventId) -> sqlx::Result<Change> {
     sqlx::query!(
         "UPDATE events SET deleted_at = unixepoch() WHERE id = ?",
         id
     )
     .execute(edit.db())
     .await?;
-    let change = Change::removed(edit.project_id, id);
-    edit.save(&live, &[change]).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Change::removed(edit.project_id, id))
 }
 
 #[utoipa::path(post, path = "/events/{id}/restore", responses((status = 204)))]
@@ -233,52 +242,6 @@ async fn restore(
         .await?;
     edit.save(&live, &[Change::updated(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-#[utoipa::path(
-    post,
-    path = "/events/{id}/split",
-    request_body = SplitEvent,
-    responses((status = 201)),
-)]
-async fn split(
-    session: Session,
-    State(db): State<SqlitePool>,
-    State(live): State<Live>,
-    Path(id): Path<EventId>,
-    Json(SplitEvent { date, new_id }): Json<SplitEvent>,
-) -> Result<StatusCode, ApiError> {
-    let mut tx = begin_write(&db).await?;
-    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
-    let (first, second) = load_schedule(&mut *tx, id)
-        .await?
-        .split(date)
-        .ok_or(ApiError::NotFound)?;
-    let copied = sqlx::query!(
-        "INSERT INTO events
-           (id, calendar_id, title, description, location, schedule, first_day, last_day,
-            for_everyone, created_by)
-         SELECT ?, calendar_id, title, description, location, schedule, first_day, last_day,
-                for_everyone, created_by
-         FROM events WHERE id = ? ON CONFLICT DO NOTHING",
-        new_id,
-        id
-    )
-    .execute(&mut *tx)
-    .await?;
-    if copied.rows_affected() == 0 {
-        return Err(ApiError::Conflict);
-    }
-    exceptions::move_from(&mut tx, id, date, new_id).await?;
-    audience::copy(&mut tx, id, date, new_id).await?;
-    answers::copy(&mut tx, id, date, new_id).await?;
-    news::move_from(&mut tx, id, date, new_id).await?;
-    reminders::copy(&mut tx, id, new_id).await?;
-    set_schedule(&mut tx, id, first).await?;
-    set_schedule(&mut tx, new_id, second).await?;
-    let changed = [id, new_id].map(|id| Change::updated(project_id, id));
-    live.commit(tx, &changed).await?;
-    Ok(StatusCode::CREATED)
 }
 
 struct StoredSchedule {

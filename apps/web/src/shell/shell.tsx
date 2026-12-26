@@ -3,6 +3,7 @@ import { Outlet } from "@tanstack/react-router";
 import { useConnection, useLiveUpdates } from "../copy/live";
 import { InvitePrompt } from "../pages/invite-prompt";
 import { useTexts } from "../texts";
+import { Toaster } from "../ui/toast";
 import { Rail } from "./rail";
 import { Sidebar } from "./sidebar";
 import { Tabs } from "./tabs";
@@ -24,6 +25,7 @@ export function Shell() {
         )}
       </div>
       <Tabs />
+      <Toaster />
       <InvitePrompt />
     </div>
   );

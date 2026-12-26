@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE events SET calendar_id = coalesce(?, calendar_id), title = coalesce(?, title),\n               description = coalesce(?, description), location = coalesce(?, location)\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "a32fe8b2ab8bbe3de3a90c35a06e53add3cd942b55b248a23857d1ba0e239717"
+}

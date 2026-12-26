@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use hytte_core::{Block, Date, Exception, Place, Range, Schedule, SeenOccurrence, Span, Zone};
+use hytte_core::{
+    Block, Date, Exception, Pattern, Place, Range, Rule, Schedule, SeenOccurrence, Span, Zone,
+};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tsify::{Ts, Tsify};
@@ -84,6 +86,24 @@ impl Repetition {
                 .map(|occurrence| occurrence.seen_from(&zone)),
         )
     }
+
+    #[wasm_bindgen(js_name = occurrenceOn)]
+    pub fn occurrence_on(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Day")] date: &str,
+        zone: &str,
+    ) -> Result<Option<Ts<SeenOccurrence>>, JsError> {
+        let zone: Zone = zone.parse()?;
+        let occurrence = self.schedule.occurrence_on(date.parse()?, &self.exceptions);
+        Ok(occurrence
+            .map(|occurrence| occurrence.seen_from(&zone).into_ts())
+            .transpose()?)
+    }
+}
+
+#[wasm_bindgen(js_name = patternOf)]
+pub fn pattern_of(rule: &str) -> Result<Ts<Pattern>, JsError> {
+    Ok(rule.parse::<Rule>()?.pattern().into_ts()?)
 }
 
 #[wasm_bindgen(js_name = placeInLanes)]
