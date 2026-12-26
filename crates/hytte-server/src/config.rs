@@ -13,6 +13,7 @@ use crate::users::FirstAdmin;
 pub struct Config {
     pub bind: SocketAddr,
     pub data_dir: PathBuf,
+    pub web_dir: PathBuf,
     pub log: EnvFilter,
     pub trusted_proxies: TrustedProxies,
     pub first_admin: Option<FirstAdmin>,
@@ -24,6 +25,7 @@ impl Config {
         Ok(Self {
             bind: parse("HYTTE_BIND")?.unwrap_or_else(|| ([0, 0, 0, 0], 4800).into()),
             data_dir: parse("HYTTE_DATA_DIR")?.unwrap_or_else(|| "/data".into()),
+            web_dir: parse("HYTTE_WEB_DIR")?.unwrap_or_else(|| "/usr/share/hytte".into()),
             log: parse("HYTTE_LOG")?.unwrap_or_else(|| EnvFilter::new("info")),
             trusted_proxies: match parse("HYTTE_TRUSTED_PROXIES")? {
                 Some(proxies) => proxies,

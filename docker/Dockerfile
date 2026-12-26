@@ -3,6 +3,16 @@
 FROM lukemathwalker/cargo-chef:latest-rust-1.100.1-slim-trixie@sha256:155d5eaab858c31da5cb7eb8fcd7f14c9efd084c60f47b46708eb0a13a5b75fe AS rust
 WORKDIR /src
 
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
+RUN npm install -g pnpm@10.28.0
+WORKDIR /src/apps/web
+COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY openapi.json /src/
+COPY locales /src/locales
+COPY apps/web ./
+RUN pnpm generate && pnpm build
+
 FROM rust AS recipe
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
@@ -25,6 +35,7 @@ RUN apt-get update \
     && useradd --uid 1000 --shell /usr/sbin/nologin hytte \
     && install -d -o hytte -g hytte /data
 COPY --from=server /src/target/release/hytte-server /usr/local/bin/
+COPY --from=web /src/apps/web/dist /usr/share/hytte
 USER hytte
 EXPOSE 4800
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

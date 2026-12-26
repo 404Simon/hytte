@@ -43,6 +43,10 @@ impl Server {
         Request(Client::new().request(method, format!("{}/api/v1{path}", self.url)))
     }
 
+    pub fn page(&self, path: &str) -> RequestBuilder {
+        Client::new().get(format!("{}{path}", self.url))
+    }
+
     pub fn login(&self, email: &str, password: &str) -> Response {
         self.request(Method::POST, "/auth/login")
             .json(&json!({ "email": email, "password": password }))

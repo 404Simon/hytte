@@ -16,5 +16,20 @@
       "subject": "Neues Passwort für Hytte",
       "body": "Hallo {name},\n\nüber diesen Link legst du ein neues Passwort fest:\n{link}\n\nDer Link gilt eine Stunde und funktioniert nur einmal. Wenn du kein neues Passwort angefordert hast, kannst du diese E-Mail ignorieren.\n"
     }
+  },
+  "login": {
+    "title": "Komm rein",
+    "email": "E-Mail",
+    "password": "Passwort",
+    "submit": "Anmelden",
+    "wrong": "E-Mail oder Passwort stimmt nicht."
+  },
+  "account": {
+    "logOut": "Abmelden"
+  },
+  "errors": {
+    "offline": "Hytte erreicht den Server nicht. Prüfe deine Verbindung und versuche es noch einmal.",
+    "tooManyAttempts": "Zu viele Versuche. Warte ein paar Minuten und versuche es noch einmal.",
+    "unexpected": "Das hat nicht geklappt. Bitte versuche es noch einmal."
   }
 }
