@@ -11,23 +11,17 @@ import { PHONE, useMedia } from "../ui/use-media";
 import { useCalendar } from "./use-calendar";
 import { ViewLinks } from "./view-links";
 
-const GLASS = "flex h-10 items-center rounded-full bg-panel/70 backdrop-blur-lg";
-const ROUND = "grid size-10 place-items-center rounded-full";
+const PILL = "flex h-10 items-center rounded-full bg-panel/80";
+const ROUND = "grid size-10 place-items-center rounded-full transition-colors hover:bg-ink/12";
 
 export function CalendarHeader() {
   const { calendar, settings } = useTexts();
-  const { day, today, view, show, step } = useCalendar();
-  const low = view === "week";
+  const { day, today, show, step } = useCalendar();
   return (
-    <header
-      className={clsx(
-        "relative shrink-0 transition-[height] duration-400 ease-out",
-        low ? "h-38" : "h-51.5 fold:max-desktop:h-42.5 desktop:h-53 desktop:short:h-38",
-      )}
-    >
+    <header className="relative h-42 shrink-0 desktop:h-46 desktop:short:h-38">
       <Landscape month={monthOf(day)} className="absolute inset-0" />
       <div className="absolute inset-x-4 top-3.5 z-1 flex justify-between">
-        <div className={GLASS}>
+        <div className={PILL}>
           <button
             type="button"
             aria-label={calendar.back}
@@ -36,7 +30,11 @@ export function CalendarHeader() {
           >
             <ChevronLeft size={20} />
           </button>
-          <button type="button" onClick={() => show(today)} className="px-1.5 text-sm font-bold">
+          <button
+            type="button"
+            onClick={() => show(today)}
+            className="h-10 rounded-full px-3 text-sm font-bold transition-colors hover:bg-ink/12"
+          >
             {calendar.today}
           </button>
           <button
@@ -48,18 +46,14 @@ export function CalendarHeader() {
             <ChevronRight size={20} />
           </button>
         </div>
-        <Link
-          to="/settings"
-          aria-label={settings.title}
-          className={`${GLASS} ${ROUND} fold:hidden`}
-        >
+        <Link to="/settings" aria-label={settings.title} className={`${PILL} ${ROUND} fold:hidden`}>
           <UserRound size={20} />
         </Link>
         <div className="flex gap-2 max-desktop:hidden">
-          <nav className={`${GLASS} p-[3px]`}>
+          <nav className={`${PILL} p-[3px]`}>
             <ViewLinks
               labels
-              className="flex h-8.5 items-center rounded-full px-4 text-sm font-bold text-soft aria-[current=page]:bg-ink aria-[current=page]:text-panel"
+              className="flex h-8.5 items-center rounded-full px-4 text-sm font-bold text-soft transition-colors not-aria-[current=page]:hover:bg-ink/12 not-aria-[current=page]:hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-panel"
             />
           </nav>
           <CreateButton
@@ -68,14 +62,7 @@ export function CalendarHeader() {
           />
         </div>
       </div>
-      <h1
-        className={clsx(
-          "poster absolute left-5 desktop:left-7",
-          low
-            ? "bottom-7 text-6xl desktop:text-7xl"
-            : "bottom-9 text-6xl fold:text-7xl desktop:bottom-10.5 desktop:text-[5.75rem] desktop:short:bottom-7 desktop:short:text-7xl",
-        )}
-      >
+      <h1 className="poster absolute bottom-7 left-5 text-6xl fold:text-7xl desktop:bottom-8 desktop:left-7 desktop:text-[5.25rem] desktop:short:bottom-7 desktop:short:text-7xl">
         <Title />
       </h1>
     </header>

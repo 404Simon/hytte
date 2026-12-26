@@ -61,7 +61,7 @@ function startOfYear(day: Day): Day {
   return addMonths(day, -monthOf(day));
 }
 
-function startOfMonth(day: Day): Day {
+export function startOfMonth(day: Day): Day {
   return addMonths(day, 0);
 }
 

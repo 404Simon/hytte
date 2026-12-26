@@ -9,6 +9,11 @@ export const useTheme = create<{ theme: Theme }>()(
 
 function apply({ theme }: { theme: Theme }) {
   document.documentElement.style.colorScheme = theme === "system" ? "" : theme;
+  for (const meta of document.querySelectorAll<HTMLMetaElement>("meta[data-scheme]")) {
+    const { scheme } = meta.dataset;
+    if (theme === "system") meta.media = `(prefers-color-scheme: ${scheme})`;
+    else meta.media = theme === scheme ? "all" : "not all";
+  }
 }
 
 apply(useTheme.getState());

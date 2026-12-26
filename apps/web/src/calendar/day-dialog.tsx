@@ -1,5 +1,3 @@
-import { useSearch } from "@tanstack/react-router";
-
 import { startCreating } from "../event/use-editor";
 import { useTexts } from "../texts";
 import type { Day } from "../time/days";
@@ -7,7 +5,6 @@ import { useFormat } from "../time/format";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { DayEvents } from "./day-events";
-import type { Place } from "./use-calendar";
 import type { Occurrence } from "./occurrences";
 
 interface Props {
@@ -19,16 +16,11 @@ interface Props {
 export function DayDialog({ day, occurrences, onClose }: Props) {
   const { editor } = useTexts();
   const { longDay } = useFormat();
-  const { event }: Place = useSearch({ strict: false });
   return (
-    <Dialog
-      open={day !== null && event === undefined}
-      onClose={onClose}
-      title={day === null ? "" : longDay(day)}
-    >
+    <Dialog open={day !== null} onClose={onClose} title={day === null ? "" : longDay(day)}>
       {day !== null && (
         <>
-          <DayEvents day={day} occurrences={occurrences} />
+          <DayEvents day={day} occurrences={occurrences} onOpen={onClose} />
           <Button
             look="quiet"
             onClick={() => {

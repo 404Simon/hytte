@@ -46,7 +46,7 @@ export function MonthWeek({ first, month, occurrences, height, onOpen }: Props) 
             aria-label={longDay(day)}
             aria-current={day === today ? "date" : undefined}
             onClick={() => onOpen(day)}
-            style={{ gridColumn: column + 1 }}
+            style={{ gridColumn: `${column + 1} / ${column + 2}` }}
             className="absolute inset-x-0.5 top-0 bottom-[3px] flex items-start rounded-2xl px-1 py-1 transition-colors hover:bg-raised"
           >
             <DayNumber

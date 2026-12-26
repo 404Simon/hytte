@@ -9,10 +9,10 @@ import { useSortedProjects } from "../project/use-sorted-projects";
 import { fill, useTexts } from "../texts";
 import { useNow } from "../time/clock";
 import type { Day } from "../time/days";
-import { dayOf } from "../time/moments";
+import { dayOf, type Moment } from "../time/moments";
 import { Dialog } from "../ui/dialog";
 import { toast } from "../ui/toast";
-import { type Draft, draftOf, newDraft } from "./draft";
+import { type Draft, draftOf, newDraft, nextHour } from "./draft";
 import { EventForm } from "./event-form";
 import { NoCalendar } from "./no-calendar";
 import { changeEvent, createEvent } from "./save";
@@ -31,7 +31,7 @@ export function Editor() {
       title={task.kind === "create" ? editor.create : editor.change}
     >
       {task.kind === "create" ? (
-        <CreateEvent day={task.day} />
+        <CreateEvent day={task.day} start={task.start} />
       ) : (
         <ChangeEvent occurrence={task.occurrence} />
       )}
@@ -43,7 +43,7 @@ function useEditableProjects(): Project[] {
   return useSortedProjects().filter(({ role }) => role !== "viewer");
 }
 
-function CreateEvent({ day }: { day: Day }) {
+function CreateEvent({ day, start }: { day: Day; start: Moment | undefined }) {
   const { editor } = useTexts();
   const { show } = useCalendar();
   const now = useNow();
@@ -63,7 +63,8 @@ function CreateEvent({ day }: { day: Day }) {
     });
   }
 
-  return <EventForm initial={newDraft(day, now, first.id)} projects={projects} onSave={save} />;
+  const initial = newDraft(start ?? nextHour(day, now), start === undefined, first.id);
+  return <EventForm initial={initial} projects={projects} onSave={save} />;
 }
 
 function ChangeEvent({ occurrence }: { occurrence: Occurrence }) {

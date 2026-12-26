@@ -11,7 +11,7 @@ export const ROUND_BUTTON =
 
 const COVERING =
   "fixed inset-0 z-8 shadow-2xl transition-transform duration-400 ease-out max-fold:data-ending-style:translate-y-full max-fold:data-starting-style:translate-y-full fold:inset-y-3 fold:right-3 fold:left-auto fold:w-[25rem] fold:rounded-[1.25rem] fold:data-ending-style:translate-x-[calc(100%+2rem)] fold:data-starting-style:translate-x-[calc(100%+2rem)]";
-const DOCKED = "my-3 mr-3 h-[calc(100%-1.5rem)] w-[23rem] rounded-[1.25rem]";
+const DOCKED = "ml-2 h-full w-[23rem] rounded-3xl";
 
 interface Props {
   onClose: () => void;

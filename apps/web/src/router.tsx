@@ -111,7 +111,7 @@ const project = createRoute({
     const found = useCopy(({ projects }) =>
       projects.find((known: { id: string }) => known.id === id),
     );
-    return found ? <ProjectPage key={id} project={found} /> : <Navigate to="/" />;
+    return found ? <ProjectPage key={id} project={found} /> : <Navigate to="/" replace />;
   },
 });
 

@@ -43,7 +43,7 @@ export function Toaster() {
               type="button"
               disabled={pending}
               onClick={() => run(() => undo(message))}
-              className="h-8 rounded-full bg-panel/20 px-3.5 font-bold"
+              className="h-8 rounded-full bg-panel/20 px-3.5 font-bold transition-colors hover:bg-panel/30"
             >
               {texts.common.undo}
             </button>

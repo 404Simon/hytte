@@ -28,7 +28,10 @@ function serviceWorker(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorker()],
-  build: { assetsInlineLimit: 0 },
+  build: {
+    assetsInlineLimit: 0,
+    cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"],
+  },
   server: {
     fs: { allow: ["../.."] },
     proxy: { "/api": "http://localhost:4800" },

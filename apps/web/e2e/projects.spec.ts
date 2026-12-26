@@ -9,6 +9,7 @@ import { expect, test } from "./test";
 async function openProject(page: Page) {
   const band = await openBand(page);
   await page.goto(`/projects/${band.project.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Band" })).toBeVisible();
   const region = (name: string) => page.getByRole("region", { name });
   const members = region("Members");
   return {
@@ -116,7 +117,7 @@ test("viewers see a project but cannot change it", async ({ page }) => {
   await page.context().clearCookies();
   await page.goto("/login");
   await logIn(page, oskar);
-  await expect(page.getByRole("heading", { level: 1, name: "December" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Rehearsal" }).first()).toBeVisible();
   await page.goto(`/projects/${project.id}`);
   await expect(calendars.getByRole("button", { name: "Rehearsals" })).toBeDisabled();
   await expect(calendars.getByRole("button", { name: "New calendar" })).toBeHidden();

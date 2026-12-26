@@ -15,6 +15,7 @@ interface Source {
 
 export interface Occurrence extends SeenOccurrence, Source {
   id: string;
+  seen: SeenOccurrence;
   title: string;
   location: string;
   description: string;
@@ -25,32 +26,35 @@ const repetitions = new WeakMap<CalendarEvent, Repetition>();
 export function useOccurrences(from: Day, to: Day): Occurrence[] {
   const projects = useCopy((copy) => copy.projects);
   const { hidden } = useHiddenCalendars();
-  return useMemo(
-    () =>
-      projects
-        .flatMap((project) => visibleEvents(project, hidden))
-        .flatMap((source) => occurrencesOf(source, from, to))
-        .toSorted(
-          (a, b) =>
-            Number(b.ribbon) - Number(a.ribbon) ||
-            a.start.localeCompare(b.start) ||
-            a.title.localeCompare(b.title),
-        ),
-    [projects, hidden, from, to],
-  );
+  return useMemo(() => {
+    const zone = ownZone();
+    return projects
+      .flatMap((project) => visibleEvents(project, hidden))
+      .flatMap((source) =>
+        repetitionOf(source.event)
+          .occurrences(from, to, zone)
+          .map((seen) => describe(source, seen)),
+      )
+      .toSorted(
+        (a, b) =>
+          Number(b.ribbon) - Number(a.ribbon) ||
+          a.start.localeCompare(b.start) ||
+          a.title.localeCompare(b.title),
+      );
+  }, [projects, hidden, from, to]);
 }
 
 export function isOn(day: Day, { firstDay, lastDay }: Occurrence): boolean {
   return firstDay <= day && day <= lastDay;
 }
 
-export function withOccurrences<T extends { index: number }>(
-  places: T[],
+export function arrange<T extends { index: number }>(
   occurrences: Occurrence[],
+  place: (seen: SeenOccurrence[]) => T[],
 ) {
-  return places.flatMap((place) => {
-    const occurrence = occurrences[place.index];
-    return occurrence === undefined ? [] : [{ ...place, occurrence }];
+  return place(occurrences.map(({ seen }) => seen)).flatMap((placed) => {
+    const occurrence = occurrences[placed.index];
+    return occurrence === undefined ? [] : [{ ...placed, occurrence }];
   });
 }
 
@@ -63,12 +67,6 @@ function visibleEvents(project: Project, hidden: CalendarId[]): Source[] {
     const calendar = visible.get(event.calendarId);
     return calendar === undefined ? [] : [{ event, project, calendar }];
   });
-}
-
-function occurrencesOf(source: Source, from: Day, to: Day): Occurrence[] {
-  return repetitionOf(source.event)
-    .occurrences(from, to, ownZone())
-    .map((seen) => describe(source, seen));
 }
 
 export function occurrenceOn(source: Source, date: Day): Occurrence | undefined {
@@ -86,6 +84,7 @@ function describe(source: Source, seen: SeenOccurrence): Occurrence {
   return {
     ...seen,
     ...source,
+    seen,
     id: occurrenceId(event.id, seen.date),
     title: changes?.title ?? event.title,
     location: changes?.location ?? event.location,

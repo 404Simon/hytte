@@ -62,7 +62,7 @@ export function EventForm({ initial, projects, occurrence, onSave }: Props) {
         />
         <ErrorText>{error}</ErrorText>
         <Button look="quiet" onClick={() => setChoosing(false)} className="mt-6 w-full">
-          {editor.back}
+          {common.back}
         </Button>
       </>
     );

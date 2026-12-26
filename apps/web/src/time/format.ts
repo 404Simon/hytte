@@ -1,5 +1,3 @@
-import { useMemo } from "react";
-
 import { type Language, useLanguage, useTexts } from "../texts";
 import { useToday } from "./clock";
 import { addDays, type Day } from "./days";
@@ -21,32 +19,36 @@ const FORMATS = {
 const HOUR = { hour: "numeric" } satisfies Intl.DateTimeFormatOptions;
 
 type Format = (at: Day | Moment) => string;
+type Formats = Record<keyof typeof FORMATS | "hour", Format>;
 
-export function useFormat(): Record<keyof typeof FORMATS | "hour", Format> {
+const created = new Map<Language, Formats>();
+
+export function useFormat(): Formats {
   const language = useLanguage();
-  return useMemo(() => {
-    const locale =
-      navigator.languages.find((tag) => tag.startsWith(`${language}-`)) ?? FALLBACK[language];
-    const { hour12 } = new Intl.DateTimeFormat(locale, HOUR).resolvedOptions();
-    const format = (options: Intl.DateTimeFormatOptions): Format => {
-      const formatter = new Intl.DateTimeFormat(locale, {
-        ...options,
-        timeZone: "UTC",
-      });
-      return (at) => formatter.format(new Date(at.includes("T") ? `${at}Z` : at));
-    };
-    return {
-      month: format(FORMATS.month),
-      weekday: format(FORMATS.weekday),
-      shortWeekday: format(FORMATS.shortWeekday),
-      letter: format(FORMATS.letter),
-      shortDay: format(FORMATS.shortDay),
-      longDate: format(FORMATS.longDate),
-      longDay: format(FORMATS.longDay),
-      time: format(FORMATS.time),
-      hour: format(hour12 === true ? HOUR : FORMATS.time),
-    };
-  }, [language]);
+  const formats = created.get(language) ?? createFormats(language);
+  created.set(language, formats);
+  return formats;
+}
+
+function createFormats(language: Language): Formats {
+  const locale =
+    navigator.languages.find((tag) => tag.startsWith(`${language}-`)) ?? FALLBACK[language];
+  const { hour12 } = new Intl.DateTimeFormat(locale, HOUR).resolvedOptions();
+  const format = (options: Intl.DateTimeFormatOptions): Format => {
+    const formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+    return (at) => formatter.format(new Date(at.includes("T") ? `${at}Z` : at));
+  };
+  return {
+    month: format(FORMATS.month),
+    weekday: format(FORMATS.weekday),
+    shortWeekday: format(FORMATS.shortWeekday),
+    letter: format(FORMATS.letter),
+    shortDay: format(FORMATS.shortDay),
+    longDate: format(FORMATS.longDate),
+    longDay: format(FORMATS.longDay),
+    time: format(FORMATS.time),
+    hour: format(hour12 === true ? HOUR : FORMATS.time),
+  };
 }
 
 export function useDayName(): (day: Day) => string {

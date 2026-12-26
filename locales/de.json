@@ -58,7 +58,6 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "back": "Zurück zum Kalender",
     "language": "Sprache",
     "appearance": "Darstellung",
     "themes": {
@@ -145,7 +144,8 @@
     "cancel": "Abbrechen",
     "link": "Link",
     "copyLink": "Link kopieren",
-    "copied": "Kopiert"
+    "copied": "Kopiert",
+    "back": "Zurück"
   },
   "event": {
     "guests": "Wer kommt",
@@ -197,6 +197,7 @@
   },
   "editor": {
     "create": "Neuer Termin",
+    "createOn": "Neuer Termin am {day}",
     "change": "Termin bearbeiten",
     "title": "Titel",
     "example": "Kaffee mit Mira Freitag 15:00",
@@ -222,7 +223,6 @@
       "chosen": "Einige"
     },
     "add": "Hinzufügen",
-    "back": "Zurück",
     "created": "Zu {calendar} hinzugefügt",
     "changed": "Gespeichert",
     "whichOnes": "Dieser Termin wiederholt sich. Welche möchtest du ändern?",

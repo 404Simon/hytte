@@ -23,7 +23,14 @@ export default defineConfig({
     actionTimeout: 5000,
   },
   projects: [
-    { name: "desktop", testIgnore: [COMPACT, INSTANCE], use: { viewport: DESKTOP_SIZE } },
+    {
+      name: "desktop",
+      testIgnore: [COMPACT, INSTANCE],
+      use: {
+        viewport: DESKTOP_SIZE,
+        launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
+      },
+    },
     {
       name: "fold",
       testIgnore: [DESKTOP, INSTANCE],

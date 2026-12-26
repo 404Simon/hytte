@@ -1,21 +1,35 @@
-import { Link } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useTexts } from "../texts";
 
 export function Page({ title, children }: { title: string; children: ReactNode }) {
-  const { settings } = useTexts();
   return (
     <main className="@container min-h-full bg-panel">
       <div className="mx-auto max-w-7xl px-6 pt-6 pb-32 fold:pb-16 @2xl:px-10">
-        <Link to="/" aria-label={settings.back} className="-ml-2 inline-block rounded-full p-2">
-          <ArrowLeft />
-        </Link>
+        <BackButton />
         <h1 className="poster mt-4 text-7xl wrap-break-word">{title}</h1>
         <div className="mt-10 grid items-start gap-x-16 gap-y-10 @2xl:grid-cols-2">{children}</div>
       </div>
     </main>
+  );
+}
+
+function BackButton() {
+  const { common } = useTexts();
+  const { history } = useRouter();
+  const canGoBack = useCanGoBack();
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      aria-label={common.back}
+      onClick={() => (canGoBack ? history.back() : void navigate({ to: "/" }))}
+      className="-ml-2 block rounded-full p-2 transition-colors hover:bg-hover"
+    >
+      <ArrowLeft />
+    </button>
   );
 }
 

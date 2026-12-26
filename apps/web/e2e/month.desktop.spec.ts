@@ -48,3 +48,12 @@ test("a hidden calendar stays hidden", async ({ page }) => {
   await page.getByText("Rehearsals").click();
   await expect(page.getByText("Recording")).toBeVisible();
 });
+
+test("the area of a day ends where the next one starts", async ({ page }) => {
+  await openBand(page);
+  const areaOf = (name: string) =>
+    page.getByRole("main").getByRole("button", { name }).boundingBox();
+  const tuesday = await areaOf("Tuesday 1 December");
+  const wednesday = await areaOf("Wednesday 2 December");
+  expect(tuesday?.width).toBeCloseTo(wednesday?.width ?? 0);
+});

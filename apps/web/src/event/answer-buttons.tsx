@@ -41,7 +41,7 @@ export function AnswerButtons({ eventId: id, date, current }: Props) {
             disabled={pending}
             aria-pressed={answer === current}
             onClick={() => run(() => give(answer))}
-            className="h-11 flex-1 rounded-full bg-panel/55 font-bold transition ease-out active:scale-97 aria-pressed:bg-(--slab-ink) aria-pressed:text-(--slab)"
+            className="h-11 flex-1 rounded-full bg-panel/55 font-bold transition ease-out not-aria-pressed:hover:bg-panel/75 active:scale-97 aria-pressed:bg-(--slab-ink) aria-pressed:text-(--slab)"
           >
             {texts.answers[answer]}
           </button>

@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 const LOOKS = {
   primary: "bg-accent text-on-accent hover:brightness-105",
-  quiet: "bg-hover text-ink hover:brightness-105",
+  quiet: "bg-hover text-ink hover:bg-lifted",
 };
 
 interface Props extends ComponentProps<"button"> {
