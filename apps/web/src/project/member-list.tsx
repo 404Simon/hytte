@@ -12,6 +12,7 @@ import { Section } from "../ui/page";
 import { Select } from "../ui/select";
 import { useAction } from "../ui/use-action";
 import { InviteDialog } from "./invite-dialog";
+import { InviteRow } from "./invite-row";
 import { type Member, type ProjectRole, useInvites, useMembers } from "./members";
 import { Person } from "./person";
 
@@ -97,26 +98,25 @@ export function MemberList({ projectId, projectName, manages }: Props) {
 
 function PendingInvites({ projectId }: { projectId: ProjectId }) {
   const { projects: texts } = useTexts();
-  const { data: invites = [], error: missing } = useInvites(projectId);
-  const { run, pending, error } = useAction();
-
-  function revoke(inviteId: ProjectInviteId) {
-    const params = { path: { id: projectId, invite_id: inviteId } };
-    return change(api.DELETE("/projects/{id}/invites/{invite_id}", { params }));
-  }
-
+  const { data: invites = [], error } = useInvites(projectId);
   return (
     <>
-      <ErrorText>{error ?? missing}</ErrorText>
+      <ErrorText>{error}</ErrorText>
       <ul className="mt-4 grid gap-4">
         {invites.map(({ id, email, role }) => (
-          <Person key={id} name={email} detail={`${texts.invited} · ${texts.roles[role]}`}>
-            <Button look="quiet" disabled={pending} onClick={() => run(() => revoke(id))}>
-              {texts.revoke}
-            </Button>
-          </Person>
+          <InviteRow
+            key={id}
+            name={email}
+            detail={`${texts.invited} · ${texts.roles[role]}`}
+            revoke={() => revokeInvite(projectId, id)}
+          />
         ))}
       </ul>
     </>
   );
+}
+
+function revokeInvite(projectId: ProjectId, inviteId: ProjectInviteId) {
+  const params = { path: { id: projectId, invite_id: inviteId } };
+  return change(api.DELETE("/projects/{id}/invites/{invite_id}", { params }));
 }

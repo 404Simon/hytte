@@ -8,6 +8,8 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { AdminPage } from "./admin/admin-page";
+import { AdminProjectPage } from "./admin/admin-project-page";
 import { type Place, VIEWS } from "./calendar/use-calendar";
 import { CalendarPage } from "./calendar/calendar-page";
 import { isDay } from "./time/days";
@@ -83,6 +85,24 @@ const settings = createRoute({
 
 const inbox = createRoute({ getParentRoute: () => members, path: "/inbox", component: InboxPage });
 
+const admins = createRoute({
+  getParentRoute: () => members,
+  id: "admins",
+  beforeLoad: ({ context: { user } }) => {
+    if (user?.role !== "admin") throw redirect({ to: "/" });
+  },
+});
+
+const admin = createRoute({ getParentRoute: () => admins, path: "/admin", component: AdminPage });
+
+const adminProject = createRoute({
+  getParentRoute: () => admins,
+  path: "/admin/projects/$id",
+  component: function AdminProject() {
+    return <AdminProjectPage id={adminProject.useParams().id} />;
+  },
+});
+
 const project = createRoute({
   getParentRoute: () => members,
   path: "/projects/$id",
@@ -125,7 +145,13 @@ const invite = createRoute({
 
 export const router = createRouter({
   routeTree: root.addChildren([
-    members.addChildren([home, settings, inbox, project]),
+    members.addChildren([
+      home,
+      settings,
+      inbox,
+      project,
+      admins.addChildren([admin, adminProject]),
+    ]),
     guests.addChildren([login, forgotPassword]),
     resetPassword,
     invite,

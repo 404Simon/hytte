@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { required } from "../src/api/client";
 import { openBand } from "./band";
+import { deleteProject, invite } from "./pages";
 import { createPerson, logIn, uniqueEmail } from "./people";
 import { expect, test } from "./test";
 
@@ -17,14 +18,6 @@ async function openProject(page: Page) {
     trash: region("Trash"),
     memberRow: (text: string) => members.getByRole("listitem").filter({ hasText: text }),
   };
-}
-
-async function invite(page: Page, email: string) {
-  await page.getByRole("button", { name: "Invite", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Invite someone" });
-  await dialog.getByLabel("Email").fill(email);
-  await dialog.getByRole("button", { name: "Invite" }).click();
-  return dialog;
 }
 
 test("a project is created and renamed", async ({ page }) => {
@@ -147,8 +140,7 @@ test("the last owner cannot leave but can delete the project", async ({ page }) 
   await expect(leaving).toContainText("A project needs an owner");
   await leaving.getByRole("button", { name: "Cancel" }).click();
 
-  await page.getByRole("button", { name: "Delete project" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete project" }).click();
+  await deleteProject(page);
   await expect(page).not.toHaveURL(/projects/);
   expect(await required(api.GET("/projects"))).toHaveLength(1);
 });
