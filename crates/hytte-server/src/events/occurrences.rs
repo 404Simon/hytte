@@ -50,13 +50,10 @@ async fn list(
         r#"SELECT id AS "id: EventId", calendar_id AS "calendar_id: CalendarId",
                   title AS "title: Title", description AS "description: Description",
                   location AS "location: Location", schedule AS "schedule: types::Json<Schedule>",
-                  (SELECT json_group_array(json_object(
-                     'date', date,
-                     'cancelled', json(iif(cancelled_at IS NULL, 'false', 'true')),
-                     'changes', json(changes)
-                   )) FROM event_exceptions WHERE event_id = live_events.id
-                  ) AS "exceptions!: types::Json<Vec<EventException>>"
-           FROM live_events JOIN project_members USING (project_id)
+                  exceptions AS "exceptions!: types::Json<Vec<EventException>>"
+           FROM live_events
+           JOIN project_members USING (project_id)
+           JOIN exceptions_by_event ON event_id = id
            WHERE user_id = ?
              AND (last_day IS NULL
                   OR (first_day <= date(?, '+2 days') AND last_day >= date(?, '-2 days')))

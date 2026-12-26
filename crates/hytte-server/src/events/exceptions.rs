@@ -10,6 +10,7 @@ use super::text::{Description, Location, Title};
 use super::{EventId, load_schedule, require_event};
 use crate::app::AppState;
 use crate::auth::session::Session;
+use crate::changes::{Item, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::ProjectRole;
@@ -56,37 +57,40 @@ pub struct EventException {
 async fn change(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((id, date)): Path<(EventId, Date)>,
     Json(changes): Json<Changes>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
-    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
     let earlier = load_changes(&mut tx, id, date).await?;
     save(&mut tx, id, date, false, changes.or(earlier)).await?;
-    tx.commit().await?;
+    live.commit(tx, &[(project_id, Item::Event(id))]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn cancel(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((id, date)): Path<(EventId, Date)>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
-    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
     let changes = load_changes(&mut tx, id, date).await?;
     save(&mut tx, id, date, true, changes).await?;
-    tx.commit().await?;
+    live.commit(tx, &[(project_id, Item::Event(id))]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn restore(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((id, date)): Path<(EventId, Date)>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
-    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
     let date = date.to_string();
     let restored = sqlx::query!(
         "UPDATE event_exceptions SET cancelled_at = NULL
@@ -99,7 +103,7 @@ async fn restore(
     if restored.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    tx.commit().await?;
+    live.commit(tx, &[(project_id, Item::Event(id))]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

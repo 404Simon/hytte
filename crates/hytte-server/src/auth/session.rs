@@ -6,6 +6,7 @@ use sqlx::{SqliteExecutor, SqlitePool};
 use super::token::{self, Token};
 use crate::app::AppState;
 use crate::error::ApiError;
+use crate::projects::ProjectId;
 use crate::users::{Email, Name, Role, User, UserId};
 
 pub struct Session {
@@ -30,6 +31,23 @@ impl Session {
         .execute(db)
         .await?;
         Ok(())
+    }
+
+    pub async fn is_member(
+        &self,
+        db: &SqlitePool,
+        project_id: ProjectId,
+    ) -> sqlx::Result<Option<bool>> {
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS(
+                 SELECT 1 FROM project_members
+                 WHERE project_id = ? AND project_members.user_id = sessions.user_id
+               ) AS "exists: bool" FROM sessions WHERE token_hash = ?"#,
+            project_id,
+            self.token_hash
+        )
+        .fetch_optional(db)
+        .await
     }
 }
 

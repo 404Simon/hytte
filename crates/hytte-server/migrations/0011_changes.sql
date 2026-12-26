@@ -1,0 +1,8 @@
+ALTER TABLE projects ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE removals (
+  project_id BLOB NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  item_id BLOB NOT NULL,
+  revision INTEGER NOT NULL,
+  PRIMARY KEY (project_id, item_id)
+) STRICT, WITHOUT ROWID;

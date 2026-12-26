@@ -5,11 +5,13 @@ use axum::http::StatusCode;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteExecutor, SqlitePool};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::session::Session;
+use crate::changes::{Item, Live};
+use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::{ProjectId, ProjectRole, require_role};
 use crate::users::{Name, User};
@@ -30,7 +32,7 @@ pub fn router() -> Router<AppState> {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
-pub struct CalendarId(Uuid);
+pub struct CalendarId(pub Uuid);
 
 #[derive(Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(try_from = "String")]
@@ -63,7 +65,7 @@ impl TryFrom<String> for Color {
 }
 
 #[derive(Serialize)]
-struct Calendar {
+pub struct Calendar {
     id: CalendarId,
     name: Name,
     color: Color,
@@ -81,24 +83,18 @@ async fn list(
     Path(project_id): Path<ProjectId>,
 ) -> Result<Json<Vec<Calendar>>, ApiError> {
     require_role(&db, project_id, &session.user, ProjectRole::Viewer).await?;
-    let calendars = sqlx::query_as!(
-        Calendar,
-        r#"SELECT id AS "id: CalendarId", name AS "name: Name", color AS "color: Color"
-           FROM live_calendars WHERE project_id = ? ORDER BY name COLLATE NOCASE, id"#,
-        project_id
-    )
-    .fetch_all(&db)
-    .await?;
-    Ok(Json(calendars))
+    Ok(Json(changed_since(&db, project_id, 0).await?))
 }
 
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(project_id): Path<ProjectId>,
     Json(CalendarDetails { name, color }): Json<CalendarDetails>,
 ) -> Result<(StatusCode, Json<Calendar>), ApiError> {
-    require_role(&db, project_id, &session.user, ProjectRole::Editor).await?;
+    let mut tx = begin_write(&db).await?;
+    require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
     let id = CalendarId(Uuid::now_v7());
     sqlx::query!(
         "INSERT INTO calendars (id, project_id, name, color) VALUES (?, ?, ?, ?)",
@@ -107,18 +103,21 @@ async fn create(
         name,
         color
     )
-    .execute(&db)
+    .execute(&mut *tx)
     .await?;
+    live.commit(tx, &[(project_id, Item::Calendar(id))]).await?;
     Ok((StatusCode::CREATED, Json(Calendar { id, name, color })))
 }
 
 async fn replace(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((project_id, id)): Path<(ProjectId, CalendarId)>,
     Json(CalendarDetails { name, color }): Json<CalendarDetails>,
 ) -> Result<StatusCode, ApiError> {
-    require_role(&db, project_id, &session.user, ProjectRole::Editor).await?;
+    let mut tx = begin_write(&db).await?;
+    require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
     let replaced = sqlx::query!(
         "UPDATE calendars SET name = ?, color = ?
          WHERE id = ? AND project_id = ? AND deleted_at IS NULL",
@@ -127,52 +126,93 @@ async fn replace(
         id,
         project_id
     )
-    .execute(&db)
+    .execute(&mut *tx)
     .await?;
     if replaced.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    live.commit(tx, &[(project_id, Item::Calendar(id))]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn remove(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((project_id, id)): Path<(ProjectId, CalendarId)>,
 ) -> Result<StatusCode, ApiError> {
-    require_role(&db, project_id, &session.user, ProjectRole::Editor).await?;
+    let mut tx = begin_write(&db).await?;
+    require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
     let removed = sqlx::query!(
         "UPDATE calendars SET deleted_at = unixepoch()
          WHERE id = ? AND project_id = ? AND deleted_at IS NULL",
         id,
         project_id
     )
-    .execute(&db)
+    .execute(&mut *tx)
     .await?;
     if removed.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    live.commit(tx, &[(project_id, Item::Removed(id.0))])
+        .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn restore(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path((project_id, id)): Path<(ProjectId, CalendarId)>,
 ) -> Result<StatusCode, ApiError> {
-    require_role(&db, project_id, &session.user, ProjectRole::Editor).await?;
+    let mut tx = begin_write(&db).await?;
+    require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
     let restored = sqlx::query!(
         "UPDATE calendars SET deleted_at = NULL
          WHERE id = ? AND project_id = ? AND deleted_at IS NOT NULL",
         id,
         project_id
     )
-    .execute(&db)
+    .execute(&mut *tx)
     .await?;
     if restored.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    live.commit(tx, &[(project_id, Item::RestoredCalendar(id))])
+        .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn changed_since(
+    db: impl SqliteExecutor<'_>,
+    project_id: ProjectId,
+    revision: i64,
+) -> sqlx::Result<Vec<Calendar>> {
+    sqlx::query_as!(
+        Calendar,
+        r#"SELECT id AS "id: CalendarId", name AS "name: Name", color AS "color: Color"
+           FROM live_calendars WHERE project_id = ? AND revision > ?
+           ORDER BY name COLLATE NOCASE, id"#,
+        project_id,
+        revision
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn set_revision(
+    db: &mut SqliteConnection,
+    id: CalendarId,
+    revision: i64,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE calendars SET revision = ? WHERE id = ?",
+        revision,
+        id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 pub async fn require_calendar(
