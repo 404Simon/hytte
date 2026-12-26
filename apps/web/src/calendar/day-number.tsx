@@ -1,10 +1,10 @@
 import { clsx } from "clsx";
 
 import { type Day, dayOfMonth } from "../time/days";
-import { useDay } from "./use-day";
+import { useCalendar } from "./use-calendar";
 
 export function DayNumber({ day, className }: { day: Day; className?: string }) {
-  const { today } = useDay();
+  const { today } = useCalendar();
   return (
     <span
       className={clsx(

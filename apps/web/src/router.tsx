@@ -7,8 +7,9 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { type Place, VIEWS } from "./calendar/use-calendar";
 import { CalendarPage } from "./calendar/calendar-page";
-import { isDay, type Day } from "./time/days";
+import { isDay } from "./time/days";
 import { useCopy } from "./copy/copy";
 import { sync } from "./copy/sync";
 import { ErrorPage } from "./pages/error";
@@ -57,7 +58,10 @@ const guests = createRoute({
 const home = createRoute({
   getParentRoute: () => members,
   path: "/",
-  validateSearch: ({ day }: Record<string, unknown>): { day?: Day } => (isDay(day) ? { day } : {}),
+  validateSearch: ({ view, day }: Record<string, unknown>): Place => {
+    const known = VIEWS.find((name) => name === view);
+    return { ...(known && { view: known }), ...(isDay(day) && { day }) };
+  },
   component: CalendarPage,
 });
 

@@ -11,7 +11,9 @@ test("the month shows repeated and long events", async ({ page }) => {
 test("a full day lists all its events in a dialog", async ({ page }) => {
   await openBand(page);
   await page.setViewportSize({ width: 1280, height: 690 });
-  await page.getByRole("button", { name: "1 more" }).click();
+  const more = page.getByRole("button", { name: "1 more" });
+  await expect(more).toHaveCount(1);
+  await more.click();
   const day = page.getByRole("dialog", { name: "Tuesday 29 December" });
   await expect(day).toContainText("Studio 4");
   await expect(day).toContainText("Recording");

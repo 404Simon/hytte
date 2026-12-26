@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { type Language, useLanguage, useTexts } from "../texts";
 import { useToday } from "./clock";
 import { addDays, type Day } from "./days";
+import type { Moment } from "./moments";
 
 const FALLBACK: Record<Language, string> = { de: "de-DE", en: "en-GB" };
 
@@ -16,18 +17,22 @@ const FORMATS = {
   time: { hour: "2-digit", minute: "2-digit" },
 } satisfies Record<string, Intl.DateTimeFormatOptions>;
 
-type Format = (moment: string) => string;
+const HOUR = { hour: "numeric" } satisfies Intl.DateTimeFormatOptions;
 
-export function useFormat(): Record<keyof typeof FORMATS, Format> {
+type Format = (at: Day | Moment) => string;
+
+export function useFormat(): Record<keyof typeof FORMATS | "hour", Format> {
   const language = useLanguage();
   return useMemo(() => {
-    const locale = navigator.languages.find((tag) => tag.startsWith(`${language}-`));
+    const locale =
+      navigator.languages.find((tag) => tag.startsWith(`${language}-`)) ?? FALLBACK[language];
+    const { hour12 } = new Intl.DateTimeFormat(locale, HOUR).resolvedOptions();
     const format = (options: Intl.DateTimeFormatOptions): Format => {
-      const formatter = new Intl.DateTimeFormat(locale ?? FALLBACK[language], {
+      const formatter = new Intl.DateTimeFormat(locale, {
         ...options,
         timeZone: "UTC",
       });
-      return (moment) => formatter.format(new Date(moment.includes("T") ? `${moment}Z` : moment));
+      return (at) => formatter.format(new Date(at.includes("T") ? `${at}Z` : at));
     };
     return {
       month: format(FORMATS.month),
@@ -37,6 +42,7 @@ export function useFormat(): Record<keyof typeof FORMATS, Format> {
       shortDay: format(FORMATS.shortDay),
       longDay: format(FORMATS.longDay),
       time: format(FORMATS.time),
+      hour: format(hour12 === true ? HOUR : FORMATS.time),
     };
   }, [language]);
 }

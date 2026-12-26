@@ -4,12 +4,12 @@ import { addDays, type Day, weeksOfMonth } from "../time/days";
 import { DayDialog } from "./day-dialog";
 import { MonthWeek } from "./month-week";
 import { useOccurrences } from "./occurrences";
-import { useDay } from "./use-day";
+import { useCalendar } from "./use-calendar";
 import { useHeight } from "./use-height";
 import { WeekdayRow } from "./weekday-row";
 
 export function MonthView() {
-  const { day } = useDay();
+  const { day } = useCalendar();
   const weeks = weeksOfMonth(day);
   const [first = day] = weeks;
   const occurrences = useOccurrences(first, addDays(first, weeks.length * 7));

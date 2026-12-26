@@ -36,6 +36,11 @@ export function dayOfMonth(day: Day): number {
   return new Date(day).getUTCDate();
 }
 
+export function weekNumber(day: Day): number {
+  const thursday = addDays(startOfWeek(day), 3);
+  return Math.floor(daysBetween(startOfYear(thursday), thursday) / 7) + 1;
+}
+
 export function monthOf(day: Day): number {
   return new Date(day).getUTCMonth();
 }
@@ -52,7 +57,11 @@ export function weekFrom(monday: Day): Day[] {
   return WEEK.map((weekday) => addDays(monday, weekday));
 }
 
-export function startOfMonth(day: Day): Day {
+function startOfYear(day: Day): Day {
+  return addMonths(day, -monthOf(day));
+}
+
+function startOfMonth(day: Day): Day {
   return addMonths(day, 0);
 }
 

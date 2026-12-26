@@ -1,3 +1,4 @@
+mod columns;
 mod lanes;
 mod range;
 mod repeat;
@@ -6,6 +7,7 @@ mod seen;
 mod span;
 mod zone;
 
+pub use columns::{Block, place_in_columns};
 pub use jiff::civil::Date;
 pub use lanes::{Place, place_in_lanes};
 pub use range::{InvalidRange, Range};

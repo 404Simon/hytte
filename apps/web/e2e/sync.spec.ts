@@ -1,11 +1,9 @@
-import { openBand, timed } from "./band";
+import { openBand } from "./band";
 import { createPerson, logIn } from "./people";
 import { expect, test } from "./test";
 
 test("changes appear live and stay without a connection", async ({ page, context }) => {
-  const { createEvent } = await openBand(page);
-  const createToday = (title: string) =>
-    createEvent({ title, schedule: { span: timed("2026-12-26", "15:00", "16:00") } });
+  const { createToday } = await openBand(page);
   const main = page.getByRole("main");
   await createToday("Soundcheck");
   await expect(main.getByText("Soundcheck")).toBeVisible();
@@ -23,11 +21,8 @@ test("changes appear live and stay without a connection", async ({ page, context
 });
 
 test("another person on the same browser starts empty", async ({ page }) => {
-  const { createEvent } = await openBand(page);
-  await createEvent({
-    title: "Secret plans",
-    schedule: { span: timed("2026-12-26", "15:00", "16:00") },
-  });
+  const { createToday } = await openBand(page);
+  await createToday("Secret plans");
   await expect(page.getByText("Secret plans")).toBeVisible();
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Log out" }).click();

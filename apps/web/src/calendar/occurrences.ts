@@ -41,6 +41,16 @@ export function isOn(day: Day, { firstDay, lastDay }: Occurrence): boolean {
   return firstDay <= day && day <= lastDay;
 }
 
+export function withOccurrences<T extends { index: number }>(
+  places: T[],
+  occurrences: Occurrence[],
+) {
+  return places.flatMap((place) => {
+    const occurrence = occurrences[place.index];
+    return occurrence === undefined ? [] : [{ ...place, occurrence }];
+  });
+}
+
 function visibleEvents({ calendars, events }: Project, hidden: CalendarId[]): Source[] {
   const visible = new Map(
     calendars.filter(({ id }) => !hidden.includes(id)).map((calendar) => [calendar.id, calendar]),

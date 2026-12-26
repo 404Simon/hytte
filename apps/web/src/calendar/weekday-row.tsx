@@ -2,11 +2,11 @@ import { clsx } from "clsx";
 
 import { addDays, isSameMonth, startOfWeek, WEEK, weekdayOf } from "../time/days";
 import { useFormat } from "../time/format";
-import { useDay } from "./use-day";
+import { useCalendar } from "./use-calendar";
 
 export function WeekdayRow({ className }: { className?: string }) {
   const { shortWeekday } = useFormat();
-  const { day, today } = useDay();
+  const { day, today } = useCalendar();
   const monday = startOfWeek(today);
   return (
     <div className={clsx("grid grid-cols-7 text-[13px] font-semibold text-faint", className)}>
