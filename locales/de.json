@@ -100,5 +100,48 @@
       "agenda": "Liste"
     },
     "weekNumber": "Woche {number}"
+  },
+  "common": {
+    "close": "Schließen",
+    "undo": "Rückgängig"
+  },
+  "event": {
+    "guests": "Wer kommt",
+    "answers": {
+      "yes": "Bin dabei",
+      "maybe": "Vielleicht",
+      "no": "Kann nicht"
+    },
+    "answered": {
+      "yes": "Kommt",
+      "maybe": "Vielleicht",
+      "no": "Kommt nicht",
+      "none": "Noch keine Antwort"
+    },
+    "delete": "Löschen",
+    "keep": "Behalten",
+    "confirmDelete": "Termin löschen?",
+    "deleted": "In den Papierkorb verschoben",
+    "scopes": {
+      "this": "Nur diesen",
+      "following": "Diesen und alle späteren",
+      "all": "Alle"
+    }
+  },
+  "repeat": {
+    "every": {
+      "day": "Jeden Tag",
+      "week": "Jede Woche",
+      "month": "Jeden Monat",
+      "year": "Jedes Jahr"
+    },
+    "everyFew": {
+      "day": "Alle {count} Tage",
+      "week": "Alle {count} Wochen",
+      "month": "Alle {count} Monate",
+      "year": "Alle {count} Jahre"
+    },
+    "until": "bis {day}",
+    "times": "{count}-mal"
   }
 }

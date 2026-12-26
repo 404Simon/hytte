@@ -302,6 +302,56 @@
         }
       }
     },
+    "/events/{id}/following/{date}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "date",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "delete": {
+        "parameters": [
+          {
+            "name": "newId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EventId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      },
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFollowing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
     "/events/{id}/occurrences/{date}": {
       "parameters": [
         {
@@ -453,33 +503,6 @@
       "post": {
         "responses": {
           "204": {}
-        }
-      }
-    },
-    "/events/{id}/split": {
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SplitEvent"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {}
         }
       }
     },
@@ -1498,6 +1521,21 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "ChangeFollowing": {
+        "type": "object",
+        "required": [
+          "newId",
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/ChangeEvent"
+          },
+          "newId": {
+            "$ref": "#/components/schemas/EventId"
           }
         }
       },
@@ -2638,22 +2676,6 @@
       },
       "Span": {
         "$ref": "#/components/schemas/Shape"
-      },
-      "SplitEvent": {
-        "type": "object",
-        "required": [
-          "date",
-          "newId"
-        ],
-        "properties": {
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "newId": {
-            "$ref": "#/components/schemas/EventId"
-          }
-        }
       },
       "SyncedEvent": {
         "type": "object",

@@ -1,0 +1,97 @@
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { CalendarDays, MapPin, Repeat, Text, Trash2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import type { Occurrence } from "../calendar/occurrences";
+import { tones } from "../calendar/tones";
+import type { Place } from "../calendar/use-calendar";
+import { useTexts } from "../texts";
+import { ROUND_BUTTON, Sheet } from "../ui/sheet";
+import { DeleteDialog } from "./delete-dialog";
+import { useOccurrence } from "./find-occurrence";
+import { Guests } from "./guests";
+import { useRepeatText } from "./repeat";
+import { When } from "./when";
+
+export function EventSheet({ dock }: { dock: HTMLElement | undefined }) {
+  const { event: id }: Place = useSearch({ strict: false });
+  const occurrence = useOccurrence(id);
+  const navigate = useNavigate();
+  const { event: texts } = useTexts();
+  const [deleting, setDeleting] = useState(false);
+
+  function close() {
+    void navigate({
+      to: "/",
+      search: (previous) => ({ ...previous, event: undefined }),
+      replace: true,
+    });
+  }
+
+  if (occurrence === undefined) return null;
+  const { title, calendar, project } = occurrence;
+  return (
+    <>
+      <Sheet
+        onClose={close}
+        dock={dock}
+        title={title}
+        style={tones(calendar)}
+        className="calendar-color bg-linear-[var(--slab),var(--color-panel)_30rem] text-ink"
+        actions={
+          project.role !== "viewer" && (
+            <button
+              type="button"
+              aria-label={texts.delete}
+              onClick={() => setDeleting(true)}
+              className={ROUND_BUTTON}
+            >
+              <Trash2 size={20} />
+            </button>
+          )
+        }
+      >
+        <Details key={occurrence.id} occurrence={occurrence} />
+      </Sheet>
+      <DeleteDialog
+        open={deleting}
+        occurrence={occurrence}
+        onClose={() => setDeleting(false)}
+        onDeleted={close}
+      />
+    </>
+  );
+}
+
+function Details({ occurrence }: { occurrence: Occurrence }) {
+  const { projects } = useTexts();
+  const repeatText = useRepeatText();
+  const { location, description, calendar, project, event } = occurrence;
+  const { repeat } = event.schedule;
+  return (
+    <>
+      <When occurrence={occurrence} />
+      <Guests occurrence={occurrence} />
+      <ul className="mt-7 grid gap-4">
+        {location !== "" && <Row icon={<MapPin size={20} />}>{location}</Row>}
+        {repeat && <Row icon={<Repeat size={20} />}>{repeatText(repeat)}</Row>}
+        <Row icon={<CalendarDays size={20} />}>
+          {calendar.name}
+          <span className="block text-sm text-soft">
+            {project.kind === "personal" ? projects.personal : project.name}
+          </span>
+        </Row>
+        {description !== "" && <Row icon={<Text size={20} />}>{description}</Row>}
+      </ul>
+    </>
+  );
+}
+
+function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex gap-3.5 whitespace-pre-line">
+      <span className="mt-0.5 text-soft">{icon}</span>
+      <div className="min-w-0 wrap-break-word">{children}</div>
+    </li>
+  );
+}

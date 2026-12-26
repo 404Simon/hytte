@@ -8,6 +8,7 @@ import { useHiddenCalendars } from "./hidden-calendars";
 
 interface Source {
   event: CalendarEvent;
+  project: Project;
   calendar: Calendar;
 }
 
@@ -15,6 +16,7 @@ export interface Occurrence extends SeenOccurrence, Source {
   id: string;
   title: string;
   location: string;
+  description: string;
 }
 
 const repetitions = new WeakMap<CalendarEvent, Repetition>();
@@ -51,31 +53,43 @@ export function withOccurrences<T extends { index: number }>(
   });
 }
 
-function visibleEvents({ calendars, events }: Project, hidden: CalendarId[]): Source[] {
+function visibleEvents(project: Project, hidden: CalendarId[]): Source[] {
+  const { calendars, events } = project;
   const visible = new Map(
     calendars.filter(({ id }) => !hidden.includes(id)).map((calendar) => [calendar.id, calendar]),
   );
   return events.flatMap((event) => {
     const calendar = visible.get(event.calendarId);
-    return calendar === undefined ? [] : [{ event, calendar }];
+    return calendar === undefined ? [] : [{ event, project, calendar }];
   });
 }
 
-function occurrencesOf({ event, calendar }: Source, from: Day, to: Day): Occurrence[] {
-  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
-  return repetitionOf(event)
-    .occurrences(from, to, timeZone)
-    .map((seen) => {
-      const changes = event.exceptions.find(({ date }) => date === seen.date)?.changes;
-      return {
-        ...seen,
-        id: `${event.id} ${seen.date}`,
-        event,
-        calendar,
-        title: changes?.title ?? event.title,
-        location: changes?.location ?? event.location,
-      };
-    });
+function occurrencesOf(source: Source, from: Day, to: Day): Occurrence[] {
+  return repetitionOf(source.event)
+    .occurrences(from, to, ownZone())
+    .map((seen) => describe(source, seen));
+}
+
+export function occurrenceOn(source: Source, date: Day): Occurrence | undefined {
+  const seen = repetitionOf(source.event).occurrenceOn(date, ownZone());
+  return seen && describe(source, seen);
+}
+
+function describe(source: Source, seen: SeenOccurrence): Occurrence {
+  const { event } = source;
+  const changes = event.exceptions.find(({ date }) => date === seen.date)?.changes;
+  return {
+    ...seen,
+    ...source,
+    id: `${event.id}_${seen.date}`,
+    title: changes?.title ?? event.title,
+    location: changes?.location ?? event.location,
+    description: changes?.description ?? event.description,
+  };
+}
+
+function ownZone(): string {
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 function repetitionOf(event: CalendarEvent): Repetition {

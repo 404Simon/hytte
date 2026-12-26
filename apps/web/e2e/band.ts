@@ -35,7 +35,9 @@ export async function openBand(page: Page) {
   const createToday = (title: string) =>
     createEvent({ title, schedule: { span: timed("2026-12-26", "15:00", "16:30") } });
 
+  const rehearsal = newEventId();
   await createEvent({
+    id: rehearsal,
     title: "Rehearsal",
     location: "Studio 4",
     schedule: {
@@ -49,5 +51,17 @@ export async function openBand(page: Page) {
   await page.goto("/login");
   await logIn(page, nina);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("December");
-  return { nina, api, project, calendar, createEvent, createToday };
+
+  async function addMember(name: string, role: Schemas["ProjectRole"]) {
+    const member = await createPerson(name);
+    const params = { path: { id: project.id } };
+    const invite = await required(
+      api.POST("/projects/{id}/invites", { params, body: { email: member.email, role } }),
+    );
+    const theirs = await apiOf(member);
+    await theirs.POST("/project-invites/{id}/accept", { params: { path: { id: invite.id } } });
+    return { ...member, api: theirs };
+  }
+
+  return { nina, api, project, calendar, createEvent, createToday, addMember, rehearsal };
 }

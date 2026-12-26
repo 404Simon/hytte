@@ -72,7 +72,7 @@ fn both_parts_of_a_split_series_keep_reminders() {
     let rehearsal = band.event(&calendar, "Rehearsal", &weekly("2026-12-01"));
     band.put(&band.owner, &reminders_path(&rehearsal), &json!([5]));
 
-    let (_, following) = band.split(&rehearsal, "2026-12-15");
+    let (_, following) = band.change_following(&rehearsal, "2026-12-15", &json!({}));
 
     for event in [&rehearsal, &following] {
         assert_eq!(band.synced(event)["reminders"], json!([5]));

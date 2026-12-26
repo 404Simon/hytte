@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 
+import { EventLink } from "../event/event-link";
 import { useNow } from "../time/clock";
 import { useFormat } from "../time/format";
 import type { PlacedBlock } from "./day-columns";
@@ -12,7 +13,8 @@ export function TimeBlock({ block, hour }: { block: PlacedBlock; hour: number })
   const { title, location, calendar, start, end } = occurrence;
   const minutes = to - from;
   return (
-    <div
+    <EventLink
+      occurrence={occurrence}
       style={{
         ...tones(calendar),
         top: (from / 60) * hour,
@@ -21,7 +23,7 @@ export function TimeBlock({ block, hour }: { block: PlacedBlock; hour: number })
         width: `${100 / columns}%`,
       }}
       className={clsx(
-        "calendar-color absolute overflow-hidden rounded-[13px] px-2.5 ring-2 ring-panel",
+        "calendar-color absolute overflow-hidden rounded-[13px] px-2.5 ring-2 ring-panel transition hover:z-1 hover:brightness-105",
         minutes < 45 ? "py-0.5" : "py-2",
         slab(end <= now),
       )}
@@ -38,6 +40,6 @@ export function TimeBlock({ block, hour }: { block: PlacedBlock; hour: number })
           {location}
         </p>
       )}
-    </div>
+    </EventLink>
   );
 }

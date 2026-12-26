@@ -13,6 +13,7 @@ const FORMATS = {
   shortWeekday: { weekday: "short" },
   letter: { weekday: "narrow" },
   shortDay: { day: "numeric", month: "short" },
+  longDate: { day: "numeric", month: "long", year: "numeric" },
   longDay: { weekday: "long", day: "numeric", month: "long" },
   time: { hour: "2-digit", minute: "2-digit" },
 } satisfies Record<string, Intl.DateTimeFormatOptions>;
@@ -40,6 +41,7 @@ export function useFormat(): Record<keyof typeof FORMATS | "hour", Format> {
       shortWeekday: format(FORMATS.shortWeekday),
       letter: format(FORMATS.letter),
       shortDay: format(FORMATS.shortDay),
+      longDate: format(FORMATS.longDate),
       longDay: format(FORMATS.longDay),
       time: format(FORMATS.time),
       hour: format(hour12 === true ? HOUR : FORMATS.time),

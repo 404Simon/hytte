@@ -100,5 +100,48 @@
       "agenda": "Agenda"
     },
     "weekNumber": "Week {number}"
+  },
+  "common": {
+    "close": "Close",
+    "undo": "Undo"
+  },
+  "event": {
+    "guests": "Who’s coming",
+    "answers": {
+      "yes": "I’m in",
+      "maybe": "Maybe",
+      "no": "Can’t"
+    },
+    "answered": {
+      "yes": "Coming",
+      "maybe": "Maybe",
+      "no": "Not coming",
+      "none": "No answer yet"
+    },
+    "delete": "Delete",
+    "keep": "Keep",
+    "confirmDelete": "Delete this event?",
+    "deleted": "Moved to the trash",
+    "scopes": {
+      "this": "Only this one",
+      "following": "This and all later ones",
+      "all": "All of them"
+    }
+  },
+  "repeat": {
+    "every": {
+      "day": "Every day",
+      "week": "Every week",
+      "month": "Every month",
+      "year": "Every year"
+    },
+    "everyFew": {
+      "day": "Every {count} days",
+      "week": "Every {count} weeks",
+      "month": "Every {count} months",
+      "year": "Every {count} years"
+    },
+    "until": "until {day}",
+    "times": "{count} times"
   }
 }

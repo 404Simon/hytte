@@ -58,9 +58,13 @@ const guests = createRoute({
 const home = createRoute({
   getParentRoute: () => members,
   path: "/",
-  validateSearch: ({ view, day }: Record<string, unknown>): Place => {
+  validateSearch: ({ view, day, event }: Record<string, unknown>): Place => {
     const known = VIEWS.find((name) => name === view);
-    return { ...(known && { view: known }), ...(isDay(day) && { day }) };
+    return {
+      ...(known && { view: known }),
+      ...(isDay(day) && { day }),
+      ...(typeof event === "string" && { event }),
+    };
   },
   component: CalendarPage,
 });

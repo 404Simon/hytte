@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use hytte_core::{Date, Exception, Occurrence, Range, Schedule, Span};
+use hytte_core::{Date, Exception, Occurrence, Pattern, Range, Rule, Schedule, Span, Unit};
 use serde_json::{Value, json};
 
 const BERLIN: &str = "Europe/Berlin";
@@ -200,6 +200,29 @@ fn single_occurrences_are_cancelled_and_moved() {
             span: timed("2027-02-03", "18:00", "19:00")
         }]
     );
+    let on = |day| {
+        meeting
+            .occurrence_on(date(day), &exceptions)
+            .map(|occurrence| occurrence.span)
+    };
+    assert_eq!(on("2026-12-08"), None);
+    assert_eq!(on("2026-12-09"), None);
+    assert_eq!(
+        on("2026-12-15"),
+        Some(timed("2027-02-03", "18:00", "19:00"))
+    );
+}
+
+#[test]
+fn a_rule_tells_its_pattern() {
+    let pattern = |rule: &str| {
+        let Pattern { unit, interval } = rule.parse::<Rule>().unwrap().pattern();
+        (unit, interval)
+    };
+    assert_eq!(pattern("FREQ=DAILY"), (Unit::Day, 1));
+    assert_eq!(pattern("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"), (Unit::Week, 2));
+    assert_eq!(pattern("FREQ=MONTHLY"), (Unit::Month, 1));
+    assert_eq!(pattern("FREQ=YEARLY"), (Unit::Year, 1));
 }
 
 #[test]

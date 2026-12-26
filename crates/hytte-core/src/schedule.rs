@@ -70,7 +70,21 @@ impl Schedule {
 
     #[must_use]
     pub fn repeats_on(&self, date: Date) -> bool {
-        self.repeats() && self.dates().find(|other| *other >= date) == Some(date)
+        self.repeats() && self.includes(date)
+    }
+
+    #[must_use]
+    pub fn occurrence_on(
+        &self,
+        date: Date,
+        exceptions: &BTreeMap<Date, Exception>,
+    ) -> Option<Occurrence> {
+        let span = match exceptions.get(&date) {
+            Some(Exception::Cancelled) => return None,
+            Some(Exception::Moved(span)) => span.clone(),
+            None => self.span.starting_on(date),
+        };
+        self.includes(date).then_some(Occurrence { date, span })
     }
 
     #[must_use]
@@ -140,6 +154,10 @@ impl Schedule {
             part(self.span.clone(), first_end),
             part(self.span.starting_on(date), second_end),
         ))
+    }
+
+    fn includes(&self, date: Date) -> bool {
+        self.dates().find(|other| *other >= date) == Some(date)
     }
 
     fn dates(&self) -> Box<dyn Iterator<Item = Date>> {

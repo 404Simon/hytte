@@ -114,6 +114,8 @@ proptest! {
         for Occurrence { date, span } in occurrences(&schedule, from, 366, zone) {
             prop_assert_eq!(span.first_day(), date);
             prop_assert!(schedule.repeats_on(date));
+            let alone = schedule.occurrence_on(date, &BTreeMap::new());
+            prop_assert_eq!(alone, Some(Occurrence { date, span }));
         }
     }
 
