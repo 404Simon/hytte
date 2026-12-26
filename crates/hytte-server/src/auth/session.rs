@@ -1,12 +1,20 @@
+use std::convert::Infallible;
+use std::future::ready;
+
 use axum::extract::FromRequestParts;
-use axum::http::header::AUTHORIZATION;
+use axum::http::header::{AUTHORIZATION, COOKIE, SET_COOKIE};
 use axum::http::request::Parts;
+use axum::http::{HeaderMap, HeaderName};
 use sqlx::{SqliteExecutor, SqlitePool};
+use utoipa::ToSchema;
 
 use super::token::{self, Token};
 use crate::app::AppState;
 use crate::error::ApiError;
 use crate::users::{Email, Name, Role, User, UserId};
+
+const COOKIE_NAME: &str = "__Host-session";
+const COOKIE_MAX_AGE: u32 = 400 * 24 * 60 * 60;
 
 pub struct Session {
     pub user: User,
@@ -46,10 +54,8 @@ impl FromRequestParts<AppState> for Session {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        let secret = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|value| value.to_str().ok()?.strip_prefix("Bearer "))
+        let secret = bearer_token(&parts.headers)
+            .or_else(|| cookie_token(&parts.headers))
             .ok_or(ApiError::Unauthorized)?;
         let token_hash = token::hash(secret);
         let user = sqlx::query_as!(
@@ -62,6 +68,61 @@ impl FromRequestParts<AppState> for Session {
         .await?
         .ok_or(ApiError::Unauthorized)?;
         Ok(Self { user, token_hash })
+    }
+}
+
+fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .strip_prefix("Bearer ")
+}
+
+fn cookie_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get_all(COOKIE)
+        .iter()
+        .filter_map(|cookies| cookies.to_str().ok())
+        .flat_map(|cookies| cookies.split("; "))
+        .find_map(|cookie| cookie.strip_prefix(COOKIE_NAME)?.strip_prefix('='))
+}
+
+pub type SetCookie = [(HeaderName, String); 1];
+
+pub fn cookie(token: &str) -> SetCookie {
+    set_cookie(token, COOKIE_MAX_AGE)
+}
+
+pub fn expired_cookie() -> SetCookie {
+    set_cookie("", 0)
+}
+
+fn set_cookie(token: &str, max_age: u32) -> SetCookie {
+    let cookie = format!(
+        "{COOKIE_NAME}={token}; Path=/; Max-Age={max_age}; Secure; HttpOnly; SameSite=Strict"
+    );
+    [(SET_COOKIE, cookie)]
+}
+
+#[derive(ToSchema)]
+#[schema(rename_all = "lowercase")]
+pub enum Delivery {
+    Token,
+    Cookie,
+}
+
+impl<S: Sync> FromRequestParts<S> for Delivery {
+    type Rejection = Infallible;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        _: &S,
+    ) -> impl Future<Output = Result<Self, Infallible>> {
+        ready(Ok(match parts.headers.get("x-session") {
+            Some(value) if value == "cookie" => Self::Cookie,
+            _ => Self::Token,
+        }))
     }
 }
 

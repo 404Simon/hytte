@@ -22,7 +22,7 @@ use crate::error::ApiError;
 use crate::users::{Email, Name, Role, User, UserId};
 use limit::LoginLimit;
 use password::NewPassword;
-use session::Session;
+use session::{Delivery, Session, SetCookie};
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -41,13 +41,14 @@ struct LoginRequest {
 
 #[derive(Serialize, ToSchema)]
 pub struct LoginResponse {
-    token: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    token: Option<String>,
     user: User,
 }
 
 #[utoipa::path(
     post,
-    path = "/auth/login",
+    path = "/auth/login", params(("x-session" = inline(Option<Delivery>), Header)),
     request_body = LoginRequest,
     responses((status = 200, body = LoginResponse)),
 )]
@@ -55,8 +56,9 @@ async fn login(
     State(db): State<SqlitePool>,
     State(limit): State<Arc<LoginLimit>>,
     ClientIp(client): ClientIp,
+    delivery: Delivery,
     Json(request): Json<LoginRequest>,
-) -> Result<Json<LoginResponse>, ApiError> {
+) -> Result<StartedSession, ApiError> {
     limit.count_failure(client, Instant::now())?;
     let account = sqlx::query!(
         r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", password_hash
@@ -79,12 +81,22 @@ async fn login(
         name: account.name,
         role: account.role,
     };
-    Ok(Json(start_session(&db, user).await?))
+    Ok(start_session(&db, user, delivery).await?)
 }
 
-pub async fn start_session(db: &SqlitePool, user: User) -> anyhow::Result<LoginResponse> {
+pub type StartedSession = (Option<SetCookie>, Json<LoginResponse>);
+
+pub async fn start_session(
+    db: &SqlitePool,
+    user: User,
+    delivery: Delivery,
+) -> anyhow::Result<StartedSession> {
     let token = session::create(db, user.id).await?;
-    Ok(LoginResponse { token, user })
+    let (cookie, token) = match delivery {
+        Delivery::Token => (None, Some(token)),
+        Delivery::Cookie => (Some(session::cookie(&token)), None),
+    };
+    Ok((cookie, Json(LoginResponse { token, user })))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -133,9 +145,12 @@ async fn change_password(
 }
 
 #[utoipa::path(post, path = "/auth/logout", responses((status = 204)))]
-async fn logout(State(db): State<SqlitePool>, session: Session) -> Result<StatusCode, ApiError> {
+async fn logout(
+    State(db): State<SqlitePool>,
+    session: Session,
+) -> Result<(StatusCode, SetCookie), ApiError> {
     session.delete(&db).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok((StatusCode::NO_CONTENT, session::expired_cookie()))
 }
 
 #[utoipa::path(get, path = "/auth/me", responses((status = 200, body = User)))]
