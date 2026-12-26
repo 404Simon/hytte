@@ -1,0 +1,20 @@
+{
+  "email": {
+    "invite": {
+      "subject": "{inviter} hat dich zu Hytte eingeladen",
+      "body": "Hallo,\n\n{inviter} hat dich zu Hytte eingeladen, einer App für gemeinsame Kalender und Aufgaben.\n\nÜber diesen Link legst du dein Konto an:\n{link}\n\nDer Link gilt sieben Tage und funktioniert nur einmal.\n"
+    },
+    "projectInviteNewAccount": {
+      "subject": "{inviter} hat dich zu „{project}“ eingeladen",
+      "body": "Hallo,\n\n{inviter} hat dich in Hytte zum Projekt „{project}“ eingeladen.\n\nLege über diesen Link ein Konto an oder melde dich an. Danach kannst du die Einladung annehmen oder ablehnen. Der Link gilt sieben Tage.\n{link}\n"
+    },
+    "projectInvite": {
+      "subject": "{inviter} hat dich zu „{project}“ eingeladen",
+      "body": "Hallo,\n\n{inviter} hat dich in Hytte zum Projekt „{project}“ eingeladen.\n\nHier kannst du die Einladung annehmen oder ablehnen.\n{link}\n"
+    },
+    "passwordReset": {
+      "subject": "Neues Passwort für Hytte",
+      "body": "Hallo {name},\n\nüber diesen Link legst du ein neues Passwort fest:\n{link}\n\nDer Link gilt eine Stunde und funktioniert nur einmal. Wenn du kein neues Passwort angefordert hast, kannst du diese E-Mail ignorieren.\n"
+    }
+  }
+}

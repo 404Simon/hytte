@@ -11,6 +11,7 @@ CREATE TABLE users (
   name TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+  language TEXT NOT NULL CHECK (language IN ('de', 'en')),
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 ) STRICT;
 

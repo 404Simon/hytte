@@ -8,6 +8,7 @@ fn invite(server: &Server, admin: &str) -> Value {
     server
         .request(Method::POST, "/invites")
         .bearer_auth(admin)
+        .json(&json!({}))
         .send()
         .unwrap()
         .json()
@@ -31,7 +32,8 @@ fn accept(server: &Server, invite: &Value, email: &str) -> Response {
             "token": invite["token"],
             "email": email,
             "name": "Bob",
-            "password": "battery staple"
+            "password": "battery staple",
+            "language": "en"
         }))
         .send()
         .unwrap()

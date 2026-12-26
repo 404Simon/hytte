@@ -17,7 +17,8 @@ use crate::auth::token::{self, Token};
 use crate::auth::{self, LoginResponse, StartedSession};
 use crate::changes::Live;
 use crate::error::ApiError;
-use crate::mail::{Language, Mailer};
+use crate::language::Language;
+use crate::mail::Mailer;
 use crate::projects::{self, invites::ProjectInviteId};
 use crate::users::{self, Email, Name, Role, User};
 
@@ -51,9 +52,8 @@ pub struct CreatedInvite {
 }
 
 #[derive(Deserialize, ToSchema)]
-struct EmailInvite {
-    email: Email,
-    language: Language,
+struct CreateInvite {
+    email: Option<Email>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -62,6 +62,7 @@ struct AcceptInvite {
     email: Email,
     name: Name,
     password: NewPassword,
+    language: Language,
 }
 
 #[utoipa::path(get, path = "/invites", responses((status = 200, body = Vec<Invite>)))]
@@ -82,30 +83,26 @@ async fn list(
 #[utoipa::path(
     post,
     path = "/invites",
-    request_body = Option<EmailInvite>,
+    request_body = CreateInvite,
     responses((status = 201, body = CreatedInvite)),
 )]
 async fn create(
     AdminSession(admin): AdminSession,
     State(db): State<SqlitePool>,
     State(mailer): State<Option<Arc<Mailer>>>,
-    request: Option<Json<EmailInvite>>,
+    Json(CreateInvite { email }): Json<CreateInvite>,
 ) -> Result<(StatusCode, Json<CreatedInvite>), ApiError> {
     let token = Token::generate().map_err(anyhow::Error::from)?;
-    let email = match request {
-        None => None,
-        Some(Json(EmailInvite { email, language })) => {
-            let mailer = mailer.ok_or(ApiError::MailDisabled)?;
-            if users::exists(&db, &email).await? {
-                return Err(ApiError::Conflict);
-            }
-            mailer
-                .send_invite(&email, &admin.name, &token.secret, language)
-                .await
-                .map_err(ApiError::MailFailed)?;
-            Some(email)
+    if let Some(email) = &email {
+        let mailer = mailer.ok_or(ApiError::MailDisabled)?;
+        if users::exists(&db, email).await? {
+            return Err(ApiError::Conflict);
         }
-    };
+        mailer
+            .send_invite(email, &admin.name, &token.secret, admin.language)
+            .await
+            .map_err(ApiError::MailFailed)?;
+    }
     let mut connection = db.acquire().await?;
     let invite = insert(&mut connection, token, email.as_ref(), None).await?;
     Ok((StatusCode::CREATED, Json(invite)))
@@ -290,6 +287,7 @@ async fn redeem(db: &SqlitePool, request: AcceptInvite) -> Result<User, ApiError
         request.name,
         password_hash,
         Role::Member,
+        request.language,
     )
     .await?;
     if let Some(id) = invite.project_invite_id {
@@ -312,6 +310,7 @@ mod tests {
             email: "bob@example.org".parse().unwrap(),
             name: "Bob".parse().unwrap(),
             password: "correct horse".parse().unwrap(),
+            language: Language::En,
         };
 
         let issue = async || {

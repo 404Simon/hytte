@@ -18,7 +18,8 @@ use crate::auth::token::Token;
 use crate::changes::Live;
 use crate::error::ApiError;
 use crate::invites;
-use crate::mail::{Language, Mailer};
+use crate::language::Language;
+use crate::mail::Mailer;
 use crate::settings::Settings;
 use crate::users::{Email, Name, Role, UserId};
 
@@ -63,7 +64,6 @@ pub struct ReceivedInvite {
 struct CreateProjectInvite {
     email: Email,
     role: ProjectRole,
-    language: Language,
 }
 
 #[utoipa::path(
@@ -103,21 +103,17 @@ async fn create(
     State(live): State<Live>,
     State(mailer): State<Option<Arc<Mailer>>>,
     Path(project_id): Path<ProjectId>,
-    Json(request): Json<CreateProjectInvite>,
+    Json(CreateProjectInvite { email, role }): Json<CreateProjectInvite>,
 ) -> Result<(StatusCode, Json<CreatedProjectInvite>), ApiError> {
-    let CreateProjectInvite {
-        email,
-        role,
-        language,
-    } = request;
     let project_name = require_manager(&db, project_id, &session.user).await?;
     invites::delete_expired(&db).await?;
-    let user_id = sqlx::query_scalar!(
-        r#"SELECT id AS "id: UserId" FROM users WHERE email = ?"#,
+    let recipient = sqlx::query!(
+        r#"SELECT id AS "id: UserId", language AS "language: Language" FROM users WHERE email = ?"#,
         email
     )
     .fetch_optional(&db)
     .await?;
+    let user_id = recipient.as_ref().map(|recipient| recipient.id);
     if user_id.is_none() && !may_invite_new_people(&db, session.user.role).await? {
         return Err(ApiError::Forbidden);
     }
@@ -136,7 +132,7 @@ async fn create(
                 &session.user.name,
                 &project_name,
                 secret.as_deref(),
-                language,
+                recipient.map_or(session.user.language, |recipient| recipient.language),
             )
             .await
             .map_err(ApiError::MailFailed)?;

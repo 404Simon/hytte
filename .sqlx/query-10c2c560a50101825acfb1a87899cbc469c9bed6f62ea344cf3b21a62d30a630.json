@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE users SET password_hash = ? WHERE id = ?\n           RETURNING id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\"",
+  "query": "SELECT id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\", language AS \"language: Language\"\n               FROM sessions JOIN users ON users.id = user_id WHERE token_hash = ?",
   "describe": {
     "columns": [
       {
@@ -46,17 +46,29 @@
             "name": "role"
           }
         }
+      },
+      {
+        "name": "language: Language",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "language"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 1
     },
     "nullable": [
+      false,
       false,
       false,
       false,
       false
     ]
   },
-  "hash": "5c74eec9fef92350f3f6ae5ab3bf46eaa9a94cc239cb54d30af22c5b2c41c525"
+  "hash": "10c2c560a50101825acfb1a87899cbc469c9bed6f62ea344cf3b21a62d30a630"
 }

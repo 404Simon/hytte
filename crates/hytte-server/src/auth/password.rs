@@ -9,6 +9,7 @@ use sqlx::SqliteExecutor;
 use tokio::task::spawn_blocking;
 use utoipa::ToSchema;
 
+use crate::language::Language;
 use crate::users::{Email, Name, Role, User, UserId};
 
 const MIN_LENGTH: usize = 10;
@@ -65,7 +66,7 @@ pub async fn store(
     sqlx::query_as!(
         User,
         r#"UPDATE users SET password_hash = ? WHERE id = ?
-           RETURNING id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role""#,
+           RETURNING id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language""#,
         password_hash,
         user_id
     )

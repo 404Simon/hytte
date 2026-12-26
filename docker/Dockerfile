@@ -15,6 +15,7 @@ RUN cargo chef cook --release --locked --package hytte-server
 COPY Cargo.toml Cargo.lock ./
 COPY .sqlx .sqlx
 COPY crates crates
+COPY locales locales
 RUN cargo build --release --locked --package hytte-server
 
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979

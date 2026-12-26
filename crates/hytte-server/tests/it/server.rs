@@ -72,7 +72,7 @@ impl Server {
         let invite: Value = self
             .request(Method::POST, &format!("{project_path}/invites"))
             .bearer_auth(inviter)
-            .json(&json!({ "email": user["email"], "role": role, "language": "en" }))
+            .json(&json!({ "email": user["email"], "role": role }))
             .send()
             .unwrap()
             .json()
@@ -91,6 +91,16 @@ impl Server {
             .bearer_auth(token)
             .send()
             .unwrap()
+    }
+
+    pub fn set_language(&self, token: &str, language: &str) {
+        self.request(Method::PATCH, "/auth/me")
+            .bearer_auth(token)
+            .json(&json!({ "language": language }))
+            .send()
+            .unwrap()
+            .error_for_status()
+            .unwrap();
     }
 
     pub fn terminate(mut self) -> ExitStatus {

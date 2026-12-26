@@ -313,7 +313,7 @@ fn other_devices_learn_about_the_inbox() {
 
     band.read_all(&viewer);
     let user: Value = band.server.me(&outsider).json().unwrap();
-    let invite = json!({ "email": user["email"], "role": "viewer", "language": "en" });
+    let invite = json!({ "email": user["email"], "role": "viewer" });
     let path = format!("{}/invites", band.path);
     let invited = band.send(Method::POST, &path, &band.owner, &invite);
     assert_eq!(invited.status(), StatusCode::CREATED);

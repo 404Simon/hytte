@@ -3,4 +3,5 @@
 !Cargo.lock
 !Cargo.toml
 !crates
+!locales
 crates/*/tests

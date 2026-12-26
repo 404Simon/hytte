@@ -69,7 +69,7 @@ impl Band {
     }
 
     fn invite(&self, token: &str, email: &str) -> Response {
-        let body = json!({ "email": email, "role": "editor", "language": "en" });
+        let body = json!({ "email": email, "role": "editor" });
         self.send(
             Method::POST,
             &format!("{}/invites", self.path),
@@ -109,7 +109,8 @@ impl Band {
                 "token": token,
                 "email": email,
                 "name": "New",
-                "password": PASSWORD
+                "password": PASSWORD,
+                "language": "en"
             }))
             .send()
             .unwrap()
