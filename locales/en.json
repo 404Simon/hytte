@@ -236,5 +236,30 @@
     "on": "on",
     "at": "at",
     "clock": "o’clock"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "empty": "Nothing new. Go outside.",
+    "invites": "Invites",
+    "news": "News",
+    "unread": "New",
+    "someone": "Someone",
+    "invited": "{name} invited you",
+    "invitedPlain": "You’re invited",
+    "calendarDeleted": "{name} deleted the calendar {title}",
+    "calendarRestored": "{name} brought back the calendar {title}",
+    "cancelled": "{name} cancelled {title}",
+    "restored": "{name} brought back {title}",
+    "moved": "{name} moved {title}",
+    "relocated": "{name} changed the place of {title}",
+    "change": "{before} → {after}",
+    "noPlace": "No place",
+    "answered": {
+      "yes": "{name} is coming to {title}",
+      "maybe": "{name} may come to {title}",
+      "no": "{name} can’t come to {title}",
+      "none": "{name} took back the answer to {title}"
+    },
+    "noInvites": "No open invites."
   }
 }

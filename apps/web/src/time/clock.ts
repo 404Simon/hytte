@@ -15,9 +15,13 @@ function subscribe(changed: () => void) {
   };
 }
 
-function now(): Moment {
-  const minute = Math.floor(Date.now() / MINUTE) - new Date().getTimezoneOffset();
+export function localMoment(time: number): Moment {
+  const minute = Math.floor(time / MINUTE) - new Date(time).getTimezoneOffset();
   return momentAt(minute * MINUTE);
+}
+
+function now(): Moment {
+  return localMoment(Date.now());
 }
 
 export function useNow(): Moment {

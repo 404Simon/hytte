@@ -92,6 +92,19 @@ impl Schedule {
     }
 
     #[must_use]
+    pub fn next_occurrence(&self, today: Date) -> Occurrence {
+        let date = self
+            .dates()
+            .find(|date| *date >= today)
+            .or_else(|| self.dates().last())
+            .unwrap_or_else(|| self.span.first_day());
+        Occurrence {
+            date,
+            span: self.span.starting_on(date),
+        }
+    }
+
+    #[must_use]
     pub fn occurrences(
         &self,
         range: &Range,

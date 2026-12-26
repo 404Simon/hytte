@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { CalendarId, EventId } from "../api/schema";
+import type { CalendarId } from "../api/schema";
 import { type Calendar, type CalendarEvent, type Project, useCopy } from "../copy/copy";
 import type { Day } from "../time/days";
 import { ownZone } from "../time/moments";
@@ -76,7 +76,7 @@ export function occurrenceOn(source: Source, date: Day): Occurrence | undefined 
   return seen && describe(source, seen);
 }
 
-export function occurrenceId(event: EventId, date: Day): string {
+export function occurrenceId(event: string, date: Day): string {
   return `${event}_${date}`;
 }
 

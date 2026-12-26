@@ -304,3 +304,14 @@ fn moving_one_date_moves_the_whole_series() {
     assert!(moved.repeats_on(date("2026-12-31")));
     assert!(!moved.repeats_on(date("2027-01-05")));
 }
+
+#[test]
+fn the_next_occurrence_is_the_last_one_once_a_series_is_over() {
+    let forever = weekly("2026-12-01", &json!({ "kind": "never" }));
+    let twice = weekly("2026-12-01", &json!({ "kind": "count", "count": 2 }));
+    let once = Schedule::from(timed("2026-12-01", "09:00", "10:00"));
+    let next = |schedule: &Schedule| schedule.next_occurrence(date("2026-12-26")).date;
+    assert_eq!(next(&forever), date("2026-12-29"));
+    assert_eq!(next(&twice), date("2026-12-08"));
+    assert_eq!(next(&once), date("2026-12-01"));
+}

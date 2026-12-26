@@ -8,7 +8,7 @@ import { apiOf, createPerson, logIn } from "./people";
 
 const ZONE = "Europe/Berlin";
 
-function timed(day: string, start: string, end: string): Schemas["Span"] {
+export function timed(day: string, start: string, end: string): Schemas["Span"] {
   const at = (time: string) => ({ local: asMoment(`${day}T${time}:00`), zone: ZONE });
   return { kind: "timed", start: at(start), end: at(end) };
 }

@@ -106,6 +106,16 @@ pub fn pattern_of(rule: &str) -> Result<Ts<Pattern>, JsError> {
     Ok(rule.parse::<Rule>()?.pattern().into_ts()?)
 }
 
+#[wasm_bindgen(js_name = nextOccurrence)]
+pub fn next_occurrence(
+    schedule: &Ts<Schedule>,
+    #[wasm_bindgen(unchecked_param_type = "Day")] today: &str,
+    zone: &str,
+) -> Result<Ts<SeenOccurrence>, JsError> {
+    let occurrence = schedule.to_rust()?.next_occurrence(today.parse()?);
+    Ok(occurrence.seen_from(&zone.parse()?).into_ts()?)
+}
+
 #[wasm_bindgen(js_name = laterPart)]
 pub fn later_part(
     schedule: &Ts<Schedule>,

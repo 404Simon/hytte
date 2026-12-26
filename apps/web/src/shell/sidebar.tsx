@@ -5,11 +5,15 @@ import { MiniMonth } from "../calendar/mini-month";
 import { toggleCalendar, useHiddenCalendars } from "../calendar/hidden-calendars";
 import { tones } from "../calendar/tones";
 import type { Calendar } from "../copy/copy";
+import { InboxLink } from "../inbox/inbox-link";
 import { CreateProject } from "../project/create-project";
 import { useProjectName } from "../project/use-project-name";
 import { useSortedProjects } from "../project/use-sorted-projects";
 import { useTexts } from "../texts";
 import { Logo } from "../ui/logo";
+
+const ITEM =
+  "flex items-center gap-3 rounded-xl p-2.5 font-semibold text-soft hover:bg-hover aria-[current=page]:bg-hover aria-[current=page]:text-ink";
 
 export function Sidebar() {
   const { settings } = useTexts();
@@ -40,13 +44,13 @@ export function Sidebar() {
         ))}
         <CreateProject />
       </nav>
-      <Link
-        to="/settings"
-        className="flex items-center gap-3 rounded-xl p-2.5 font-semibold text-soft hover:bg-hover"
-      >
-        <UserRound size={20} />
-        {settings.title}
-      </Link>
+      <div>
+        <InboxLink label className={ITEM} />
+        <Link to="/settings" className={ITEM}>
+          <UserRound size={22} />
+          {settings.title}
+        </Link>
+      </div>
     </aside>
   );
 }

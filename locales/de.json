@@ -236,5 +236,30 @@
     "on": "am",
     "at": "um",
     "clock": "uhr"
+  },
+  "inbox": {
+    "title": "Neuigkeiten",
+    "empty": "Nichts Neues. Geh raus.",
+    "invites": "Einladungen",
+    "news": "Änderungen",
+    "unread": "Neu",
+    "someone": "Jemand",
+    "invited": "{name} hat dich eingeladen",
+    "invitedPlain": "Du bist eingeladen",
+    "calendarDeleted": "{name} hat den Kalender {title} gelöscht",
+    "calendarRestored": "{name} hat den Kalender {title} zurückgeholt",
+    "cancelled": "{name} hat {title} abgesagt",
+    "restored": "{name} hat {title} zurückgeholt",
+    "moved": "{name} hat {title} verschoben",
+    "relocated": "{name} hat den Ort von {title} geändert",
+    "change": "{before} → {after}",
+    "noPlace": "Kein Ort",
+    "answered": {
+      "yes": "{name} kommt zu {title}",
+      "maybe": "{name} kommt vielleicht zu {title}",
+      "no": "{name} kann nicht zu {title} kommen",
+      "none": "{name} hat die Antwort zu {title} zurückgenommen"
+    },
+    "noInvites": "Keine offenen Einladungen."
   }
 }
