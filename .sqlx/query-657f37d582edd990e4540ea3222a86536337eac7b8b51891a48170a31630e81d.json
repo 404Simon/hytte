@@ -72,7 +72,7 @@
       {
         "name": "exceptions!: types::Json<Vec<EventException>>",
         "ordinal": 6,
-        "type_info": "Text",
+        "type_info": "Null",
         "origin": "Expression"
       }
     ],

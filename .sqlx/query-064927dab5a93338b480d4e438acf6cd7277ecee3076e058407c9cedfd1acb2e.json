@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO event_participants (event_id, date, user_id)\n         SELECT ?, date, user_id FROM event_participants WHERE event_id = ? AND date = ''",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "064927dab5a93338b480d4e438acf6cd7277ecee3076e058407c9cedfd1acb2e"
+}

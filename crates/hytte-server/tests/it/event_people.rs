@@ -177,3 +177,59 @@ fn both_parts_of_a_split_series_keep_participants_and_answers() {
         );
     }
 }
+
+#[test]
+fn someone_can_be_invited_to_a_single_occurrence() {
+    let band = Band::new();
+    let (editor, viewer) = (band.member("editor"), band.member("viewer"));
+    let [owner_id, guest_id] = [&band.owner, &viewer].map(|token| band.user_id(token));
+    let calendar = band.calendar(&band.path, "Rehearsals");
+    let rehearsal = band.event(&calendar, "Rehearsal", &weekly("2026-12-01"));
+    let on = |date: &str| format!("{}/occurrences/{date}", rehearsal.path);
+    let invite = |date: &str, members: &[&Value]| {
+        let changes = json!({ "audience": chosen(members) });
+        band.change(&editor, &on(date), &changes)
+    };
+    band.choose(&rehearsal, &[&owner_id]);
+
+    for date in ["2026-12-08", "2026-12-22"] {
+        assert_eq!(
+            invite(date, &[&owner_id, &guest_id]),
+            StatusCode::NO_CONTENT
+        );
+    }
+
+    let answer = |date: &str| band.answer(&viewer, &on(date), "yes");
+    assert_eq!(answer("2026-12-08"), StatusCode::NO_CONTENT);
+    assert_eq!(answer("2026-12-15"), StatusCode::FORBIDDEN);
+    assert_eq!(
+        band.answer(&viewer, &rehearsal.path, "yes"),
+        StatusCode::FORBIDDEN
+    );
+    band.choose(&rehearsal, &[]);
+    let synced = band.synced(&rehearsal);
+    assert_eq!(synced["audience"], chosen(&[]));
+    assert_eq!(
+        synced["exceptions"][0]["changes"],
+        json!({ "audience": chosen(&[&owner_id, &guest_id]) })
+    );
+    assert_eq!(
+        synced["answers"],
+        json!([given(&guest_id, Some("2026-12-08"), "yes")])
+    );
+
+    let (_, following) = band.split(&rehearsal, "2026-12-15");
+    let exceptions = band.synced(&following)["exceptions"].clone();
+    assert_eq!(
+        exceptions[0]["changes"]["audience"],
+        chosen(&[&owner_id, &guest_id])
+    );
+
+    invite("2026-12-08", &[&owner_id]);
+    assert_eq!(band.synced(&rehearsal)["answers"], json!([]));
+    let outsider_id = band.user_id(&band.outsider());
+    assert_eq!(
+        invite("2026-12-08", &[&outsider_id]),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}

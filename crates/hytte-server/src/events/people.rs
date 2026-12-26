@@ -26,7 +26,7 @@ pub fn router() -> Router<AppState> {
         )
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Audience {
     #[default]
@@ -106,13 +106,13 @@ async fn save_answer(
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(db).await?;
     let project_id = require_event(&mut *tx, id, user, ProjectRole::Viewer).await?;
-    if !is_for(&mut tx, id, user.id).await? {
-        return Err(ApiError::Forbidden);
-    }
     if let Some(date) = date {
         exceptions::load_changes(&mut tx, id, date).await?;
     }
-    let date = date.map_or_default(|date| date.to_string());
+    let date = date_key(date);
+    if !is_for(&mut tx, id, &date, user.id).await? {
+        return Err(ApiError::Forbidden);
+    }
     match answer {
         Some(answer) => {
             sqlx::query!(
@@ -141,13 +141,31 @@ async fn save_answer(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn is_for(db: &mut SqliteConnection, id: EventId, user_id: UserId) -> sqlx::Result<bool> {
+fn date_key(date: Option<Date>) -> String {
+    date.map_or_default(|date| date.to_string())
+}
+
+async fn is_for(
+    db: &mut SqliteConnection,
+    id: EventId,
+    date: &str,
+    user_id: UserId,
+) -> sqlx::Result<bool> {
     sqlx::query_scalar!(
-        r#"SELECT for_everyone OR EXISTS(
-             SELECT 1 FROM event_participants WHERE event_id = id AND user_id = ?
-           ) AS "is_for!: bool" FROM events WHERE id = ?"#,
-        user_id,
-        id
+        r#"WITH choice AS (
+             SELECT for_everyone, date FROM event_exceptions
+             WHERE event_id = ?1 AND date = ?2 AND for_everyone IS NOT NULL
+             UNION ALL
+             SELECT for_everyone, '' FROM events WHERE id = ?1
+             LIMIT 1
+           )
+           SELECT for_everyone OR EXISTS(
+             SELECT 1 FROM event_participants
+             WHERE event_id = ?1 AND event_participants.date = choice.date AND user_id = ?3
+           ) AS "is_for!: bool" FROM choice"#,
+        id,
+        date,
+        user_id
     )
     .fetch_one(db)
     .await
@@ -156,28 +174,44 @@ async fn is_for(db: &mut SqliteConnection, id: EventId, user_id: UserId) -> sqlx
 pub async fn set_audience(
     db: &mut SqliteConnection,
     id: EventId,
+    date: Option<Date>,
     project_id: ProjectId,
     audience: Audience,
 ) -> Result<(), ApiError> {
-    sqlx::query!("DELETE FROM event_participants WHERE event_id = ?", id)
-        .execute(&mut *db)
-        .await?;
     let for_everyone = matches!(audience, Audience::Everyone);
+    let members = match audience {
+        Audience::Everyone => BTreeSet::new(),
+        Audience::Chosen { members } => members,
+    };
+    let key = date_key(date);
+    match date {
+        None => sqlx::query!(
+            "UPDATE events SET for_everyone = ? WHERE id = ?",
+            for_everyone,
+            id
+        ),
+        Some(_) => sqlx::query!(
+            "UPDATE event_exceptions SET for_everyone = ? WHERE event_id = ? AND date = ?",
+            for_everyone,
+            id,
+            key
+        ),
+    }
+    .execute(&mut *db)
+    .await?;
     sqlx::query!(
-        "UPDATE events SET for_everyone = ? WHERE id = ?",
-        for_everyone,
-        id
+        "DELETE FROM event_participants WHERE event_id = ? AND date = ?",
+        id,
+        key
     )
     .execute(&mut *db)
     .await?;
-    let Audience::Chosen { members } = audience else {
-        return Ok(());
-    };
     for user_id in members {
         let added = sqlx::query!(
-            "INSERT INTO event_participants (event_id, user_id)
-             SELECT ?, user_id FROM project_members WHERE project_id = ? AND user_id = ?",
+            "INSERT INTO event_participants (event_id, date, user_id)
+             SELECT ?, ?, user_id FROM project_members WHERE project_id = ? AND user_id = ?",
             id,
+            key,
             project_id,
             user_id
         )
@@ -187,13 +221,29 @@ pub async fn set_audience(
             return Err(ApiError::NotAMember);
         }
     }
-    sqlx::query!(
-        "DELETE FROM event_answers WHERE event_id = ?1
-         AND user_id NOT IN (SELECT user_id FROM event_participants WHERE event_id = ?1)",
+    remove_unasked_answers(db, id).await?;
+    Ok(())
+}
+
+async fn remove_unasked_answers(db: &mut SqliteConnection, id: EventId) -> sqlx::Result<()> {
+    let answers = sqlx::query!(
+        r#"SELECT user_id AS "user_id: UserId", date FROM event_answers WHERE event_id = ?"#,
         id
     )
-    .execute(db)
+    .fetch_all(&mut *db)
     .await?;
+    for answer in answers {
+        if !is_for(&mut *db, id, &answer.date, answer.user_id).await? {
+            sqlx::query!(
+                "DELETE FROM event_answers WHERE event_id = ? AND user_id = ? AND date = ?",
+                id,
+                answer.user_id,
+                answer.date
+            )
+            .execute(&mut *db)
+            .await?;
+        }
+    }
     Ok(())
 }
 
@@ -203,11 +253,20 @@ pub async fn copy(
     date: Date,
     new_id: EventId,
 ) -> sqlx::Result<()> {
+    let date = date.to_string();
     sqlx::query!(
-        "INSERT INTO event_participants (event_id, user_id)
-         SELECT ?, user_id FROM event_participants WHERE event_id = ?",
+        "INSERT INTO event_participants (event_id, date, user_id)
+         SELECT ?, date, user_id FROM event_participants WHERE event_id = ? AND date = ''",
         new_id,
         id
+    )
+    .execute(&mut *db)
+    .await?;
+    sqlx::query!(
+        "UPDATE event_participants SET event_id = ? WHERE event_id = ? AND date >= ?",
+        new_id,
+        id,
+        date
     )
     .execute(&mut *db)
     .await?;
@@ -219,7 +278,6 @@ pub async fn copy(
     )
     .execute(&mut *db)
     .await?;
-    let date = date.to_string();
     sqlx::query!(
         "UPDATE event_answers SET event_id = ? WHERE event_id = ? AND date >= ?",
         new_id,

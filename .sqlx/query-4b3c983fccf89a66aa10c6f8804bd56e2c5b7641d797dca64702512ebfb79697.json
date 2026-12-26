@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE event_participants SET event_id = ? WHERE event_id = ? AND date >= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "4b3c983fccf89a66aa10c6f8804bd56e2c5b7641d797dca64702512ebfb79697"
+}
