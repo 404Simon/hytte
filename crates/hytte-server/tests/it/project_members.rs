@@ -77,25 +77,7 @@ impl Band {
     }
 
     fn join(&self, member: &str, role: &str) {
-        let user: Value = self.server.me(member).json().unwrap();
-        let invited = self.invite(&self.admin, user["email"].as_str().unwrap(), role);
-        assert_eq!(invited, StatusCode::CREATED);
-        let received: Value = self
-            .server
-            .request(Method::GET, "/project-invites")
-            .bearer_auth(member)
-            .send()
-            .unwrap()
-            .json()
-            .unwrap();
-        let id = received[0]["id"].as_str().unwrap();
-        self.server
-            .request(Method::POST, &format!("/project-invites/{id}/accept"))
-            .bearer_auth(member)
-            .send()
-            .unwrap()
-            .error_for_status()
-            .unwrap();
+        self.server.join(&self.path, &self.admin, member, role);
     }
 
     fn member_path(&self, token: &str) -> String {

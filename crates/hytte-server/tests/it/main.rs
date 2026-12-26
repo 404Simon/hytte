@@ -1,4 +1,5 @@
 mod auth;
+mod calendars;
 mod invite_email;
 mod invites;
 mod login_limit;
