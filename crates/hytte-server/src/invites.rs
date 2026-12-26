@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
@@ -12,6 +14,7 @@ use crate::auth::session::AdminSession;
 use crate::auth::token::{self, Token};
 use crate::auth::{self, LoginResponse};
 use crate::error::ApiError;
+use crate::mail::{Language, Mailer};
 use crate::users::{self, Email, Name, Role, User};
 
 pub fn router() -> Router<AppState> {
@@ -30,6 +33,7 @@ struct InviteId(Uuid);
 #[serde(rename_all = "camelCase")]
 struct Invite {
     id: InviteId,
+    email: Option<Email>,
     expires_at: i64,
 }
 
@@ -38,6 +42,12 @@ struct CreatedInvite {
     token: String,
     #[serde(flatten)]
     invite: Invite,
+}
+
+#[derive(Deserialize)]
+struct EmailInvite {
+    email: Email,
+    language: Language,
 }
 
 #[derive(Deserialize)]
@@ -54,7 +64,7 @@ async fn list(
 ) -> Result<Json<Vec<Invite>>, ApiError> {
     let invites = sqlx::query_as!(
         Invite,
-        r#"SELECT id AS "id: InviteId", expires_at FROM invites
+        r#"SELECT id AS "id: InviteId", email AS "email: Email", expires_at FROM invites
            WHERE expires_at > unixepoch() ORDER BY expires_at"#
     )
     .fetch_all(&db)
@@ -63,10 +73,28 @@ async fn list(
 }
 
 async fn create(
-    _: AdminSession,
+    AdminSession(admin): AdminSession,
     State(db): State<SqlitePool>,
+    State(mailer): State<Option<Arc<Mailer>>>,
+    request: Option<Json<EmailInvite>>,
 ) -> Result<(StatusCode, Json<CreatedInvite>), ApiError> {
-    Ok((StatusCode::CREATED, Json(issue(&db).await?)))
+    let token = Token::generate().map_err(anyhow::Error::from)?;
+    let email = match request {
+        None => None,
+        Some(Json(EmailInvite { email, language })) => {
+            let mailer = mailer.ok_or(ApiError::MailDisabled)?;
+            if users::exists(&db, &email).await? {
+                return Err(ApiError::Conflict);
+            }
+            mailer
+                .send_invite(&email, &admin.name, &token.secret, language)
+                .await
+                .map_err(ApiError::MailFailed)?;
+            Some(email)
+        }
+    };
+    let invite = insert(&db, token, email).await?;
+    Ok((StatusCode::CREATED, Json(invite)))
 }
 
 async fn revoke(
@@ -92,20 +120,28 @@ async fn accept(
     Ok((StatusCode::CREATED, Json(response)))
 }
 
-async fn issue(db: &SqlitePool) -> anyhow::Result<CreatedInvite> {
+async fn insert(
+    db: &SqlitePool,
+    token: Token,
+    email: Option<Email>,
+) -> sqlx::Result<CreatedInvite> {
     let id = InviteId(Uuid::now_v7());
-    let token = Token::generate()?;
     let expires_at = sqlx::query_scalar!(
-        r#"INSERT INTO invites (id, token_hash, expires_at)
-           VALUES (?, ?, unixepoch('now', '+7 days')) RETURNING expires_at"#,
+        r#"INSERT INTO invites (id, token_hash, email, expires_at)
+           VALUES (?, ?, ?, unixepoch('now', '+7 days')) RETURNING expires_at"#,
         id,
-        token.hash
+        token.hash,
+        email
     )
     .fetch_one(db)
     .await?;
     Ok(CreatedInvite {
         token: token.secret,
-        invite: Invite { id, expires_at },
+        invite: Invite {
+            id,
+            email,
+            expires_at,
+        },
     })
 }
 
@@ -156,12 +192,14 @@ mod tests {
             password: "correct horse".parse().unwrap(),
         };
 
-        let expired = issue(&db).await.unwrap();
+        let issue = || insert(&db, Token::generate().unwrap(), None);
+
+        let expired = issue().await.unwrap();
         sqlx::raw_sql("UPDATE invites SET expires_at = unixepoch()")
             .execute(&db)
             .await
             .unwrap();
-        let fresh = issue(&db).await.unwrap();
+        let fresh = issue().await.unwrap();
 
         assert!(matches!(
             redeem(&db, accept(expired)).await,

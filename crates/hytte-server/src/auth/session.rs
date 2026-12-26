@@ -56,7 +56,7 @@ impl FromRequestParts<AppState> for Session {
     }
 }
 
-pub struct AdminSession;
+pub struct AdminSession(pub User);
 
 impl FromRequestParts<AppState> for AdminSession {
     type Rejection = ApiError;
@@ -64,7 +64,7 @@ impl FromRequestParts<AppState> for AdminSession {
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
         let session = Session::from_request_parts(parts, state).await?;
         match session.user.role {
-            Role::Admin => Ok(Self),
+            Role::Admin => Ok(Self(session.user)),
             Role::Member => Err(ApiError::Forbidden),
         }
     }

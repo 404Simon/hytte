@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: InviteId\", expires_at FROM invites\n           WHERE expires_at > unixepoch() ORDER BY expires_at",
+  "query": "SELECT id AS \"id: InviteId\", email AS \"email: Email\", expires_at FROM invites\n           WHERE expires_at > unixepoch() ORDER BY expires_at",
   "describe": {
     "columns": [
       {
@@ -15,8 +15,19 @@
         }
       },
       {
-        "name": "expires_at",
+        "name": "email: Email",
         "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "name": "expires_at",
+        "ordinal": 2,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       false,
+      true,
       false
     ]
   },
-  "hash": "81e731b6c19e648268ac1b748ea7797f893b91b3aee6e843d142e55063121155"
+  "hash": "b818d8a30867028e49422a6f4a4ee1909f273875e8ffd13d48d651b5b2eeafb4"
 }

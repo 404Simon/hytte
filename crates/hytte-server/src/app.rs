@@ -10,12 +10,14 @@ use tower_http::trace::TraceLayer;
 use crate::auth;
 use crate::auth::limit::LoginLimit;
 use crate::client_ip::TrustedProxies;
+use crate::mail::Mailer;
 use crate::{invites, users};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
     pub db: SqlitePool,
     pub login_limit: Arc<LoginLimit>,
+    pub mailer: Option<Arc<Mailer>>,
     pub trusted_proxies: Arc<TrustedProxies>,
 }
 
