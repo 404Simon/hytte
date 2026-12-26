@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO calendar_preferences (calendar_id, user_id, preferences)\n         SELECT id, ?, ? FROM live_calendars WHERE id = ? AND project_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "93caa251309f685e41f5448e85abbff48174da77a7c5fb49a1e7fb51e4b0c972"
+}

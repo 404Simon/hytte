@@ -9,6 +9,7 @@ mod invite_email;
 mod invites;
 mod login_limit;
 mod password_reset;
+mod preferences;
 mod project_invites;
 mod project_members;
 mod projects;
