@@ -23,7 +23,9 @@ pub fn router() -> Router<AppState> {
         .merge(members::router())
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, sqlx::Type)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, sqlx::Type,
+)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct ProjectId(Uuid);
@@ -182,6 +184,22 @@ pub async fn require_role(
         (_, Some(role)) if role >= minimum => Ok(()),
         _ => Err(ApiError::Forbidden),
     }
+}
+
+pub async fn is_member(
+    db: impl SqliteExecutor<'_>,
+    id: ProjectId,
+    user_id: UserId,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(
+             SELECT 1 FROM project_members WHERE project_id = ? AND user_id = ?
+           ) AS "exists: bool""#,
+        id,
+        user_id
+    )
+    .fetch_one(db)
+    .await
 }
 
 async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<Name, ApiError> {

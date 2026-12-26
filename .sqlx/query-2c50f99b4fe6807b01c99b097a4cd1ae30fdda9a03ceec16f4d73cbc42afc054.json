@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT item_id AS \"id: Uuid\" FROM removals WHERE project_id = ? AND revision > ?",
+  "query": "SELECT item_id AS \"id: Uuid\" FROM item_revisions\n           WHERE project_id = ? AND revision > ? AND removed",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Blob",
         "origin": {
           "Table": {
-            "table": "removals",
+            "table": "item_revisions",
             "name": "item_id"
           }
         }
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "585324d9006d53dcbafed6211f583732dfc8a324b7915816a5a9a2ffe89f10cf"
+  "hash": "2c50f99b4fe6807b01c99b097a4cd1ae30fdda9a03ceec16f4d73cbc42afc054"
 }

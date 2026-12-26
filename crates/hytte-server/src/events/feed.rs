@@ -1,10 +1,11 @@
 use hytte_core::Schedule;
 use serde::Serialize;
-use sqlx::{SqliteConnection, SqliteExecutor, types};
+use sqlx::{SqliteExecutor, types};
 
 use super::EventId;
+use super::answers::GivenAnswer;
+use super::audience::Audience;
 use super::exceptions::EventException;
-use super::people::{Audience, GivenAnswer};
 use super::text::{Description, Location, Title};
 use crate::calendars::CalendarId;
 use crate::projects::ProjectId;
@@ -52,38 +53,14 @@ pub async fn changed_since(
                     SELECT reminders FROM event_reminders
                     WHERE event_id = live_events.id AND user_id = ?
                   ) AS "reminders: types::Json<Reminders>"
-           FROM live_events JOIN exceptions_by_event ON event_id = id
-           WHERE project_id = ? AND revision > ? ORDER BY revision"#,
+           FROM live_events
+           JOIN item_revisions ON item_id = id AND item_revisions.project_id = live_events.project_id
+           JOIN exceptions_by_event ON event_id = id
+           WHERE live_events.project_id = ? AND revision > ? ORDER BY revision"#,
         user_id,
         project_id,
         revision
     )
     .fetch_all(db)
     .await
-}
-
-pub async fn set_revision(
-    db: &mut SqliteConnection,
-    id: EventId,
-    revision: i64,
-) -> sqlx::Result<()> {
-    sqlx::query!("UPDATE events SET revision = ? WHERE id = ?", revision, id)
-        .execute(db)
-        .await?;
-    Ok(())
-}
-
-pub async fn set_revision_in(
-    db: &mut SqliteConnection,
-    calendar_id: CalendarId,
-    revision: i64,
-) -> sqlx::Result<()> {
-    sqlx::query!(
-        "UPDATE events SET revision = ? WHERE calendar_id = ?",
-        revision,
-        calendar_id
-    )
-    .execute(db)
-    .await?;
-    Ok(())
 }
