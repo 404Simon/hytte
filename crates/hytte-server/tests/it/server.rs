@@ -3,7 +3,8 @@ use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 
 use reqwest::Method;
-use reqwest::blocking::{Client, RequestBuilder};
+use reqwest::blocking::{Client, RequestBuilder, Response};
+use serde_json::{Value, json};
 
 pub const EMAIL: &str = "ada@example.org";
 pub const PASSWORD: &str = "correct horse";
@@ -27,6 +28,18 @@ impl Server {
 
     pub fn request(&self, method: Method, path: &str) -> RequestBuilder {
         Client::new().request(method, format!("{}/api/v1{path}", self.url))
+    }
+
+    pub fn login(&self, email: &str, password: &str) -> Response {
+        self.request(Method::POST, "/auth/login")
+            .json(&json!({ "email": email, "password": password }))
+            .send()
+            .unwrap()
+    }
+
+    pub fn token(&self, email: &str, password: &str) -> String {
+        let body: Value = self.login(email, password).json().unwrap();
+        body["token"].as_str().unwrap().to_owned()
     }
 
     pub fn terminate(mut self) -> ExitStatus {

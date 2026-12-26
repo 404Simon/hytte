@@ -1,6 +1,7 @@
 pub mod limit;
 pub mod password;
-mod session;
+pub mod session;
+pub mod token;
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -15,7 +16,7 @@ use sqlx::SqlitePool;
 use crate::app::AppState;
 use crate::client_ip::ClientIp;
 use crate::error::ApiError;
-use crate::users::{Email, Role, User, UserId};
+use crate::users::{Email, Name, Role, User, UserId};
 use limit::{Blocked, LoginLimit};
 use session::Session;
 
@@ -33,7 +34,7 @@ struct LoginRequest {
 }
 
 #[derive(Serialize)]
-struct LoginResponse {
+pub struct LoginResponse {
     token: String,
     user: User,
 }
@@ -48,7 +49,7 @@ async fn login(
         .count_failure(client, Instant::now())
         .map_err(|Blocked { retry_after }| ApiError::TooManyRequests { retry_after })?;
     let account = sqlx::query!(
-        r#"SELECT id AS "id: UserId", email AS "email: Email", name, role AS "role: Role", password_hash
+        r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", password_hash
            FROM users WHERE email = ?"#,
         request.email
     )
@@ -62,16 +63,18 @@ async fn login(
         return Err(ApiError::Unauthorized);
     }
     limit.forgive_failure(client);
-    let token = session::create(&db, account.id).await?;
-    Ok(Json(LoginResponse {
-        token,
-        user: User {
-            id: account.id,
-            email: account.email,
-            name: account.name,
-            role: account.role,
-        },
-    }))
+    let user = User {
+        id: account.id,
+        email: account.email,
+        name: account.name,
+        role: account.role,
+    };
+    Ok(Json(start_session(&db, user).await?))
+}
+
+pub async fn start_session(db: &SqlitePool, user: User) -> anyhow::Result<LoginResponse> {
+    let token = session::create(db, user.id).await?;
+    Ok(LoginResponse { token, user })
 }
 
 async fn logout(State(db): State<SqlitePool>, session: Session) -> Result<StatusCode, ApiError> {

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: UserId\", email AS \"email: Email\", name, role AS \"role: Role\", password_hash\n           FROM users WHERE email = ?",
+  "query": "SELECT id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\"\n               FROM sessions JOIN users ON users.id = user_id WHERE token_hash = ?",
   "describe": {
     "columns": [
       {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "name",
+        "name": "name: Name",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
@@ -46,17 +46,6 @@
             "name": "role"
           }
         }
-      },
-      {
-        "name": "password_hash",
-        "ordinal": 4,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "password_hash"
-          }
-        }
       }
     ],
     "parameters": {
@@ -66,9 +55,8 @@
       false,
       false,
       false,
-      false,
       false
     ]
   },
-  "hash": "3b2f2ea5c0919359565849a23d72d6b682695ebdcf4ab2a3360ed7f82109c3eb"
+  "hash": "de46ef405d11f1e5e6a28fceda5cd3d49e166c497b0c166e3d97542d216e3360"
 }

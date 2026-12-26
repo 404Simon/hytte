@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO invites (id, token_hash, expires_at)\n           VALUES (?, ?, unixepoch('now', '+7 days')) RETURNING expires_at",
+  "describe": {
+    "columns": [
+      {
+        "name": "expires_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f3967f4b4f926cdd59aa45842847f724e4ea1c712328df0d18730227e95efb55"
+}

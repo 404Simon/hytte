@@ -4,15 +4,35 @@ use axum::http::StatusCode;
 use axum::http::header::RETRY_AFTER;
 use axum::response::{IntoResponse, Response};
 
+use crate::users::InsertError;
+
 pub enum ApiError {
     Unauthorized,
+    Forbidden,
+    NotFound,
+    Conflict,
     TooManyRequests { retry_after: Duration },
     Internal(anyhow::Error),
 }
 
-impl<E: Into<anyhow::Error>> From<E> for ApiError {
-    fn from(error: E) -> Self {
+impl From<anyhow::Error> for ApiError {
+    fn from(error: anyhow::Error) -> Self {
+        Self::Internal(error)
+    }
+}
+
+impl From<sqlx::Error> for ApiError {
+    fn from(error: sqlx::Error) -> Self {
         Self::Internal(error.into())
+    }
+}
+
+impl From<InsertError> for ApiError {
+    fn from(error: InsertError) -> Self {
+        match error {
+            InsertError::EmailTaken => Self::Conflict,
+            InsertError::Database(error) => error.into(),
+        }
     }
 }
 
@@ -20,6 +40,9 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
             Self::Unauthorized => StatusCode::UNAUTHORIZED.into_response(),
+            Self::Forbidden => StatusCode::FORBIDDEN.into_response(),
+            Self::NotFound => StatusCode::NOT_FOUND.into_response(),
+            Self::Conflict => StatusCode::CONFLICT.into_response(),
             Self::TooManyRequests { retry_after } => {
                 let seconds = retry_after.as_secs() + 1;
                 (StatusCode::TOO_MANY_REQUESTS, [(RETRY_AFTER, seconds)]).into_response()

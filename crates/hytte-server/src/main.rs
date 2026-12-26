@@ -4,6 +4,7 @@ mod client_ip;
 mod config;
 mod db;
 mod error;
+mod invites;
 mod shutdown;
 mod users;
 
