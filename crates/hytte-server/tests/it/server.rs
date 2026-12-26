@@ -42,6 +42,25 @@ impl Server {
         body["token"].as_str().unwrap().to_owned()
     }
 
+    pub fn add_member(&self, admin: &str, email: &str, password: &str) -> Value {
+        self.request(Method::POST, "/users")
+            .bearer_auth(admin)
+            .json(&json!({ "email": email, "name": "Bob", "password": password }))
+            .send()
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .unwrap()
+    }
+
+    pub fn me(&self, token: &str) -> Response {
+        self.request(Method::GET, "/auth/me")
+            .bearer_auth(token)
+            .send()
+            .unwrap()
+    }
+
     pub fn terminate(mut self) -> ExitStatus {
         let sent = Command::new("kill")
             .arg(self.process.id().to_string())

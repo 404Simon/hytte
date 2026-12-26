@@ -17,7 +17,8 @@ use crate::app::AppState;
 use crate::client_ip::ClientIp;
 use crate::error::ApiError;
 use crate::users::{Email, Name, Role, User, UserId};
-use limit::{Blocked, LoginLimit};
+use limit::LoginLimit;
+use password::NewPassword;
 use session::Session;
 
 pub fn router() -> Router<AppState> {
@@ -25,6 +26,7 @@ pub fn router() -> Router<AppState> {
         .route("/auth/login", post(login))
         .route("/auth/logout", post(logout))
         .route("/auth/me", get(me))
+        .route("/auth/password", post(change_password))
 }
 
 #[derive(Deserialize)]
@@ -45,9 +47,7 @@ async fn login(
     ClientIp(client): ClientIp,
     Json(request): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, ApiError> {
-    limit
-        .count_failure(client, Instant::now())
-        .map_err(|Blocked { retry_after }| ApiError::TooManyRequests { retry_after })?;
+    limit.count_failure(client, Instant::now())?;
     let account = sqlx::query!(
         r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", password_hash
            FROM users WHERE email = ?"#,
@@ -75,6 +75,45 @@ async fn login(
 pub async fn start_session(db: &SqlitePool, user: User) -> anyhow::Result<LoginResponse> {
     let token = session::create(db, user.id).await?;
     Ok(LoginResponse { token, user })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChangePassword {
+    current_password: String,
+    new_password: NewPassword,
+}
+
+async fn change_password(
+    session: Session,
+    State(db): State<SqlitePool>,
+    State(limit): State<Arc<LoginLimit>>,
+    ClientIp(client): ClientIp,
+    Json(request): Json<ChangePassword>,
+) -> Result<StatusCode, ApiError> {
+    limit.count_failure(client, Instant::now())?;
+    let current_hash = sqlx::query_scalar!(
+        "SELECT password_hash FROM users WHERE id = ?",
+        session.user.id
+    )
+    .fetch_one(&db)
+    .await?;
+    if !password::verify(request.current_password, current_hash).await? {
+        return Err(ApiError::Forbidden);
+    }
+    limit.forgive_failure(client);
+    let new_hash = request.new_password.hash().await?;
+    let mut tx = db.begin().await?;
+    sqlx::query!(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        new_hash,
+        session.user.id
+    )
+    .execute(&mut *tx)
+    .await?;
+    session.delete_others(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn logout(State(db): State<SqlitePool>, session: Session) -> Result<StatusCode, ApiError> {

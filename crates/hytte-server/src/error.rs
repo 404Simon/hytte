@@ -4,6 +4,7 @@ use axum::http::StatusCode;
 use axum::http::header::RETRY_AFTER;
 use axum::response::{IntoResponse, Response};
 
+use crate::auth::limit::Blocked;
 use crate::users::InsertError;
 
 pub enum ApiError {
@@ -24,6 +25,12 @@ impl From<anyhow::Error> for ApiError {
 impl From<sqlx::Error> for ApiError {
     fn from(error: sqlx::Error) -> Self {
         Self::Internal(error.into())
+    }
+}
+
+impl From<Blocked> for ApiError {
+    fn from(Blocked { retry_after }: Blocked) -> Self {
+        Self::TooManyRequests { retry_after }
     }
 }
 
