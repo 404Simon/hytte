@@ -1,20 +1,9 @@
-use std::path::Path;
-
 use reqwest::blocking::Response;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::server::{EMAIL, PASSWORD, Server, command_with_admin};
 use crate::smtp::Inbox;
-
-fn start(data_dir: &Path, smtp_url: &str) -> Server {
-    Server::start(
-        command_with_admin(data_dir)
-            .env("HYTTE_SMTP_URL", smtp_url)
-            .env("HYTTE_MAIL_FROM", "Hytte <hytte@example.org>")
-            .env("HYTTE_PUBLIC_URL", "https://example.org/hytte"),
-    )
-}
 
 fn invite(server: &Server, admin: &str, email: &str, language: &str) -> Response {
     server
@@ -39,7 +28,7 @@ fn open_invites(server: &Server, admin: &str) -> Value {
 fn sends_a_link_that_creates_an_account() {
     let dir = tempfile::tempdir().unwrap();
     let inbox = Inbox::open();
-    let server = start(dir.path(), &inbox.smtp_url);
+    let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
     let admin = server.token(EMAIL, PASSWORD);
 
     let response = invite(&server, &admin, "bob@example.org", "en");
@@ -49,11 +38,7 @@ fn sends_a_link_that_creates_an_account() {
     let mail = inbox.next();
     assert_eq!(mail.to, "bob@example.org");
     assert_eq!(mail.subject, "ada invited you to Hytte");
-    let token = mail
-        .body
-        .lines()
-        .find_map(|line| line.strip_prefix("https://example.org/hytte/invite#"))
-        .unwrap();
+    let token = mail.token("invite");
     let accepted = server
         .request(Method::POST, "/invites/accept")
         .json(&json!({
@@ -71,7 +56,7 @@ fn sends_a_link_that_creates_an_account() {
 fn writes_in_german() {
     let dir = tempfile::tempdir().unwrap();
     let inbox = Inbox::open();
-    let server = start(dir.path(), &inbox.smtp_url);
+    let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
     let admin = server.token(EMAIL, PASSWORD);
 
     invite(&server, &admin, "bob@example.org", "de");
@@ -85,7 +70,7 @@ fn writes_in_german() {
 fn does_not_invite_people_with_an_account() {
     let dir = tempfile::tempdir().unwrap();
     let inbox = Inbox::open();
-    let server = start(dir.path(), &inbox.smtp_url);
+    let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
     let admin = server.token(EMAIL, PASSWORD);
 
     let response = invite(&server, &admin, EMAIL, "en");
@@ -98,7 +83,7 @@ fn does_not_invite_people_with_an_account() {
 #[test]
 fn reports_emails_it_cannot_send() {
     let dir = tempfile::tempdir().unwrap();
-    let server = start(dir.path(), "smtp://127.0.0.1:1");
+    let server = Server::start_with_mail(dir.path(), "smtp://127.0.0.1:1");
     let admin = server.token(EMAIL, PASSWORD);
 
     let failed = invite(&server, &admin, "bob@example.org", "en");

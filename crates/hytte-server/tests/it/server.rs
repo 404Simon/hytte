@@ -26,6 +26,15 @@ impl Server {
         Self { process, url }
     }
 
+    pub fn start_with_mail(data_dir: &Path, smtp_url: &str) -> Self {
+        Self::start(
+            command_with_admin(data_dir)
+                .env("HYTTE_SMTP_URL", smtp_url)
+                .env("HYTTE_MAIL_FROM", "Hytte <hytte@example.org>")
+                .env("HYTTE_PUBLIC_URL", "https://example.org/hytte"),
+        )
+    }
+
     pub fn request(&self, method: Method, path: &str) -> RequestBuilder {
         Client::new().request(method, format!("{}/api/v1{path}", self.url))
     }

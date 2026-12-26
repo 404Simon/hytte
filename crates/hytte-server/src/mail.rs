@@ -85,6 +85,39 @@ impl Mailer {
         self.send(to, subject, body).await
     }
 
+    pub async fn send_password_reset(
+        &self,
+        to: &Email,
+        name: &Name,
+        token: &str,
+        language: Language,
+    ) -> anyhow::Result<()> {
+        let link = self.public_url.password_reset(token);
+        let (subject, body) = match language {
+            Language::De => (
+                "Neues Passwort für Hytte",
+                format!(
+                    "Hallo {name},\n\n\
+                     über diesen Link legst du ein neues Passwort fest:\n\
+                     {link}\n\n\
+                     Der Link gilt eine Stunde und funktioniert nur einmal. \
+                     Wenn du kein neues Passwort angefordert hast, kannst du diese E-Mail ignorieren.\n"
+                ),
+            ),
+            Language::En => (
+                "Reset your Hytte password",
+                format!(
+                    "Hello {name},\n\n\
+                     Choose a new password with this link:\n\
+                     {link}\n\n\
+                     The link works once and expires after one hour. \
+                     If you didn't ask for a new password, you can ignore this email.\n"
+                ),
+            ),
+        };
+        self.send(to, subject.to_owned(), body).await
+    }
+
     async fn send(&self, to: &Email, subject: String, body: String) -> anyhow::Result<()> {
         let message = Message::builder()
             .from(self.from.clone())

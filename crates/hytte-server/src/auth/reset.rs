@@ -1,0 +1,210 @@
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::routing::post;
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
+
+use super::password::{self, NewPassword};
+use super::session::AdminSession;
+use super::token::{self, Token};
+use super::{LoginResponse, start_session};
+use crate::app::AppState;
+use crate::error::ApiError;
+use crate::mail::{Language, Mailer};
+use crate::users::{Email, Name, User, UserId};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/auth/password/forgot", post(forgot))
+        .route("/auth/password/reset", post(reset))
+        .route("/users/{id}/password-reset", post(create))
+}
+
+#[derive(Deserialize)]
+struct ForgotPassword {
+    email: Email,
+    language: Language,
+}
+
+async fn forgot(
+    State(db): State<SqlitePool>,
+    State(mailer): State<Option<Arc<Mailer>>>,
+    Json(request): Json<ForgotPassword>,
+) -> Result<StatusCode, ApiError> {
+    let mailer = mailer.ok_or(ApiError::MailDisabled)?;
+    tokio::spawn(async move {
+        if let Err(error) = send_link(&db, &mailer, request).await {
+            tracing::error!("send password reset: {error:#}");
+        }
+    });
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn send_link(
+    db: &SqlitePool,
+    mailer: &Mailer,
+    ForgotPassword { email, language }: ForgotPassword,
+) -> anyhow::Result<()> {
+    let Some(user) = sqlx::query!(
+        r#"SELECT id AS "id: UserId", name AS "name: Name" FROM users WHERE email = ?"#,
+        email
+    )
+    .fetch_optional(db)
+    .await?
+    else {
+        return Ok(());
+    };
+    let token = Token::generate()?;
+    let stored = sqlx::query!(
+        "INSERT INTO password_resets (user_id, token_hash, expires_at)
+         VALUES (?, ?, unixepoch('now', '+1 hour'))
+         ON CONFLICT (user_id) DO UPDATE
+         SET token_hash = excluded.token_hash, expires_at = excluded.expires_at
+         WHERE expires_at <= unixepoch('now', '+55 minutes')",
+        user.id,
+        token.hash
+    )
+    .execute(db)
+    .await?;
+    if stored.rows_affected() == 0 {
+        return Ok(());
+    }
+    let sent = mailer
+        .send_password_reset(&email, &user.name, &token.secret, language)
+        .await;
+    if sent.is_err() {
+        sqlx::query!(
+            "DELETE FROM password_resets WHERE token_hash = ?",
+            token.hash
+        )
+        .execute(db)
+        .await?;
+    }
+    sent
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CreatedReset {
+    token: String,
+    expires_at: i64,
+}
+
+async fn create(
+    _: AdminSession,
+    State(db): State<SqlitePool>,
+    Path(id): Path<UserId>,
+) -> Result<(StatusCode, Json<CreatedReset>), ApiError> {
+    Ok((StatusCode::CREATED, Json(issue(&db, id).await?)))
+}
+
+async fn issue(db: &SqlitePool, user_id: UserId) -> Result<CreatedReset, ApiError> {
+    let token = Token::generate().map_err(anyhow::Error::from)?;
+    let expires_at = sqlx::query_scalar!(
+        "INSERT INTO password_resets (user_id, token_hash, expires_at)
+         SELECT id, ?, unixepoch('now', '+1 hour') FROM users WHERE id = ?
+         ON CONFLICT (user_id) DO UPDATE
+         SET token_hash = excluded.token_hash, expires_at = excluded.expires_at
+         RETURNING expires_at",
+        token.hash,
+        user_id
+    )
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    Ok(CreatedReset {
+        token: token.secret,
+        expires_at,
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ResetPassword {
+    token: String,
+    new_password: NewPassword,
+}
+
+async fn reset(
+    State(db): State<SqlitePool>,
+    Json(request): Json<ResetPassword>,
+) -> Result<Json<LoginResponse>, ApiError> {
+    let user = redeem(&db, request).await?;
+    Ok(Json(start_session(&db, user).await?))
+}
+
+async fn redeem(db: &SqlitePool, request: ResetPassword) -> Result<User, ApiError> {
+    let token_hash = token::hash(&request.token);
+    let valid = sqlx::query_scalar!(
+        r#"SELECT EXISTS(
+             SELECT 1 FROM password_resets WHERE token_hash = ? AND expires_at > unixepoch()
+           ) AS "exists: bool""#,
+        token_hash
+    )
+    .fetch_one(db)
+    .await?;
+    if !valid {
+        return Err(ApiError::NotFound);
+    }
+    let password_hash = request.new_password.hash().await?;
+    let mut tx = db.begin().await?;
+    let user_id = sqlx::query_scalar!(
+        r#"DELETE FROM password_resets WHERE token_hash = ? RETURNING user_id AS "id: UserId""#,
+        token_hash
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    let user = password::store(&mut *tx, user_id, password_hash).await?;
+    sqlx::query!("DELETE FROM sessions WHERE user_id = ?", user_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(user)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::users::{self, FirstAdmin};
+
+    #[tokio::test]
+    async fn expired_links_cannot_be_used() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::db::open(dir.path()).await.unwrap();
+        let admin = FirstAdmin {
+            email: "ada@example.org".parse().unwrap(),
+            password: "correct horse".parse().unwrap(),
+        };
+        users::ensure_admin(&db, Some(admin)).await.unwrap();
+        let id = sqlx::query_scalar("SELECT id FROM users")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        let redeem = |token| {
+            redeem(
+                &db,
+                ResetPassword {
+                    token,
+                    new_password: "battery staple".parse().unwrap(),
+                },
+            )
+        };
+
+        let expired = issue(&db, id).await.ok().unwrap();
+        sqlx::raw_sql("UPDATE password_resets SET expires_at = unixepoch()")
+            .execute(&db)
+            .await
+            .unwrap();
+        assert!(matches!(
+            redeem(expired.token).await,
+            Err(ApiError::NotFound)
+        ));
+
+        let fresh = issue(&db, id).await.ok().unwrap();
+        assert!(redeem(fresh.token).await.is_ok());
+    }
+}

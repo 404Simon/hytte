@@ -12,6 +12,16 @@ pub struct Mail {
     pub body: String,
 }
 
+impl Mail {
+    pub fn token(&self, page: &str) -> &str {
+        let link = format!("https://example.org/hytte/{page}#");
+        self.body
+            .lines()
+            .find_map(|line| line.strip_prefix(&link))
+            .unwrap()
+    }
+}
+
 pub struct Inbox {
     pub smtp_url: String,
     mails: Receiver<Mail>,

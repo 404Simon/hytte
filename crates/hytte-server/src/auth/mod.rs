@@ -1,5 +1,6 @@
 pub mod limit;
 pub mod password;
+mod reset;
 pub mod session;
 pub mod token;
 
@@ -27,6 +28,7 @@ pub fn router() -> Router<AppState> {
         .route("/auth/logout", post(logout))
         .route("/auth/me", get(me))
         .route("/auth/password", post(change_password))
+        .merge(reset::router())
 }
 
 #[derive(Deserialize)]
@@ -104,9 +106,9 @@ async fn change_password(
     limit.forgive_failure(client);
     let new_hash = request.new_password.hash().await?;
     let mut tx = db.begin().await?;
+    password::store(&mut *tx, session.user.id, new_hash).await?;
     sqlx::query!(
-        "UPDATE users SET password_hash = ? WHERE id = ?",
-        new_hash,
+        "DELETE FROM password_resets WHERE user_id = ?",
         session.user.id
     )
     .execute(&mut *tx)
