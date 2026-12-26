@@ -1,0 +1,269 @@
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::routing::{delete, get, post};
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
+use sqlx::{SqliteConnection, SqlitePool};
+use uuid::Uuid;
+
+use super::{ProjectId, ProjectRole, members, require_manager};
+use crate::app::AppState;
+use crate::auth::session::Session;
+use crate::auth::token::Token;
+use crate::error::ApiError;
+use crate::invites;
+use crate::mail::{Language, Mailer};
+use crate::settings::Settings;
+use crate::users::{Email, Name, Role, UserId};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/projects/{id}/invites", get(list).post(create))
+        .route("/projects/{id}/invites/{invite_id}", delete(revoke))
+        .route("/project-invites", get(list_received))
+        .route("/project-invites/{id}/accept", post(accept))
+        .route("/project-invites/{id}/decline", post(decline))
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct ProjectInviteId(Uuid);
+
+#[derive(Serialize)]
+struct ProjectInvite {
+    id: ProjectInviteId,
+    email: Email,
+    role: ProjectRole,
+}
+
+#[derive(Serialize)]
+struct CreatedProjectInvite {
+    #[serde(flatten)]
+    invite: ProjectInvite,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    token: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReceivedInvite {
+    id: ProjectInviteId,
+    project_name: Name,
+    role: ProjectRole,
+    invited_by: Option<Name>,
+}
+
+#[derive(Deserialize)]
+struct CreateProjectInvite {
+    email: Email,
+    role: ProjectRole,
+    language: Language,
+}
+
+async fn list(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path(project_id): Path<ProjectId>,
+) -> Result<Json<Vec<ProjectInvite>>, ApiError> {
+    require_manager(&db, project_id, &session.user).await?;
+    let invites = sqlx::query_as!(
+        ProjectInvite,
+        r#"SELECT project_invites.id AS "id: ProjectInviteId", project_invites.email AS "email: Email",
+                  role AS "role: ProjectRole"
+           FROM project_invites LEFT JOIN invites ON project_invite_id = project_invites.id
+           WHERE project_id = ? AND (user_id IS NOT NULL OR expires_at > unixepoch())
+           ORDER BY project_invites.id"#,
+        project_id
+    )
+    .fetch_all(&db)
+    .await?;
+    Ok(Json(invites))
+}
+
+async fn create(
+    session: Session,
+    State(db): State<SqlitePool>,
+    State(mailer): State<Option<Arc<Mailer>>>,
+    Path(project_id): Path<ProjectId>,
+    Json(request): Json<CreateProjectInvite>,
+) -> Result<(StatusCode, Json<CreatedProjectInvite>), ApiError> {
+    let CreateProjectInvite {
+        email,
+        role,
+        language,
+    } = request;
+    let project_name = require_manager(&db, project_id, &session.user).await?;
+    invites::delete_expired(&db).await?;
+    let user_id = sqlx::query_scalar!(
+        r#"SELECT id AS "id: UserId" FROM users WHERE email = ?"#,
+        email
+    )
+    .fetch_optional(&db)
+    .await?;
+    if user_id.is_none() && !may_invite_new_people(&db, session.user.role).await? {
+        return Err(ApiError::Forbidden);
+    }
+    if is_member_or_invited(&db, project_id, user_id, &email).await? {
+        return Err(ApiError::Conflict);
+    }
+    let token = match user_id {
+        Some(_) => None,
+        None => Some(Token::generate().map_err(anyhow::Error::from)?),
+    };
+    let secret = token.as_ref().map(|token| token.secret.clone());
+    if let Some(mailer) = mailer {
+        mailer
+            .send_project_invite(
+                &email,
+                &session.user.name,
+                &project_name,
+                secret.as_deref(),
+                language,
+            )
+            .await
+            .map_err(ApiError::MailFailed)?;
+    }
+
+    let id = ProjectInviteId(Uuid::now_v7());
+    let mut tx = db.begin().await?;
+    sqlx::query!(
+        "INSERT INTO project_invites (id, project_id, email, role, invited_by, user_id)
+         VALUES (?, ?, ?, ?, ?, ?)",
+        id,
+        project_id,
+        email,
+        role,
+        session.user.id,
+        user_id
+    )
+    .execute(&mut *tx)
+    .await?;
+    if let Some(token) = token {
+        invites::insert(&mut tx, token, Some(&email), Some(id)).await?;
+    }
+    tx.commit().await?;
+    let created = CreatedProjectInvite {
+        invite: ProjectInvite { id, email, role },
+        token: secret,
+    };
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+async fn may_invite_new_people(db: &SqlitePool, role: Role) -> sqlx::Result<bool> {
+    match role {
+        Role::Admin => Ok(true),
+        Role::Member => Ok(Settings::load(db).await?.owners_invite_new_people),
+    }
+}
+
+async fn is_member_or_invited(
+    db: &SqlitePool,
+    project_id: ProjectId,
+    user_id: Option<UserId>,
+    email: &Email,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM project_members WHERE project_id = ?1 AND user_id = ?2)
+             OR EXISTS(SELECT 1 FROM project_invites
+                       WHERE project_id = ?1 AND (user_id = ?2 OR email = ?3)) AS "exists: bool""#,
+        project_id,
+        user_id,
+        email
+    )
+    .fetch_one(db)
+    .await
+}
+
+async fn revoke(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path((project_id, id)): Path<(ProjectId, ProjectInviteId)>,
+) -> Result<StatusCode, ApiError> {
+    require_manager(&db, project_id, &session.user).await?;
+    let deleted = sqlx::query!(
+        "DELETE FROM project_invites WHERE id = ? AND project_id = ?",
+        id,
+        project_id
+    )
+    .execute(&db)
+    .await?;
+    if deleted.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_received(
+    session: Session,
+    State(db): State<SqlitePool>,
+) -> Result<Json<Vec<ReceivedInvite>>, ApiError> {
+    let invites = sqlx::query_as!(
+        ReceivedInvite,
+        r#"SELECT project_invites.id AS "id: ProjectInviteId", projects.name AS "project_name!: Name",
+                  project_invites.role AS "role: ProjectRole", inviter.name AS "invited_by?: Name"
+           FROM project_invites
+           JOIN projects ON projects.id = project_id
+           LEFT JOIN users AS inviter ON inviter.id = invited_by
+           WHERE user_id = ? ORDER BY project_invites.id"#,
+        session.user.id
+    )
+    .fetch_all(&db)
+    .await?;
+    Ok(Json(invites))
+}
+
+async fn accept(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path(id): Path<ProjectInviteId>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = db.begin().await?;
+    let invite = sqlx::query!(
+        r#"DELETE FROM project_invites WHERE id = ? AND user_id = ?
+           RETURNING project_id AS "project_id: ProjectId", role AS "role: ProjectRole""#,
+        id,
+        session.user.id
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    members::insert(&mut tx, invite.project_id, session.user.id, invite.role).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn decline(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path(id): Path<ProjectInviteId>,
+) -> Result<StatusCode, ApiError> {
+    let deleted = sqlx::query!(
+        "DELETE FROM project_invites WHERE id = ? AND user_id = ?",
+        id,
+        session.user.id
+    )
+    .execute(&db)
+    .await?;
+    if deleted.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn assign(
+    db: &mut SqliteConnection,
+    id: ProjectInviteId,
+    user_id: UserId,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE project_invites SET user_id = ? WHERE id = ?",
+        user_id,
+        id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}

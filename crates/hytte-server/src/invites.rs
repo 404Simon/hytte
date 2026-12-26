@@ -5,16 +5,17 @@ use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::password::NewPassword;
-use crate::auth::session::AdminSession;
+use crate::auth::session::{AdminSession, Session};
 use crate::auth::token::{self, Token};
 use crate::auth::{self, LoginResponse};
 use crate::error::ApiError;
 use crate::mail::{Language, Mailer};
+use crate::projects::{self, invites::ProjectInviteId};
 use crate::users::{self, Email, Name, Role, User};
 
 pub fn router() -> Router<AppState> {
@@ -22,6 +23,7 @@ pub fn router() -> Router<AppState> {
         .route("/invites", get(list).post(create))
         .route("/invites/{id}", delete(revoke))
         .route("/invites/accept", post(accept))
+        .route("/invites/claim", post(claim))
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
@@ -38,7 +40,7 @@ struct Invite {
 }
 
 #[derive(Serialize)]
-struct CreatedInvite {
+pub struct CreatedInvite {
     token: String,
     #[serde(flatten)]
     invite: Invite,
@@ -93,7 +95,8 @@ async fn create(
             Some(email)
         }
     };
-    let invite = insert(&db, token, email).await?;
+    let mut connection = db.acquire().await?;
+    let invite = insert(&mut connection, token, email.as_ref(), None).await?;
     Ok((StatusCode::CREATED, Json(invite)))
 }
 
@@ -102,13 +105,62 @@ async fn revoke(
     State(db): State<SqlitePool>,
     Path(id): Path<InviteId>,
 ) -> Result<StatusCode, ApiError> {
-    let deleted = sqlx::query!("DELETE FROM invites WHERE id = ?", id)
-        .execute(&db)
-        .await?;
-    if deleted.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
+    let mut tx = db.begin().await?;
+    let invite = sqlx::query!(
+        r#"DELETE FROM invites WHERE id = ?
+           RETURNING project_invite_id AS "project_invite_id: ProjectInviteId""#,
+        id
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    sqlx::query!(
+        "DELETE FROM project_invites WHERE id = ?",
+        invite.project_invite_id
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct ClaimInvite {
+    token: String,
+}
+
+async fn claim(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Json(request): Json<ClaimInvite>,
+) -> Result<StatusCode, ApiError> {
+    let token_hash = token::hash(&request.token);
+    let mut tx = db.begin().await?;
+    let project_invite_id = sqlx::query_scalar!(
+        r#"DELETE FROM invites
+           WHERE token_hash = ? AND expires_at > unixepoch() AND project_invite_id IS NOT NULL
+           RETURNING project_invite_id AS "id!: ProjectInviteId""#,
+        token_hash
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    projects::invites::assign(&mut tx, project_invite_id, session.user.id).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn delete_expired(db: &SqlitePool) -> sqlx::Result<()> {
+    sqlx::query!(
+        "DELETE FROM project_invites
+         WHERE id IN (SELECT project_invite_id FROM invites WHERE expires_at <= unixepoch())"
+    )
+    .execute(db)
+    .await?;
+    sqlx::query!("DELETE FROM invites WHERE expires_at <= unixepoch()")
+        .execute(db)
+        .await?;
+    Ok(())
 }
 
 async fn accept(
@@ -120,18 +172,20 @@ async fn accept(
     Ok((StatusCode::CREATED, Json(response)))
 }
 
-async fn insert(
-    db: &SqlitePool,
+pub async fn insert(
+    db: &mut SqliteConnection,
     token: Token,
-    email: Option<Email>,
+    email: Option<&Email>,
+    project_invite_id: Option<ProjectInviteId>,
 ) -> sqlx::Result<CreatedInvite> {
     let id = InviteId(Uuid::now_v7());
     let expires_at = sqlx::query_scalar!(
-        r#"INSERT INTO invites (id, token_hash, email, expires_at)
-           VALUES (?, ?, ?, unixepoch('now', '+7 days')) RETURNING expires_at"#,
+        r#"INSERT INTO invites (id, token_hash, email, project_invite_id, expires_at)
+           VALUES (?, ?, ?, ?, unixepoch('now', '+7 days')) RETURNING expires_at"#,
         id,
         token.hash,
-        email
+        email,
+        project_invite_id
     )
     .fetch_one(db)
     .await?;
@@ -139,7 +193,7 @@ async fn insert(
         token: token.secret,
         invite: Invite {
             id,
-            email,
+            email: email.cloned(),
             expires_at,
         },
     })
@@ -159,12 +213,14 @@ async fn redeem(db: &SqlitePool, request: AcceptInvite) -> Result<User, ApiError
     }
     let password_hash = request.password.hash().await?;
     let mut tx = db.begin().await?;
-    let deleted = sqlx::query!("DELETE FROM invites WHERE token_hash = ?", token_hash)
-        .execute(&mut *tx)
-        .await?;
-    if deleted.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
+    let invite = sqlx::query!(
+        r#"DELETE FROM invites WHERE token_hash = ?
+           RETURNING project_invite_id AS "project_invite_id: ProjectInviteId""#,
+        token_hash
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
     let user = users::insert(
         &mut tx,
         request.email,
@@ -173,6 +229,9 @@ async fn redeem(db: &SqlitePool, request: AcceptInvite) -> Result<User, ApiError
         Role::Member,
     )
     .await?;
+    if let Some(id) = invite.project_invite_id {
+        projects::invites::assign(&mut tx, id, user.id).await?;
+    }
     tx.commit().await?;
     Ok(user)
 }
@@ -192,7 +251,10 @@ mod tests {
             password: "correct horse".parse().unwrap(),
         };
 
-        let issue = || insert(&db, Token::generate().unwrap(), None);
+        let issue = async || {
+            let mut connection = db.acquire().await.unwrap();
+            insert(&mut connection, Token::generate().unwrap(), None, None).await
+        };
 
         let expired = issue().await.unwrap();
         sqlx::raw_sql("UPDATE invites SET expires_at = unixepoch()")
@@ -206,5 +268,29 @@ mod tests {
             Err(ApiError::NotFound)
         ));
         assert!(redeem(&db, accept(fresh)).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn expired_project_invites_make_room_for_new_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::db::open(dir.path()).await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name) VALUES (x'01', 'Band');
+             INSERT INTO project_invites (id, project_id, email, role)
+             VALUES (x'02', x'01', 'old@example.org', 'viewer'), (x'03', x'01', 'new@example.org', 'viewer');
+             INSERT INTO invites (id, token_hash, project_invite_id, expires_at)
+             VALUES (x'04', x'04', x'02', unixepoch()), (x'05', x'05', x'03', unixepoch() + 60);",
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+
+        delete_expired(&db).await.unwrap();
+
+        let left: Vec<String> = sqlx::query_scalar("SELECT email FROM project_invites")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+        assert_eq!(left, ["new@example.org"]);
     }
 }

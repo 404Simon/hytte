@@ -13,7 +13,7 @@ use crate::users::{Email, Name, UserId};
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/projects/{id}/members", get(list).post(add))
+        .route("/projects/{id}/members", get(list))
         .route(
             "/projects/{id}/members/{user_id}",
             patch(change_role).delete(remove),
@@ -25,12 +25,6 @@ struct Member {
     id: UserId,
     email: Email,
     name: Name,
-    role: ProjectRole,
-}
-
-#[derive(Deserialize)]
-struct AddMember {
-    email: Email,
     role: ProjectRole,
 }
 
@@ -56,33 +50,6 @@ async fn list(
     .fetch_all(&db)
     .await?;
     Ok(Json(members))
-}
-
-async fn add(
-    session: Session,
-    State(db): State<SqlitePool>,
-    Path(project_id): Path<ProjectId>,
-    Json(AddMember { email, role }): Json<AddMember>,
-) -> Result<(StatusCode, Json<Member>), ApiError> {
-    require_manager(&db, project_id, &session.user).await?;
-    let user = sqlx::query!(
-        r#"SELECT id AS "id: UserId", name AS "name: Name" FROM users WHERE email = ?"#,
-        email
-    )
-    .fetch_optional(&db)
-    .await?
-    .ok_or(ApiError::UnknownEmail)?;
-    let mut connection = db.acquire().await?;
-    if !insert(&mut connection, project_id, user.id, role).await? {
-        return Err(ApiError::Conflict);
-    }
-    let member = Member {
-        id: user.id,
-        email,
-        name: user.name,
-        role,
-    };
-    Ok((StatusCode::CREATED, Json(member)))
 }
 
 async fn change_role(
@@ -155,8 +122,8 @@ pub async fn insert(
     project_id: ProjectId,
     user_id: UserId,
     role: ProjectRole,
-) -> sqlx::Result<bool> {
-    let inserted = sqlx::query!(
+) -> sqlx::Result<()> {
+    sqlx::query!(
         "INSERT INTO project_members (project_id, user_id, role, joined_at_ms)
          VALUES (?, ?, ?, CAST(unixepoch('subsec') * 1000 AS INTEGER))
          ON CONFLICT DO NOTHING",
@@ -166,7 +133,7 @@ pub async fn insert(
     )
     .execute(db)
     .await?;
-    Ok(inserted.rows_affected() == 1)
+    Ok(())
 }
 
 pub async fn replace_missing_owners(db: &mut SqliteConnection) -> sqlx::Result<()> {

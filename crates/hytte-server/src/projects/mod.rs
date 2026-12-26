@@ -1,3 +1,4 @@
+pub mod invites;
 mod members;
 
 use axum::extract::{Path, State};
@@ -18,6 +19,7 @@ pub fn router() -> Router<AppState> {
         .route("/projects", get(list).post(create))
         .route("/projects/{id}", patch(rename).delete(remove))
         .route("/admin/projects", get(list_shared))
+        .merge(invites::router())
         .merge(members::router())
 }
 
@@ -160,8 +162,7 @@ pub async fn insert_personal(db: &mut SqliteConnection, user_id: UserId) -> sqlx
     )
     .execute(&mut *db)
     .await?;
-    members::insert(db, id, user_id, ProjectRole::Owner).await?;
-    Ok(())
+    members::insert(db, id, user_id, ProjectRole::Owner).await
 }
 
 pub async fn repair_ownership(db: &mut SqliteConnection) -> sqlx::Result<()> {
@@ -171,12 +172,12 @@ pub async fn repair_ownership(db: &mut SqliteConnection) -> sqlx::Result<()> {
     members::replace_missing_owners(db).await
 }
 
-async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<(), ApiError> {
+async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<Name, ApiError> {
     match find_visible(db, id, user).await? {
         (ProjectKind::Personal, _) => Err(ApiError::Conflict),
-        (ProjectKind::Shared { .. }, Some(ProjectRole::Owner)) => Ok(()),
-        (ProjectKind::Shared { .. }, _) => match user.role {
-            Role::Admin => Ok(()),
+        (ProjectKind::Shared { name }, Some(ProjectRole::Owner)) => Ok(name),
+        (ProjectKind::Shared { name }, _) => match user.role {
+            Role::Admin => Ok(name),
             Role::Member => Err(ApiError::Forbidden),
         },
     }

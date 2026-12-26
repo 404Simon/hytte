@@ -1,0 +1,300 @@
+use reqwest::blocking::Response;
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+use crate::server::{EMAIL, PASSWORD, Server, command_with_admin};
+use crate::smtp::Inbox;
+
+const BOB: &str = "bob@example.org";
+const EVE: &str = "eve@example.org";
+const NEW: &str = "new@example.org";
+
+struct Band {
+    server: Server,
+    admin: String,
+    bob: String,
+    eve: String,
+    path: String,
+    _dir: TempDir,
+}
+
+impl Band {
+    fn owned_by_bob() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let server = Server::start(&mut command_with_admin(dir.path()));
+        Self::on(server, dir)
+    }
+
+    fn on(server: Server, dir: TempDir) -> Self {
+        let admin = server.token(EMAIL, PASSWORD);
+        let [bob, eve] = [BOB, EVE].map(|email| {
+            server.add_member(&admin, email, PASSWORD);
+            server.token(email, PASSWORD)
+        });
+        let mut band = Self {
+            server,
+            admin,
+            bob,
+            eve,
+            path: String::new(),
+            _dir: dir,
+        };
+        let project: Value = band
+            .send(
+                Method::POST,
+                "/projects",
+                &band.bob,
+                &json!({ "name": "Band" }),
+            )
+            .json()
+            .unwrap();
+        band.path = format!("/projects/{}", project["id"].as_str().unwrap());
+        band
+    }
+
+    fn send(&self, method: Method, path: &str, token: &str, body: &Value) -> Response {
+        self.server
+            .request(method, path)
+            .bearer_auth(token)
+            .json(body)
+            .send()
+            .unwrap()
+    }
+
+    fn get(&self, path: &str, token: &str) -> Value {
+        self.send(Method::GET, path, token, &Value::Null)
+            .json()
+            .unwrap()
+    }
+
+    fn invite(&self, token: &str, email: &str) -> Response {
+        let body = json!({ "email": email, "role": "editor", "language": "en" });
+        self.send(
+            Method::POST,
+            &format!("{}/invites", self.path),
+            token,
+            &body,
+        )
+    }
+
+    fn pending(&self) -> Value {
+        self.get(&format!("{}/invites", self.path), &self.bob)
+    }
+
+    fn members(&self) -> Vec<Value> {
+        let members = self.get(&format!("{}/members", self.path), &self.bob);
+        members
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|member| json!([member["email"], member["role"]]))
+            .collect()
+    }
+
+    fn received(&self, token: &str) -> Value {
+        self.get("/project-invites", token)
+    }
+
+    fn answer(&self, token: &str, invite: &Value, answer: &str) -> StatusCode {
+        let id = invite["id"].as_str().unwrap();
+        let path = format!("/project-invites/{id}/{answer}");
+        self.send(Method::POST, &path, token, &Value::Null).status()
+    }
+
+    fn sign_up(&self, token: &Value, email: &str) -> Response {
+        self.server
+            .request(Method::POST, "/invites/accept")
+            .json(&json!({
+                "token": token,
+                "email": email,
+                "name": "New",
+                "password": PASSWORD
+            }))
+            .send()
+            .unwrap()
+    }
+
+    fn let_owners_invite_new_people(&self, allowed: bool) {
+        let settings = json!({ "ownersInviteNewPeople": allowed });
+        let response = self.send(Method::PUT, "/admin/settings", &self.admin, &settings);
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert_eq!(self.get("/admin/settings", &self.admin), settings);
+    }
+}
+
+#[test]
+fn someone_with_an_account_accepts() {
+    let band = Band::owned_by_bob();
+
+    let created = band.invite(&band.bob, EVE);
+
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let invite: Value = created.json().unwrap();
+    assert_eq!(
+        invite,
+        json!({ "id": invite["id"], "email": EVE, "role": "editor" })
+    );
+    assert_eq!(band.pending(), json!([invite]));
+    assert_eq!(band.members(), [json!([BOB, "owner"])]);
+    let received = band.received(&band.eve);
+    assert_eq!(
+        received,
+        json!([{
+            "id": invite["id"],
+            "projectName": "Band",
+            "role": "editor",
+            "invitedBy": "Bob"
+        }])
+    );
+    assert_eq!(band.received(&band.admin), json!([]));
+    assert_eq!(
+        band.answer(&band.admin, &invite, "accept"),
+        StatusCode::NOT_FOUND
+    );
+
+    assert_eq!(
+        band.answer(&band.eve, &invite, "accept"),
+        StatusCode::NO_CONTENT
+    );
+
+    assert_eq!(
+        band.members(),
+        [json!([BOB, "owner"]), json!([EVE, "editor"])]
+    );
+    assert_eq!(band.received(&band.eve), json!([]));
+    assert_eq!(band.pending(), json!([]));
+    assert_eq!(band.invite(&band.bob, EVE).status(), StatusCode::CONFLICT);
+}
+
+#[test]
+fn someone_with_an_account_declines() {
+    let band = Band::owned_by_bob();
+    let invite: Value = band.invite(&band.bob, EVE).json().unwrap();
+    assert_eq!(band.invite(&band.bob, EVE).status(), StatusCode::CONFLICT);
+    assert_eq!(
+        band.answer(&band.admin, &invite, "decline"),
+        StatusCode::NOT_FOUND
+    );
+
+    assert_eq!(
+        band.answer(&band.eve, &invite, "decline"),
+        StatusCode::NO_CONTENT
+    );
+
+    assert_eq!(band.members(), [json!([BOB, "owner"])]);
+    assert_eq!(
+        band.answer(&band.eve, &invite, "accept"),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(band.invite(&band.bob, EVE).status(), StatusCode::CREATED);
+}
+
+#[test]
+fn someone_new_signs_up_and_then_decides() {
+    let band = Band::owned_by_bob();
+    let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
+    assert_eq!(band.pending()[0]["email"], NEW);
+
+    let signed_up = band.sign_up(&invite["token"], "other@example.org");
+
+    assert_eq!(signed_up.status(), StatusCode::CREATED);
+    let body: Value = signed_up.json().unwrap();
+    let new = body["token"].as_str().unwrap();
+    assert_eq!(band.members(), [json!([BOB, "owner"])]);
+    assert_eq!(band.received(new)[0]["id"], invite["id"]);
+    assert_eq!(band.answer(new, &invite, "accept"), StatusCode::NO_CONTENT);
+    assert_eq!(
+        band.members(),
+        [
+            json!([BOB, "owner"]),
+            json!(["other@example.org", "editor"])
+        ]
+    );
+}
+
+#[test]
+fn a_link_also_works_for_an_existing_account() {
+    let band = Band::owned_by_bob();
+    let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
+    let claim = || {
+        let body = json!({ "token": invite["token"] });
+        band.send(Method::POST, "/invites/claim", &band.eve, &body)
+            .status()
+    };
+
+    assert_eq!(claim(), StatusCode::NO_CONTENT);
+
+    assert_eq!(band.received(&band.eve)[0]["id"], invite["id"]);
+    assert_eq!(claim(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        band.sign_up(&invite["token"], NEW).status(),
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[test]
+fn a_revoked_invite_is_gone_for_everyone() {
+    let band = Band::owned_by_bob();
+    let for_eve: Value = band.invite(&band.bob, EVE).json().unwrap();
+    let for_new: Value = band.invite(&band.bob, NEW).json().unwrap();
+
+    for invite in [&for_eve, &for_new] {
+        let path = format!("{}/invites/{}", band.path, invite["id"].as_str().unwrap());
+        let revoked = band.send(Method::DELETE, &path, &band.bob, &Value::Null);
+        assert_eq!(revoked.status(), StatusCode::NO_CONTENT);
+    }
+
+    assert_eq!(band.received(&band.eve), json!([]));
+    let signed_up = band.sign_up(&for_new["token"], NEW);
+    assert_eq!(signed_up.status(), StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn admins_see_and_revoke_invites_to_the_server() {
+    let band = Band::owned_by_bob();
+    let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
+    let open = band.get("/invites", &band.admin);
+    assert_eq!(open[0]["email"], NEW);
+
+    let path = format!("/invites/{}", open[0]["id"].as_str().unwrap());
+    let revoked = band.send(Method::DELETE, &path, &band.admin, &Value::Null);
+
+    assert_eq!(revoked.status(), StatusCode::NO_CONTENT);
+    assert_eq!(band.pending(), json!([]));
+    let signed_up = band.sign_up(&invite["token"], NEW);
+    assert_eq!(signed_up.status(), StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn admins_decide_whether_owners_invite_new_people() {
+    let band = Band::owned_by_bob();
+    band.let_owners_invite_new_people(false);
+
+    assert_eq!(band.invite(&band.bob, NEW).status(), StatusCode::FORBIDDEN);
+    assert_eq!(band.invite(&band.bob, EVE).status(), StatusCode::CREATED);
+    assert_eq!(band.invite(&band.admin, NEW).status(), StatusCode::CREATED);
+
+    band.let_owners_invite_new_people(true);
+    let response = band.invite(&band.bob, "newer@example.org");
+    assert_eq!(response.status(), StatusCode::CREATED);
+}
+
+#[test]
+fn invites_arrive_by_email() {
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = Inbox::open();
+    let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
+    let band = Band::on(server, dir);
+
+    band.invite(&band.bob, EVE);
+    let mail = inbox.next();
+    assert_eq!(mail.to, EVE);
+    assert_eq!(mail.subject, "Bob invited you to \"Band\"");
+    assert!(mail.body.contains("https://example.org/hytte/"));
+
+    let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
+    let mail = inbox.next();
+    assert_eq!(mail.to, NEW);
+    assert_eq!(mail.token("invite"), invite["token"]);
+}

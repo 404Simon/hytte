@@ -85,6 +85,46 @@ impl Mailer {
         self.send(to, subject, body).await
     }
 
+    pub async fn send_project_invite(
+        &self,
+        to: &Email,
+        inviter: &Name,
+        project: &Name,
+        account_token: Option<&str>,
+        language: Language,
+    ) -> anyhow::Result<()> {
+        let link = match account_token {
+            Some(token) => self.public_url.invite(token),
+            None => self.public_url.home(),
+        };
+        let (subject, intro) = match language {
+            Language::De => (
+                format!("{inviter} hat dich zu „{project}“ eingeladen"),
+                format!(
+                    "Hallo,\n\n{inviter} hat dich in Hytte zum Projekt „{project}“ eingeladen."
+                ),
+            ),
+            Language::En => (
+                format!("{inviter} invited you to \"{project}\""),
+                format!("Hello,\n\n{inviter} invited you to the project \"{project}\" in Hytte."),
+            ),
+        };
+        let instructions = match (language, account_token) {
+            (Language::De, Some(_)) => {
+                "Lege über diesen Link ein Konto an oder melde dich an. \
+                 Danach kannst du die Einladung annehmen oder ablehnen. Der Link gilt sieben Tage."
+            }
+            (Language::De, None) => "Hier kannst du die Einladung annehmen oder ablehnen.",
+            (Language::En, Some(_)) => {
+                "Create an account or log in with this link. \
+                 Then you can accept or decline the invite. The link expires after seven days."
+            }
+            (Language::En, None) => "You can accept or decline the invite here.",
+        };
+        let body = format!("{intro}\n\n{instructions}\n{link}\n");
+        self.send(to, subject, body).await
+    }
+
     pub async fn send_password_reset(
         &self,
         to: &Email,

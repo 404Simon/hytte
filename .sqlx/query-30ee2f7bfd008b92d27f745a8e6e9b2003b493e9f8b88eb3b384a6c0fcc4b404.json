@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE project_invites SET user_id = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "30ee2f7bfd008b92d27f745a8e6e9b2003b493e9f8b88eb3b384a6c0fcc4b404"
+}

@@ -84,6 +84,8 @@ fn only_admins_manage_accounts() {
             "/users/0192f0f1-8a0c-7d3e-9b1a-2c3d4e5f6a7b/password-reset",
         ),
         (Method::GET, "/admin/projects"),
+        (Method::GET, "/admin/settings"),
+        (Method::PUT, "/admin/settings"),
         (Method::GET, "/invites"),
         (Method::POST, "/invites"),
         (

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE settings SET owners_invite_new_people = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "74d1a5406fa82b2aa627c6c47870fec588af129acf09d09e13b7ad4f7d5d3587"
+}

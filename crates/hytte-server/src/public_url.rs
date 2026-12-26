@@ -27,6 +27,10 @@ impl FromStr for PublicUrl {
 }
 
 impl PublicUrl {
+    pub fn home(&self) -> String {
+        self.0.to_string()
+    }
+
     pub fn invite(&self, token: &str) -> String {
         format!("{}invite#{token}", self.0)
     }

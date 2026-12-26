@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO project_invites (id, project_id, email, role, invited_by, user_id)\n         VALUES (?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "23545937acd61eb9ed5cb717795e88a95c7cebb2ff816062e940e9ca04b5b722"
+}
