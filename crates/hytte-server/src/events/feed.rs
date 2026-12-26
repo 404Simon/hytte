@@ -1,0 +1,67 @@
+use hytte_core::Schedule;
+use serde::Serialize;
+use sqlx::{SqliteConnection, SqliteExecutor, types};
+
+use super::EventId;
+use super::exceptions::EventException;
+use super::text::{Description, Location, Title};
+use crate::calendars::CalendarId;
+use crate::projects::ProjectId;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncedEvent {
+    id: EventId,
+    calendar_id: CalendarId,
+    title: Title,
+    description: Description,
+    location: Location,
+    schedule: types::Json<Schedule>,
+    exceptions: types::Json<Vec<EventException>>,
+}
+
+pub async fn changed_since(
+    db: impl SqliteExecutor<'_>,
+    project_id: ProjectId,
+    revision: i64,
+) -> sqlx::Result<Vec<SyncedEvent>> {
+    sqlx::query_as!(
+        SyncedEvent,
+        r#"SELECT id AS "id: EventId", calendar_id AS "calendar_id: CalendarId",
+                  title AS "title: Title", description AS "description: Description",
+                  location AS "location: Location", schedule AS "schedule: types::Json<Schedule>",
+                  exceptions AS "exceptions!: types::Json<Vec<EventException>>"
+           FROM live_events JOIN exceptions_by_event ON event_id = id
+           WHERE project_id = ? AND revision > ? ORDER BY revision"#,
+        project_id,
+        revision
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn set_revision(
+    db: &mut SqliteConnection,
+    id: EventId,
+    revision: i64,
+) -> sqlx::Result<()> {
+    sqlx::query!("UPDATE events SET revision = ? WHERE id = ?", revision, id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn set_revision_in(
+    db: &mut SqliteConnection,
+    calendar_id: CalendarId,
+    revision: i64,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE events SET revision = ? WHERE calendar_id = ?",
+        revision,
+        calendar_id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}

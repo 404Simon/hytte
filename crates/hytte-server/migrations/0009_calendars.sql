@@ -3,6 +3,7 @@ CREATE TABLE calendars (
   project_id BLOB NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   color TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 0,
   deleted_at INTEGER
 ) STRICT;
 

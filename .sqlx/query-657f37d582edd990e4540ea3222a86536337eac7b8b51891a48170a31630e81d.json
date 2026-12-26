@@ -1,0 +1,93 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: EventId\", calendar_id AS \"calendar_id: CalendarId\",\n                  title AS \"title: Title\", description AS \"description: Description\",\n                  location AS \"location: Location\", schedule AS \"schedule: types::Json<Schedule>\",\n                  exceptions AS \"exceptions!: types::Json<Vec<EventException>>\"\n           FROM live_events\n           JOIN project_members USING (project_id)\n           JOIN exceptions_by_event ON event_id = id\n           WHERE user_id = ?\n             AND (last_day IS NULL\n                  OR (first_day <= date(?, '+2 days') AND last_day >= date(?, '-2 days')))\n           ORDER BY first_day, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: EventId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "calendar_id: CalendarId",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "calendar_id"
+          }
+        }
+      },
+      {
+        "name": "title: Title",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "description: Description",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "name": "location: Location",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "location"
+          }
+        }
+      },
+      {
+        "name": "schedule: types::Json<Schedule>",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "schedule"
+          }
+        }
+      },
+      {
+        "name": "exceptions!: types::Json<Vec<EventException>>",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "657f37d582edd990e4540ea3222a86536337eac7b8b51891a48170a31630e81d"
+}

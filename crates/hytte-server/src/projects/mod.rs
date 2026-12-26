@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, patch};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -23,7 +23,7 @@ pub fn router() -> Router<AppState> {
         .merge(members::router())
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct ProjectId(Uuid);
@@ -173,7 +173,7 @@ pub async fn repair_ownership(db: &mut SqliteConnection) -> sqlx::Result<()> {
 }
 
 pub async fn require_role(
-    db: &SqlitePool,
+    db: impl SqliteExecutor<'_>,
     id: ProjectId,
     user: &User,
     minimum: ProjectRole,
@@ -196,7 +196,7 @@ async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<
 }
 
 async fn find_visible(
-    db: &SqlitePool,
+    db: impl SqliteExecutor<'_>,
     id: ProjectId,
     user: &User,
 ) -> Result<(ProjectKind, Option<ProjectRole>), ApiError> {

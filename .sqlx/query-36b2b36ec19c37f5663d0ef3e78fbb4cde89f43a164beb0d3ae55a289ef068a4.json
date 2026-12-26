@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: EventId\", calendar_id AS \"calendar_id: CalendarId\",\n                  title AS \"title: Title\", description AS \"description: Description\",\n                  location AS \"location: Location\", schedule AS \"schedule: types::Json<Schedule>\",\n                  (SELECT json_group_array(json_object(\n                     'date', date,\n                     'cancelled', json(iif(cancelled_at IS NULL, 'false', 'true')),\n                     'changes', json(changes)\n                   )) FROM event_exceptions WHERE event_id = live_events.id\n                  ) AS \"exceptions!: types::Json<Vec<EventException>>\"\n           FROM live_events JOIN project_members USING (project_id)\n           WHERE user_id = ?\n             AND (last_day IS NULL\n                  OR (first_day <= date(?, '+2 days') AND last_day >= date(?, '-2 days')))\n           ORDER BY first_day, id",
+  "query": "SELECT id AS \"id: EventId\", calendar_id AS \"calendar_id: CalendarId\",\n                  title AS \"title: Title\", description AS \"description: Description\",\n                  location AS \"location: Location\", schedule AS \"schedule: types::Json<Schedule>\",\n                  exceptions AS \"exceptions!: types::Json<Vec<EventException>>\"\n           FROM live_events JOIN exceptions_by_event ON event_id = id\n           WHERE project_id = ? AND revision > ? ORDER BY revision",
   "describe": {
     "columns": [
       {
@@ -72,12 +72,12 @@
       {
         "name": "exceptions!: types::Json<Vec<EventException>>",
         "ordinal": 6,
-        "type_info": "Text",
+        "type_info": "Integer",
         "origin": "Expression"
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 2
     },
     "nullable": [
       false,
@@ -89,5 +89,5 @@
       true
     ]
   },
-  "hash": "472fa27f31a79d1681a2e406d91ca7d6c90ecbbba8c7174fd5510c720978e6e8"
+  "hash": "36b2b36ec19c37f5663d0ef3e78fbb4cde89f43a164beb0d3ae55a289ef068a4"
 }

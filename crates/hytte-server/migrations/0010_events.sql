@@ -7,6 +7,7 @@ CREATE TABLE events (
   schedule TEXT NOT NULL,
   first_day TEXT NOT NULL,
   last_day TEXT,
+  revision INTEGER NOT NULL DEFAULT 0,
   deleted_at INTEGER
 ) STRICT;
 
@@ -23,3 +24,13 @@ CREATE TABLE event_exceptions (
 CREATE VIEW live_events AS
 SELECT events.*, project_id FROM events JOIN live_calendars ON live_calendars.id = calendar_id
 WHERE events.deleted_at IS NULL;
+
+CREATE VIEW exceptions_by_event AS
+SELECT id AS event_id, (
+  SELECT json_group_array(json_object(
+    'date', date,
+    'cancelled', json(iif(cancelled_at IS NULL, 'false', 'true')),
+    'changes', json(changes)
+  )) FROM event_exceptions WHERE event_id = events.id
+) AS exceptions
+FROM events;

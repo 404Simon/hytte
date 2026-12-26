@@ -9,13 +9,15 @@ use tower_http::trace::TraceLayer;
 
 use crate::auth;
 use crate::auth::limit::LoginLimit;
+use crate::changes::Live;
 use crate::client_ip::TrustedProxies;
 use crate::mail::Mailer;
-use crate::{calendars, events, invites, projects, settings, trash, users};
+use crate::{calendars, changes, events, invites, projects, settings, trash, users};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
     pub db: SqlitePool,
+    pub live: Live,
     pub login_limit: Arc<LoginLimit>,
     pub mailer: Option<Arc<Mailer>>,
     pub trusted_proxies: Arc<TrustedProxies>,
@@ -26,6 +28,7 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .merge(auth::router())
         .merge(calendars::router())
+        .merge(changes::router())
         .merge(events::router())
         .merge(invites::router())
         .merge(projects::router())

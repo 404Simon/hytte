@@ -1,0 +1,184 @@
+use std::io::{BufRead, BufReader, Read};
+
+use reqwest::blocking::Response;
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
+
+use crate::band::Band;
+use crate::events::{once, weekly};
+
+impl Band {
+    pub fn changes(&self, project_path: &str, since: &Value) -> Value {
+        let path = format!("{project_path}/changes?since={since}");
+        self.send(Method::GET, &path, &self.owner, &Value::Null)
+            .json()
+            .unwrap()
+    }
+
+    fn listen(&self, token: &str) -> LiveConnection {
+        let response = self.send(Method::GET, "/live", token, &Value::Null);
+        assert_eq!(response.status(), StatusCode::OK);
+        LiveConnection(BufReader::new(response))
+    }
+}
+
+struct LiveConnection(BufReader<Response>);
+
+impl LiveConnection {
+    fn next(&mut self) -> Option<String> {
+        self.0
+            .by_ref()
+            .lines()
+            .map_while(Result::ok)
+            .find_map(|line| {
+                let data: Value = serde_json::from_str(line.strip_prefix("data: ")?).unwrap();
+                Some(format!("/projects/{}", data["projectId"].as_str().unwrap()))
+            })
+    }
+}
+
+fn ids(items: &Value) -> Vec<&str> {
+    let items = items.as_array().unwrap();
+    items
+        .iter()
+        .map(|item| item["id"].as_str().or(item.as_str()).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_new_app_gets_everything_and_then_only_changes() {
+    let band = Band::new();
+    let gigs = band.calendar(&band.path, "Gigs");
+    let gig = band.event(&gigs, "Gig", &once("2026-12-05"));
+    let rehearsal = band.event(&gigs, "Rehearsal", &weekly("2026-12-01"));
+
+    let all = band.changes(&band.path, &json!(0));
+    assert_eq!(ids(&all["calendars"]), [&gigs]);
+    assert_eq!(ids(&all["events"]), [&gig.id, &rehearsal.id]);
+
+    let nothing = band.changes(&band.path, &all["revision"]);
+    let revision = &all["revision"];
+    assert_eq!(
+        nothing,
+        json!({ "revision": revision, "calendars": [], "events": [], "removed": [] })
+    );
+
+    let eighth = format!("{}/occurrences/2026-12-08", rehearsal.path);
+    band.change(&band.owner, &eighth, &json!({ "title": "Recording" }));
+    let changes = band.changes(&band.path, revision);
+    assert_eq!(ids(&changes["calendars"]), Vec::<&str>::new());
+    assert_eq!(
+        changes["events"],
+        json!([{
+            "id": rehearsal.id,
+            "calendarId": gigs,
+            "title": "Rehearsal",
+            "description": "",
+            "location": "",
+            "schedule": weekly("2026-12-01"),
+            "exceptions": [{
+                "date": "2026-12-08",
+                "cancelled": false,
+                "changes": { "title": "Recording" }
+            }]
+        }])
+    );
+}
+
+#[test]
+fn removed_items_are_reported_until_they_return() {
+    let band = Band::new();
+    let gigs = band.calendar(&band.path, "Gigs");
+    let gigs_path = format!("{}/calendars/{gigs}", band.path);
+    let gig = band.event(&gigs, "Gig", &once("2026-12-05"));
+    let start = band.changes(&band.path, &json!(0))["revision"].clone();
+    let call = |method, path: &str| {
+        let response = band.send(method, path, &band.owner, &Value::Null);
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    };
+
+    for (path, id) in [(&gig.path, &gig.id), (&gigs_path, &gigs)] {
+        call(Method::DELETE, path);
+        let deleted = band.changes(&band.path, &start);
+        assert_eq!(ids(&deleted["removed"]), [id]);
+
+        call(Method::POST, &format!("{path}/restore"));
+        let restored = band.changes(&band.path, &deleted["revision"]);
+        assert_eq!(ids(&restored["removed"]), Vec::<&str>::new());
+        assert_eq!(ids(&restored["events"]), [&gig.id]);
+    }
+}
+
+#[test]
+fn an_event_that_moves_leaves_one_project_and_enters_the_other() {
+    let band = Band::new();
+    let choir = band.project("Choir");
+    let gigs = band.calendar(&band.path, "Gigs");
+    let concerts = band.calendar(&choir, "Concerts");
+    let gig = band.event(&gigs, "Gig", &once("2026-12-05"));
+
+    for (calendar, left, entered) in [(&concerts, &band.path, &choir), (&gigs, &choir, &band.path)]
+    {
+        band.change(&band.owner, &gig.path, &json!({ "calendarId": calendar }));
+        let left = band.changes(left, &json!(0));
+        assert_eq!(ids(&left["removed"]), [&gig.id]);
+        assert_eq!(ids(&left["events"]), Vec::<&str>::new());
+        let entered = band.changes(entered, &json!(0));
+        assert_eq!(ids(&entered["removed"]), Vec::<&str>::new());
+        assert_eq!(ids(&entered["events"]), [&gig.id]);
+    }
+}
+
+#[test]
+fn only_members_see_changes() {
+    let band = Band::new();
+    let path = format!("{}/changes", band.path);
+
+    for (token, status) in [
+        (band.member("viewer"), StatusCode::OK),
+        (band.outsider(), StatusCode::NOT_FOUND),
+        (band.admin.clone(), StatusCode::FORBIDDEN),
+    ] {
+        let response = band.send(Method::GET, &path, &token, &Value::Null);
+        assert_eq!(response.status(), status);
+    }
+}
+
+#[test]
+fn live_connections_name_the_projects_that_changed() {
+    let band = Band::new();
+    let viewer = band.member("viewer");
+    let choir = band.project("Choir");
+    let mut owner = band.listen(&band.owner);
+    let mut viewer = band.listen(&viewer);
+
+    band.calendar(&choir, "Concerts");
+    band.calendar(&band.path, "Gigs");
+
+    assert_eq!(owner.next().unwrap(), choir);
+    assert_eq!(owner.next().unwrap(), band.path);
+    assert_eq!(viewer.next().unwrap(), band.path);
+}
+
+#[test]
+fn a_live_connection_ends_with_the_session() {
+    let band = Band::new();
+    let viewer = band.member("viewer");
+    let mut connection = band.listen(&viewer);
+
+    band.send(Method::POST, "/auth/logout", &viewer, &Value::Null)
+        .error_for_status()
+        .unwrap();
+    band.calendar(&band.path, "Gigs");
+
+    assert_eq!(connection.next(), None);
+}
+
+#[test]
+fn live_connections_do_not_hold_up_a_shutdown() {
+    let band = Band::new();
+    let mut connection = band.listen(&band.owner);
+
+    assert!(band.server.terminate().success());
+    assert_eq!(connection.next(), None);
+}

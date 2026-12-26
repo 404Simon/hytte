@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: CalendarId\", name AS \"name: Name\", color AS \"color: Color\"\n           FROM live_calendars WHERE project_id = ? ORDER BY name COLLATE NOCASE, id",
+  "query": "SELECT id AS \"id: CalendarId\", name AS \"name: Name\", color AS \"color: Color\"\n           FROM live_calendars WHERE project_id = ? AND revision > ?\n           ORDER BY name COLLATE NOCASE, id",
   "describe": {
     "columns": [
       {
@@ -38,7 +38,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "37808ce8dc1e34f6a5d959e13769c3f566e7fc64627de4b1ac2bea82edd5aac2"
+  "hash": "26c7aef15fd6a5d8bc35a850a0fa154ee4deff6dcdae4b9eb319406003abd403"
 }

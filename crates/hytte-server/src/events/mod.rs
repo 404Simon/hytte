@@ -1,4 +1,5 @@
 mod exceptions;
+mod feed;
 mod occurrences;
 mod text;
 
@@ -11,11 +12,13 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
+pub use self::feed::{SyncedEvent, changed_since, set_revision, set_revision_in};
 pub use self::text::Title;
 use self::text::{Description, Location};
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::calendars::{CalendarId, require_calendar};
+use crate::changes::{Item, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::{ProjectId, ProjectRole};
@@ -34,7 +37,7 @@ pub fn router() -> Router<AppState> {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
-pub struct EventId(Uuid);
+pub struct EventId(pub Uuid);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,10 +72,11 @@ struct SplitEvent {
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Json(event): Json<CreateEvent>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
-    require_calendar(
+    let project_id = require_calendar(
         &mut *tx,
         event.calendar_id,
         &session.user,
@@ -102,21 +106,24 @@ async fn create(
     if created.rows_affected() == 0 {
         return Err(ApiError::Conflict);
     }
-    tx.commit().await?;
+    live.commit(tx, &[(project_id, Item::Event(event.id))])
+        .await?;
     Ok(StatusCode::CREATED)
 }
 
 async fn change(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<EventId>,
     Json(changes): Json<ChangeEvent>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
-    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
-    if let Some(calendar_id) = changes.calendar_id {
-        require_calendar(&mut *tx, calendar_id, &session.user, ProjectRole::Editor).await?;
-    }
+    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    let new_project_id = match changes.calendar_id {
+        None => project_id,
+        Some(id) => require_calendar(&mut *tx, id, &session.user, ProjectRole::Editor).await?,
+    };
     sqlx::query!(
         "UPDATE events SET calendar_id = coalesce(?, calendar_id), title = coalesce(?, title),
            description = coalesce(?, description), location = coalesce(?, location)
@@ -133,30 +140,39 @@ async fn change(
         exceptions::prune(&mut tx, id, &schedule).await?;
         set_schedule(&mut tx, id, schedule).await?;
     }
-    tx.commit().await?;
+    let arrival = (new_project_id, Item::Event(id));
+    if new_project_id == project_id {
+        live.commit(tx, &[arrival]).await?;
+    } else {
+        live.commit(tx, &[(project_id, Item::Removed(id.0)), arrival])
+            .await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn remove(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<EventId>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
-    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
     sqlx::query!(
         "UPDATE events SET deleted_at = unixepoch() WHERE id = ?",
         id
     )
     .execute(&mut *tx)
     .await?;
-    tx.commit().await?;
+    live.commit(tx, &[(project_id, Item::Removed(id.0))])
+        .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn restore(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<EventId>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
@@ -168,19 +184,21 @@ async fn restore(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    require_calendar(&mut *tx, calendar_id, &session.user, ProjectRole::Editor).await?;
-    tx.commit().await?;
+    let project_id =
+        require_calendar(&mut *tx, calendar_id, &session.user, ProjectRole::Editor).await?;
+    live.commit(tx, &[(project_id, Item::Event(id))]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn split(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<EventId>,
     Json(SplitEvent { date, new_id }): Json<SplitEvent>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
-    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    let project_id = require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
     let (first, second) = load_schedule(&mut *tx, id)
         .await?
         .split(date)
@@ -201,7 +219,8 @@ async fn split(
     exceptions::move_from(&mut tx, id, date, new_id).await?;
     set_schedule(&mut tx, id, first).await?;
     set_schedule(&mut tx, new_id, second).await?;
-    tx.commit().await?;
+    let changed = [id, new_id].map(|id| (project_id, Item::Event(id)));
+    live.commit(tx, &changed).await?;
     Ok(StatusCode::CREATED)
 }
 

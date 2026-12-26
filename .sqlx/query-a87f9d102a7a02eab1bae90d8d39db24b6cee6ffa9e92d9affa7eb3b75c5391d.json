@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE calendars SET revision = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "a87f9d102a7a02eab1bae90d8d39db24b6cee6ffa9e92d9affa7eb3b75c5391d"
+}
