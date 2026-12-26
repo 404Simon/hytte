@@ -9,4 +9,5 @@
 apps/web/dist
 apps/web/e2e
 apps/web/node_modules
+apps/web/src/wasm
 crates/*/tests

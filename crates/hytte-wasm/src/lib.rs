@@ -1,0 +1,118 @@
+use std::collections::BTreeMap;
+
+use hytte_core::{Date, Exception, Place, Range, Schedule, SeenOccurrence, Span, Zone};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use tsify::{Ts, Tsify};
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen(typescript_custom_section)]
+const IMPORTS: &str = r#"
+import type { Schemas } from "../api/client";
+import type { Day, Moment } from "../api/schema";
+"#;
+
+#[wasm_bindgen]
+pub struct Repetition {
+    schedule: Schedule,
+    exceptions: BTreeMap<Date, Exception>,
+}
+
+#[derive(Deserialize, Tsify)]
+pub struct RepeatedEvent {
+    #[tsify(type = "Schemas[\"Schedule\"]")]
+    schedule: Schedule,
+    exceptions: Vec<EventException>,
+}
+
+#[derive(Deserialize, Tsify)]
+struct EventException {
+    #[tsify(type = "Day")]
+    date: Date,
+    cancelled: bool,
+    changes: Changes,
+}
+
+#[derive(Deserialize, Tsify)]
+struct Changes {
+    #[tsify(optional, type = "Schemas[\"Span\"] | null")]
+    span: Option<Span>,
+}
+
+#[wasm_bindgen]
+impl Repetition {
+    #[wasm_bindgen(constructor)]
+    pub fn new(event: &Ts<RepeatedEvent>) -> Result<Self, JsError> {
+        let RepeatedEvent {
+            schedule,
+            exceptions,
+        } = event.to_rust()?;
+        let exceptions = exceptions
+            .into_iter()
+            .filter_map(
+                |EventException {
+                     date,
+                     cancelled,
+                     changes,
+                 }| {
+                    if cancelled {
+                        Some((date, Exception::Cancelled))
+                    } else {
+                        Some((date, Exception::Moved(changes.span?)))
+                    }
+                },
+            )
+            .collect();
+        Ok(Self {
+            schedule,
+            exceptions,
+        })
+    }
+
+    pub fn occurrences(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Day")] from: &str,
+        #[wasm_bindgen(unchecked_param_type = "Day")] to: &str,
+        zone: &str,
+    ) -> Result<Vec<Ts<SeenOccurrence>>, JsError> {
+        let zone: Zone = zone.parse()?;
+        let range = Range::new(from.parse()?, to.parse()?, zone.clone())?;
+        let occurrences = self.schedule.occurrences(&range, &self.exceptions);
+        sent(
+            occurrences
+                .iter()
+                .map(|occurrence| occurrence.seen_from(&zone)),
+        )
+    }
+}
+
+#[wasm_bindgen(js_name = placeInLanes)]
+pub fn place_in_lanes(
+    occurrences: Vec<Ts<SeenOccurrence>>,
+    #[wasm_bindgen(unchecked_param_type = "Day")] first: &str,
+    columns: i32,
+) -> Result<Vec<Ts<Place>>, JsError> {
+    let occurrences = received(occurrences)?;
+    sent(hytte_core::place_in_lanes(
+        &occurrences,
+        first.parse()?,
+        columns,
+    ))
+}
+
+fn received<T: Tsify + DeserializeOwned>(values: Vec<Ts<T>>) -> Result<Vec<T>, JsError>
+where
+    T::JsType: Clone,
+{
+    Ok(values
+        .into_iter()
+        .map(|value| value.to_rust())
+        .collect::<Result<_, _>>()?)
+}
+
+fn sent<T: Tsify + Serialize>(values: impl IntoIterator<Item = T>) -> Result<Vec<Ts<T>>, JsError> {
+    Ok(values
+        .into_iter()
+        .map(|value| value.into_ts())
+        .collect::<Result<_, _>>()?)
+}

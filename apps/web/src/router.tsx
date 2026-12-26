@@ -7,11 +7,12 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { CalendarPage } from "./calendar/calendar-page";
+import { isDay, type Day } from "./time/days";
 import { useCopy } from "./copy/copy";
 import { sync } from "./copy/sync";
 import { ErrorPage } from "./pages/error";
 import { ForgotPasswordPage } from "./pages/forgot-password";
-import { HomePage } from "./pages/home";
 import { claimInvite, findInvite, InvitePage } from "./pages/invite";
 import { LoginPage } from "./pages/login";
 import { ResetPasswordPage } from "./pages/reset-password";
@@ -19,6 +20,7 @@ import { SettingsPage } from "./pages/settings";
 import { currentUser, useSession } from "./session";
 import { Shell } from "./shell/shell";
 import { useLanguage } from "./texts";
+import loadRepetitions from "./wasm/hytte_wasm";
 
 const root = createRootRoute({
   beforeLoad: async () => ({ user: await currentUser() }),
@@ -38,7 +40,8 @@ const members = createRoute({
     if (user === null) throw redirect({ to: "/login" });
   },
   loader: async ({ context: { user } }) => {
-    if (useCopy.getState().ownerId !== user?.id) await sync();
+    const synced = useCopy.getState().ownerId === user?.id;
+    await Promise.all([loadRepetitions(), !synced && sync()]);
   },
   component: Shell,
 });
@@ -51,7 +54,12 @@ const guests = createRoute({
   },
 });
 
-const home = createRoute({ getParentRoute: () => members, path: "/", component: HomePage });
+const home = createRoute({
+  getParentRoute: () => members,
+  path: "/",
+  validateSearch: ({ day }: Record<string, unknown>): { day?: Day } => (isDay(day) ? { day } : {}),
+  component: CalendarPage,
+});
 
 const settings = createRoute({
   getParentRoute: () => members,

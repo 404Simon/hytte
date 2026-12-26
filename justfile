@@ -9,6 +9,7 @@ dev:
 dev-web:
     pnpm --dir apps/web install
     pnpm --dir apps/web generate
+    pnpm --dir apps/web wasm
     pnpm --dir apps/web dev
 
 prepare-queries:
@@ -33,6 +34,7 @@ check:
 check-web:
     pnpm --dir apps/web install --frozen-lockfile
     pnpm --dir apps/web generate
+    pnpm --dir apps/web wasm
     pnpm --dir apps/web typecheck
     pnpm --dir apps/web lint
     pnpm --dir apps/web build

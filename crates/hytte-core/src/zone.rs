@@ -19,6 +19,10 @@ impl Zone {
     pub(crate) fn timestamp(&self, local: DateTime) -> Result<Timestamp, jiff::Error> {
         self.0.to_timestamp(local)
     }
+
+    pub(crate) fn local(&self, timestamp: Timestamp) -> DateTime {
+        self.0.to_datetime(timestamp)
+    }
 }
 
 impl FromStr for Zone {

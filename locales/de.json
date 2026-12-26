@@ -83,5 +83,16 @@
   },
   "connection": {
     "offline": "Offline. Du siehst deine letzte Kopie."
+  },
+  "calendar": {
+    "events": "Termine",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "allDay": "Ganztägig",
+    "until": "bis {day}",
+    "nothing": "Nichts geplant",
+    "more": "{count} weitere",
+    "back": "Zurück",
+    "forward": "Weiter"
   }
 }
