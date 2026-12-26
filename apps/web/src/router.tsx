@@ -13,6 +13,7 @@ import { CalendarPage } from "./calendar/calendar-page";
 import { isDay } from "./time/days";
 import { useCopy } from "./copy/copy";
 import { sync } from "./copy/sync";
+import { InboxPage } from "./inbox/inbox-page";
 import { ErrorPage } from "./pages/error";
 import { ForgotPasswordPage } from "./pages/forgot-password";
 import { claimInvite, findInvite, InvitePage } from "./pages/invite";
@@ -80,6 +81,8 @@ const settings = createRoute({
   },
 });
 
+const inbox = createRoute({ getParentRoute: () => members, path: "/inbox", component: InboxPage });
+
 const project = createRoute({
   getParentRoute: () => members,
   path: "/projects/$id",
@@ -122,7 +125,7 @@ const invite = createRoute({
 
 export const router = createRouter({
   routeTree: root.addChildren([
-    members.addChildren([home, settings, project]),
+    members.addChildren([home, settings, inbox, project]),
     guests.addChildren([login, forgotPassword]),
     resetPassword,
     invite,
