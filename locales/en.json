@@ -16,5 +16,20 @@
       "subject": "Reset your Hytte password",
       "body": "Hello {name},\n\nChoose a new password with this link:\n{link}\n\nThe link works once and expires after one hour. If you didn't ask for a new password, you can ignore this email.\n"
     }
+  },
+  "login": {
+    "title": "Come on in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Log in",
+    "wrong": "The email or password is wrong."
+  },
+  "account": {
+    "logOut": "Log out"
+  },
+  "errors": {
+    "offline": "Hytte can't reach the server. Check your connection and try again.",
+    "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+    "unexpected": "Something went wrong. Please try again."
   }
 }

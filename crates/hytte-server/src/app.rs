@@ -1,9 +1,11 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::FromRef;
 use axum::http::StatusCode;
 use sqlx::SqlitePool;
+use tower_http::compression::CompressionLayer;
 use tower_http::trace::TraceLayer;
 use utoipa::openapi::path::{ParameterBuilder, ParameterIn};
 use utoipa::openapi::schema::Type;
@@ -16,7 +18,7 @@ use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
 use crate::client_ip::TrustedProxies;
 use crate::mail::Mailer;
-use crate::{calendars, events, feed, inbox, invites, projects, settings, trash, users};
+use crate::{calendars, events, feed, inbox, invites, projects, settings, trash, users, web};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
@@ -27,9 +29,11 @@ pub struct AppState {
     pub trusted_proxies: Arc<TrustedProxies>,
 }
 
-pub fn router(state: AppState) -> Router {
-    Router::new()
-        .nest("/api/v1", api().into())
+pub fn router(state: AppState, web_dir: &Path) -> Router {
+    let api = Router::from(api()).fallback(async || StatusCode::NOT_FOUND);
+    web::router(web_dir)
+        .nest("/api/v1", api)
+        .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }

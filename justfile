@@ -4,7 +4,12 @@ default:
     @just --list
 
 dev:
-    HYTTE_DATA_DIR=dev-data HYTTE_ADMIN_EMAIL=dev@example.org HYTTE_ADMIN_PASSWORD=development cargo run
+    HYTTE_DATA_DIR=dev-data HYTTE_WEB_DIR=apps/web/dist HYTTE_ADMIN_EMAIL=dev@example.org HYTTE_ADMIN_PASSWORD=development cargo run
+
+dev-web:
+    pnpm --dir apps/web install
+    pnpm --dir apps/web generate
+    pnpm --dir apps/web dev
 
 prepare-queries:
     mkdir -p target
@@ -24,3 +29,17 @@ check:
     cargo deny check
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo test --workspace --locked
+
+check-web:
+    pnpm --dir apps/web install --frozen-lockfile
+    pnpm --dir apps/web generate
+    pnpm --dir apps/web typecheck
+    pnpm --dir apps/web lint
+    pnpm --dir apps/web build
+
+e2e: check-web
+    cargo build --package hytte-server --locked
+    pnpm --dir apps/web e2e --project desktop --project fold --project phone
+
+e2e-webkit:
+    pnpm --dir apps/web e2e --project webkit

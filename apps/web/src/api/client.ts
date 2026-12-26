@@ -1,0 +1,37 @@
+import createClient from "openapi-fetch";
+
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+
+const TIMEOUT = 30_000;
+
+export class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(`The server answered with status ${status}`);
+  }
+}
+
+export class OfflineError extends Error {}
+
+async function send(request: Request): Promise<Response> {
+  try {
+    const response = await fetch(request, { signal: AbortSignal.timeout(TIMEOUT) });
+    await response.clone().arrayBuffer();
+    return response;
+  } catch (cause) {
+    throw new OfflineError("The server cannot be reached", { cause });
+  }
+}
+
+export const api = createClient<paths>({
+  baseUrl: "/api/v1",
+  fetch: send,
+  headers: { "x-session": "cookie" },
+});
+
+api.use({
+  onResponse({ response }) {
+    if (!response.ok) throw new ApiError(response.status);
+  },
+});

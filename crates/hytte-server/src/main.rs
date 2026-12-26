@@ -20,6 +20,7 @@ mod settings;
 mod shutdown;
 mod trash;
 mod users;
+mod web;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -50,14 +51,15 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("bind {}", config.bind))?;
     tracing::info!("listening on http://{}", listener.local_addr()?);
     let live = Live::new();
-    let router = app::router(AppState {
+    let state = AppState {
         db,
         live: live.clone(),
         login_limit: Arc::new(LoginLimit::default()),
         mailer: config.mail.map(Mailer::new).map(Arc::new),
         trusted_proxies: Arc::new(config.trusted_proxies),
-    });
-    let service = router.into_make_service_with_connect_info::<SocketAddr>();
+    };
+    let service =
+        app::router(state, &config.web_dir).into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, service)
         .with_graceful_shutdown(async move {
             shutdown.await;

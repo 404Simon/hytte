@@ -27,3 +27,4 @@ mod server;
 mod smtp;
 mod trash;
 mod users;
+mod web;

@@ -1,2 +1,7 @@
 target/
 /dev-data/
+node_modules/
+/apps/web/dist/
+/apps/web/src/api/schema.d.ts
+/apps/web/playwright-report/
+/apps/web/test-results/

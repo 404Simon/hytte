@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <style>
+    .tile { fill: #c8321e }
+    .cabin { fill: #fff9f2 }
+    .light { fill: #ffc336 }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #f97a55 }
+      .cabin { fill: #290c06 }
+      .light { fill: #fff4c8 }
+    }
+  </style>
+  <rect class="tile" width="512" height="512" rx="116" />
+  <path class="cabin" d="M120 96a16 16 0 0 1 16-16h48a16 16 0 0 1 16 16v103l40-33a25 25 0 0 1 32 0l109 90a30 30 0 0 1 11 23v137a16 16 0 0 1-16 16h-48a16 16 0 0 1-16-16V298l-56-46-56 46v118a16 16 0 0 1-16 16h-48a16 16 0 0 1-16-16z" />
+  <circle class="light" cx="256" cy="380" r="46" />
+</svg>

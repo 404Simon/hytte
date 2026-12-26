@@ -2,6 +2,11 @@
 !.sqlx
 !Cargo.lock
 !Cargo.toml
+!apps/web
 !crates
 !locales
+!openapi.json
+apps/web/dist
+apps/web/e2e
+apps/web/node_modules
 crates/*/tests
