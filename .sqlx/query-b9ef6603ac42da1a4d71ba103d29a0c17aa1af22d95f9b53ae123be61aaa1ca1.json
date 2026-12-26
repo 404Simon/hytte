@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT project_invites.id AS \"id: ProjectInviteId\", project_invites.email AS \"email: Email\",\n                  role AS \"role: ProjectRole\"\n           FROM project_invites LEFT JOIN invites ON project_invite_id = project_invites.id\n           WHERE project_id = ? AND (user_id IS NOT NULL OR expires_at > unixepoch())\n           ORDER BY project_invites.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: ProjectInviteId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "project_invites",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "email: Email",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_invites",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "name": "role: ProjectRole",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_invites",
+            "name": "role"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b9ef6603ac42da1a4d71ba103d29a0c17aa1af22d95f9b53ae123be61aaa1ca1"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM project_invites\n         WHERE id IN (SELECT project_invite_id FROM invites WHERE expires_at <= unixepoch())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "3df362d9acb0b5a9f9ac30f76cceab23bc7b38f35baf241f9cacff4aac5f430d"
+}

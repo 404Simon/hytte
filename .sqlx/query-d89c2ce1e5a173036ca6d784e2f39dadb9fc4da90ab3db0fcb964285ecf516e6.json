@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM invites WHERE id = ?\n           RETURNING project_invite_id AS \"project_invite_id: ProjectInviteId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "project_invite_id: ProjectInviteId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "project_invite_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d89c2ce1e5a173036ca6d784e2f39dadb9fc4da90ab3db0fcb964285ecf516e6"
+}

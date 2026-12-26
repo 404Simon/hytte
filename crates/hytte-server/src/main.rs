@@ -8,6 +8,7 @@ mod invites;
 mod mail;
 mod projects;
 mod public_url;
+mod settings;
 mod shutdown;
 mod users;
 

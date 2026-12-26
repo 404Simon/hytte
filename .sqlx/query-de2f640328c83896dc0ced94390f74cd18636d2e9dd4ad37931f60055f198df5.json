@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM invites\n           WHERE token_hash = ? AND expires_at > unixepoch() AND project_invite_id IS NOT NULL\n           RETURNING project_invite_id AS \"id!: ProjectInviteId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: ProjectInviteId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "project_invite_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "de2f640328c83896dc0ced94390f74cd18636d2e9dd4ad37931f60055f198df5"
+}

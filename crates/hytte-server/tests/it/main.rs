@@ -3,6 +3,7 @@ mod invite_email;
 mod invites;
 mod login_limit;
 mod password_reset;
+mod project_invites;
 mod project_members;
 mod projects;
 mod serve;

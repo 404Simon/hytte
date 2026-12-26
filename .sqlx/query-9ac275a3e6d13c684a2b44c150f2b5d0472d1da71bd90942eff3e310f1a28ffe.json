@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(SELECT 1 FROM project_members WHERE project_id = ?1 AND user_id = ?2)\n             OR EXISTS(SELECT 1 FROM project_invites\n                       WHERE project_id = ?1 AND (user_id = ?2 OR email = ?3)) AS \"exists: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "exists: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9ac275a3e6d13c684a2b44c150f2b5d0472d1da71bd90942eff3e310f1a28ffe"
+}

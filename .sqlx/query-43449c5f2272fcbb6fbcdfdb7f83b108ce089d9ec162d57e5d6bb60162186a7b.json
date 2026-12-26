@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT owners_invite_new_people AS \"owners_invite_new_people: bool\" FROM settings",
+  "describe": {
+    "columns": [
+      {
+        "name": "owners_invite_new_people: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "owners_invite_new_people"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "43449c5f2272fcbb6fbcdfdb7f83b108ce089d9ec162d57e5d6bb60162186a7b"
+}
