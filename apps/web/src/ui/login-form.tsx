@@ -1,14 +1,15 @@
 import { api } from "../api/client";
-import { signedIn } from "../session";
+import { startSession } from "../session";
 import { useTexts } from "../texts";
 import { Field } from "./field";
 import { Form, text } from "./form";
 
-async function logIn(values: FormData) {
-  const { data } = await api.POST("/auth/login", {
-    body: { email: text(values, "email"), password: text(values, "password") },
-  });
-  signedIn(data?.user);
+function logIn(values: FormData) {
+  return startSession(
+    api.POST("/auth/login", {
+      body: { email: text(values, "email"), password: text(values, "password") },
+    }),
+  );
 }
 
 export function LoginForm({ email }: { email?: string | undefined }) {

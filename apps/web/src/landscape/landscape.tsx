@@ -15,8 +15,8 @@ const NARROW = "668 0 460 230";
 export function Landscape({ month, className }: Props) {
   return (
     <div className={className} style={colors(paletteOf(month))} aria-hidden>
-      <Scene view={WIDE} month={month} className="max-sm:hidden" />
-      <Scene view={NARROW} month={month} className="sm:hidden" />
+      <Scene view={WIDE} month={month} className="max-fold:hidden" />
+      <Scene view={NARROW} month={month} className="fold:hidden" />
     </div>
   );
 }

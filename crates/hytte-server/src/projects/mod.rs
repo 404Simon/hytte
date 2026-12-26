@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::session::{AdminSession, Session};
+use crate::changes::Live;
 use crate::error::ApiError;
 use crate::users::{Name, Role, User, UserId};
 
@@ -62,6 +63,7 @@ struct Project {
     #[serde(flatten)]
     kind: ProjectKind,
     role: ProjectRole,
+    revision: i64,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -76,7 +78,8 @@ async fn list(
 ) -> Result<Json<Vec<Project>>, ApiError> {
     let projects = sqlx::query_as!(
         Project,
-        r#"SELECT id AS "id: ProjectId", name AS "kind: Name", role AS "role: ProjectRole"
+        r#"SELECT id AS "id: ProjectId", name AS "kind: Name", role AS "role: ProjectRole",
+                  revision
            FROM projects JOIN project_members ON project_id = id
            WHERE user_id = ? ORDER BY name COLLATE NOCASE, id"#,
         session.user.id
@@ -116,15 +119,18 @@ async fn list_shared(
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Json(ProjectDetails { name }): Json<ProjectDetails>,
 ) -> Result<(StatusCode, Json<Project>), ApiError> {
     let mut tx = db.begin().await?;
     let id = insert_shared(&mut tx, session.user.id, &name).await?;
     tx.commit().await?;
+    live.projects_changed([session.user.id]);
     let project = Project {
         id,
         kind: ProjectKind::Shared { name },
         role: ProjectRole::Owner,
+        revision: 0,
     };
     Ok((StatusCode::CREATED, Json(project)))
 }
@@ -138,6 +144,7 @@ async fn create(
 async fn rename(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<ProjectId>,
     Json(ProjectDetails { name }): Json<ProjectDetails>,
 ) -> Result<StatusCode, ApiError> {
@@ -145,6 +152,7 @@ async fn rename(
     sqlx::query!("UPDATE projects SET name = ? WHERE id = ?", name, id)
         .execute(&db)
         .await?;
+    live.projects_changed(member_ids(&db, id).await?);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -152,12 +160,15 @@ async fn rename(
 async fn remove(
     session: Session,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<ProjectId>,
 ) -> Result<StatusCode, ApiError> {
     require_manager(&db, id, &session.user).await?;
+    let members = member_ids(&db, id).await?;
     sqlx::query!("DELETE FROM projects WHERE id = ?", id)
         .execute(&db)
         .await?;
+    live.projects_changed(members);
     Ok(StatusCode::NO_CONTENT)
 }
 

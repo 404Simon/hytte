@@ -1,5 +1,6 @@
 import { api } from "../api/client";
-import { logOut, signedIn, type User } from "../session";
+import { change } from "../copy/sync";
+import { logOut, type User } from "../session";
 import { type Language, useTexts } from "../texts";
 import { useTheme } from "../theme";
 import { Button } from "../ui/button";
@@ -13,15 +14,14 @@ import { useAction } from "../ui/use-action";
 
 const LANGUAGES: Record<Language, string> = { de: "Deutsch", en: "English" };
 
+function changeLanguage(language: Language) {
+  return change(api.PATCH("/auth/me", { body: { language } }));
+}
+
 export function SettingsPage({ user }: { user: User }) {
   const { account, settings } = useTexts();
   const { theme } = useTheme();
   const { run, pending, error } = useAction();
-
-  async function changeLanguage(language: Language) {
-    await api.PATCH("/auth/me", { body: { language } });
-    signedIn({ ...user, language });
-  }
 
   return (
     <Page title={settings.title}>

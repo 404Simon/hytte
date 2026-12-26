@@ -3,6 +3,10 @@
 @import "@fontsource/sofia-sans-extra-condensed/800.css";
 
 @theme {
+  --breakpoint-*: initial;
+  --breakpoint-fold: 37.5rem;
+  --breakpoint-desktop: 62.5rem;
+
   --color-*: initial;
   --color-panel: light-dark(oklch(0.992 0.002 240), oklch(0.185 0.014 268));
   --color-side: light-dark(oklch(0.945 0.007 245), oklch(0.135 0.012 268));
@@ -71,4 +75,23 @@
   line-height: 0.92;
   letter-spacing: -0.005em;
   text-wrap: balance;
+}
+
+@utility calendar-color {
+  --slab: light-dark(
+    oklch(from var(--calendar) 0.87 min(c, 0.09) h),
+    oklch(from var(--calendar) 0.42 min(c, 0.115) h)
+  );
+  --slab-ink: light-dark(
+    oklch(from var(--calendar) 0.3 min(c, 0.09) h),
+    oklch(from var(--calendar) 0.965 min(c, 0.02) h)
+  );
+  --slab-soft: light-dark(
+    oklch(from var(--calendar) 0.42 min(c, 0.09) h),
+    oklch(from var(--calendar) 0.85 min(c, 0.05) h)
+  );
+  --bar: light-dark(
+    oklch(from var(--calendar) 0.66 min(c * 1.2, 0.175) h),
+    oklch(from var(--calendar) 0.74 min(c * 1.2, 0.15) h)
+  );
 }

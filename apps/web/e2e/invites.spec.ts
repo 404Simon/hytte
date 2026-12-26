@@ -33,7 +33,7 @@ test("a new person registers and accepts a project invite", async ({ page }) => 
   await page.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("heading")).toBeVisible();
+  await expect(page.getByRole("heading").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
