@@ -1,0 +1,66 @@
+use std::io::{BufRead, BufReader};
+use std::path::Path;
+use std::process::{Child, Command, ExitStatus, Stdio};
+
+use reqwest::Method;
+use reqwest::blocking::{Client, RequestBuilder};
+
+pub const EMAIL: &str = "ada@example.org";
+pub const PASSWORD: &str = "correct horse";
+
+pub struct Server {
+    process: Child,
+    url: String,
+}
+
+impl Server {
+    pub fn start(command: &mut Command) -> Self {
+        let mut process = command.spawn().unwrap();
+        let logs = BufReader::new(process.stdout.take().unwrap());
+        let url = logs
+            .lines()
+            .map_while(Result::ok)
+            .find_map(|line| Some(line.split_once("listening on ")?.1.to_owned()))
+            .expect("the server listens");
+        Self { process, url }
+    }
+
+    pub fn request(&self, method: Method, path: &str) -> RequestBuilder {
+        Client::new().request(method, format!("{}/api/v1{path}", self.url))
+    }
+
+    pub fn terminate(mut self) -> ExitStatus {
+        let sent = Command::new("kill")
+            .arg(self.process.id().to_string())
+            .status()
+            .unwrap();
+        assert!(sent.success());
+        self.process.wait().unwrap()
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}
+
+pub fn command(data_dir: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_hytte-server"));
+    command
+        .env_clear()
+        .env("HYTTE_BIND", "127.0.0.1:0")
+        .env("HYTTE_DATA_DIR", data_dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    command
+}
+
+pub fn command_with_admin(data_dir: &Path) -> Command {
+    let mut command = command(data_dir);
+    command
+        .env("HYTTE_ADMIN_EMAIL", EMAIL)
+        .env("HYTTE_ADMIN_PASSWORD", PASSWORD);
+    command
+}
