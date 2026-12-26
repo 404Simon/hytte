@@ -1,0 +1,200 @@
+CREATE TABLE settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  owners_invite_new_people INTEGER NOT NULL CHECK (owners_invite_new_people IN (0, 1))
+) STRICT;
+
+INSERT INTO settings (id, owners_invite_new_people) VALUES (1, 1);
+
+CREATE TABLE users (
+  id BLOB PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+) STRICT;
+
+CREATE TABLE sessions (
+  token_hash BLOB PRIMARY KEY,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+) STRICT;
+
+CREATE INDEX sessions_user_id ON sessions(user_id);
+
+CREATE TABLE password_resets (
+  user_id BLOB PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  token_hash BLOB NOT NULL UNIQUE,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE projects (
+  id BLOB PRIMARY KEY,
+  name TEXT,
+  personal_of BLOB UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL DEFAULT 0,
+  CHECK ((name IS NULL) = (personal_of IS NOT NULL))
+) STRICT;
+
+CREATE TABLE project_members (
+  project_id BLOB NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
+  joined_at_ms INTEGER NOT NULL,
+  PRIMARY KEY (project_id, user_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX project_members_user_id ON project_members(user_id);
+
+CREATE TABLE project_invites (
+  id BLOB PRIMARY KEY,
+  project_id BLOB NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
+  invited_by BLOB REFERENCES users(id) ON DELETE SET NULL,
+  user_id BLOB REFERENCES users(id) ON DELETE CASCADE,
+  UNIQUE (project_id, email)
+) STRICT;
+
+CREATE INDEX project_invites_user_id ON project_invites(user_id);
+
+CREATE TABLE invites (
+  id BLOB PRIMARY KEY,
+  token_hash BLOB NOT NULL UNIQUE,
+  email TEXT,
+  project_invite_id BLOB UNIQUE REFERENCES project_invites(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE item_revisions (
+  project_id BLOB NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  item_id BLOB NOT NULL,
+  revision INTEGER NOT NULL,
+  removed INTEGER NOT NULL CHECK (removed IN (0, 1)),
+  PRIMARY KEY (project_id, item_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE calendars (
+  id BLOB PRIMARY KEY,
+  project_id BLOB NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL,
+  deleted_at INTEGER
+) STRICT;
+
+CREATE INDEX calendars_project_id ON calendars(project_id);
+
+CREATE TABLE calendar_preferences (
+  calendar_id BLOB NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  preferences TEXT NOT NULL,
+  PRIMARY KEY (calendar_id, user_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX calendar_preferences_user_id ON calendar_preferences(user_id);
+
+CREATE TABLE events (
+  id BLOB PRIMARY KEY,
+  calendar_id BLOB NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  location TEXT NOT NULL,
+  schedule TEXT NOT NULL,
+  first_day TEXT NOT NULL,
+  last_day TEXT,
+  for_everyone INTEGER NOT NULL DEFAULT 1 CHECK (for_everyone IN (0, 1)),
+  created_by BLOB REFERENCES users(id) ON DELETE SET NULL,
+  deleted_at INTEGER
+) STRICT;
+
+CREATE INDEX events_calendar_id ON events(calendar_id);
+CREATE INDEX events_created_by ON events(created_by);
+
+CREATE TABLE event_exceptions (
+  event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  cancelled_at INTEGER,
+  changes TEXT NOT NULL,
+  for_everyone INTEGER CHECK (for_everyone IN (0, 1)),
+  PRIMARY KEY (event_id, date)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE event_participants (
+  event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  invited_by BLOB REFERENCES users(id) ON DELETE SET NULL,
+  PRIMARY KEY (event_id, date, user_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX event_participants_user_id ON event_participants(user_id);
+CREATE INDEX event_participants_invited_by ON event_participants(invited_by);
+
+CREATE TABLE event_answers (
+  event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  answer TEXT NOT NULL CHECK (answer IN ('yes', 'no', 'maybe')),
+  PRIMARY KEY (event_id, user_id, date)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX event_answers_user_id ON event_answers(user_id);
+
+CREATE TABLE event_reminders (
+  event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reminders TEXT NOT NULL,
+  PRIMARY KEY (event_id, user_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX event_reminders_user_id ON event_reminders(user_id);
+
+CREATE TABLE news (
+  id BLOB PRIMARY KEY,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  caused_by BLOB REFERENCES users(id) ON DELETE SET NULL,
+  content TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  read_at INTEGER
+) STRICT;
+
+CREATE INDEX news_user_id ON news(user_id);
+CREATE INDEX news_event_id ON news(event_id);
+CREATE INDEX news_caused_by ON news(caused_by);
+
+CREATE VIEW live_calendars AS SELECT * FROM calendars WHERE deleted_at IS NULL;
+
+CREATE VIEW live_events AS
+SELECT events.*, project_id FROM events JOIN live_calendars ON live_calendars.id = calendar_id
+WHERE events.deleted_at IS NULL;
+
+CREATE VIEW audiences AS
+SELECT event_id, date, iif(for_everyone, json_object('kind', 'everyone'), json_object(
+  'kind', 'chosen',
+  'members', json((
+    SELECT json_group_array(lower(hex(user_id)))
+    FROM event_participants JOIN project_members USING (user_id)
+    WHERE event_id = choices.event_id AND date = choices.date AND project_id = choices.project_id
+  ))
+)) AS audience
+FROM (
+  SELECT id AS event_id, '' AS date, for_everyone, project_id FROM live_events
+  UNION ALL
+  SELECT event_id, date, event_exceptions.for_everyone, project_id
+  FROM event_exceptions JOIN live_events ON id = event_id
+  WHERE event_exceptions.for_everyone IS NOT NULL
+) AS choices;
+
+CREATE VIEW exceptions_by_event AS
+SELECT id AS event_id, (
+  SELECT json_group_array(json_object(
+    'date', date,
+    'cancelled', json(iif(cancelled_at IS NULL, 'false', 'true')),
+    'changes', json_patch(changes, json_object('audience', json(audience)))
+  ))
+  FROM event_exceptions LEFT JOIN audiences USING (event_id, date)
+  WHERE event_id = live_events.id
+) AS exceptions
+FROM live_events;
