@@ -1,5 +1,8 @@
 mod auth;
+mod band;
 mod calendars;
+mod event_exceptions;
+mod events;
 mod invite_email;
 mod invites;
 mod login_limit;

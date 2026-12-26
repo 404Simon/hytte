@@ -1,0 +1,255 @@
+mod exceptions;
+mod occurrences;
+mod text;
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::routing::{patch, post};
+use axum::{Json, Router};
+use hytte_core::{Date, Schedule};
+use serde::{Deserialize, Serialize};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
+use uuid::Uuid;
+
+use self::text::{Description, Location, Title};
+use crate::app::AppState;
+use crate::auth::session::Session;
+use crate::calendars::{CalendarId, require_calendar};
+use crate::db::begin_write;
+use crate::error::ApiError;
+use crate::projects::{ProjectId, ProjectRole};
+use crate::users::User;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/events", post(create))
+        .route("/events/{id}", patch(change).delete(remove))
+        .route("/events/{id}/split", post(split))
+        .merge(exceptions::router())
+        .merge(occurrences::router())
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct EventId(Uuid);
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateEvent {
+    id: EventId,
+    calendar_id: CalendarId,
+    title: Title,
+    #[serde(default)]
+    description: Description,
+    #[serde(default)]
+    location: Location,
+    schedule: Schedule,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChangeEvent {
+    calendar_id: Option<CalendarId>,
+    title: Option<Title>,
+    description: Option<Description>,
+    location: Option<Location>,
+    schedule: Option<Schedule>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SplitEvent {
+    date: Date,
+    new_id: EventId,
+}
+
+async fn create(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Json(event): Json<CreateEvent>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = begin_write(&db).await?;
+    require_calendar(
+        &mut *tx,
+        event.calendar_id,
+        &session.user,
+        ProjectRole::Editor,
+    )
+    .await?;
+    let StoredSchedule {
+        schedule,
+        first_day,
+        last_day,
+    } = event.schedule.into();
+    let created = sqlx::query!(
+        "INSERT INTO events
+           (id, calendar_id, title, description, location, schedule, first_day, last_day)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        event.id,
+        event.calendar_id,
+        event.title,
+        event.description,
+        event.location,
+        schedule,
+        first_day,
+        last_day
+    )
+    .execute(&mut *tx)
+    .await?;
+    if created.rows_affected() == 0 {
+        return Err(ApiError::Conflict);
+    }
+    tx.commit().await?;
+    Ok(StatusCode::CREATED)
+}
+
+async fn change(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path(id): Path<EventId>,
+    Json(changes): Json<ChangeEvent>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = begin_write(&db).await?;
+    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    if let Some(calendar_id) = changes.calendar_id {
+        require_calendar(&mut *tx, calendar_id, &session.user, ProjectRole::Editor).await?;
+    }
+    sqlx::query!(
+        "UPDATE events SET calendar_id = coalesce(?, calendar_id), title = coalesce(?, title),
+           description = coalesce(?, description), location = coalesce(?, location)
+         WHERE id = ?",
+        changes.calendar_id,
+        changes.title,
+        changes.description,
+        changes.location,
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    if let Some(schedule) = changes.schedule {
+        exceptions::prune(&mut tx, id, &schedule).await?;
+        set_schedule(&mut tx, id, schedule).await?;
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn remove(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path(id): Path<EventId>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = begin_write(&db).await?;
+    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    sqlx::query!("DELETE FROM events WHERE id = ?", id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn split(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Path(id): Path<EventId>,
+    Json(SplitEvent { date, new_id }): Json<SplitEvent>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = begin_write(&db).await?;
+    require_event(&mut *tx, id, &session.user, ProjectRole::Editor).await?;
+    let (first, second) = load_schedule(&mut *tx, id)
+        .await?
+        .split(date)
+        .ok_or(ApiError::NotFound)?;
+    let copied = sqlx::query!(
+        "INSERT INTO events
+           (id, calendar_id, title, description, location, schedule, first_day, last_day)
+         SELECT ?, calendar_id, title, description, location, schedule, first_day, last_day
+         FROM events WHERE id = ? ON CONFLICT DO NOTHING",
+        new_id,
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    if copied.rows_affected() == 0 {
+        return Err(ApiError::Conflict);
+    }
+    exceptions::move_from(&mut tx, id, date, new_id).await?;
+    set_schedule(&mut tx, id, first).await?;
+    set_schedule(&mut tx, new_id, second).await?;
+    tx.commit().await?;
+    Ok(StatusCode::CREATED)
+}
+
+struct StoredSchedule {
+    schedule: types::Json<Schedule>,
+    first_day: String,
+    last_day: Option<String>,
+}
+
+impl From<Schedule> for StoredSchedule {
+    fn from(schedule: Schedule) -> Self {
+        let span = schedule.span();
+        Self {
+            first_day: span.first_day().to_string(),
+            last_day: (!schedule.repeats()).then(|| span.last_day().to_string()),
+            schedule: types::Json(schedule),
+        }
+    }
+}
+
+async fn set_schedule(
+    db: &mut SqliteConnection,
+    id: EventId,
+    schedule: Schedule,
+) -> sqlx::Result<()> {
+    let StoredSchedule {
+        schedule,
+        first_day,
+        last_day,
+    } = schedule.into();
+    sqlx::query!(
+        "UPDATE events SET schedule = ?, first_day = ?, last_day = ? WHERE id = ?",
+        schedule,
+        first_day,
+        last_day,
+        id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+async fn load_schedule(db: impl SqliteExecutor<'_>, id: EventId) -> sqlx::Result<Schedule> {
+    let types::Json(schedule) = sqlx::query_scalar!(
+        r#"SELECT schedule AS "schedule: types::Json<Schedule>" FROM events WHERE id = ?"#,
+        id
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(schedule)
+}
+
+async fn require_event(
+    db: impl SqliteExecutor<'_>,
+    id: EventId,
+    user: &User,
+    minimum: ProjectRole,
+) -> Result<ProjectId, ApiError> {
+    let event = sqlx::query!(
+        r#"SELECT calendars.project_id AS "project_id: ProjectId", role AS "role: ProjectRole"
+           FROM events
+           JOIN calendars ON calendars.id = calendar_id
+           JOIN project_members ON project_members.project_id = calendars.project_id
+           WHERE events.id = ? AND user_id = ?"#,
+        id,
+        user.id
+    )
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if event.role < minimum {
+        return Err(ApiError::Forbidden);
+    }
+    Ok(event.project_id)
+}

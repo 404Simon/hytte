@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT calendars.project_id AS \"project_id: ProjectId\", role AS \"role: ProjectRole\"\n           FROM calendars\n           JOIN project_members ON project_members.project_id = calendars.project_id\n           WHERE id = ? AND user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "project_id: ProjectId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "name": "role: ProjectRole",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_members",
+            "name": "role"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ff2a85bf9af4615d43bddbe0b2436c3db2c602cdcf6ff23c9ef3c9fc19953c60"
+}

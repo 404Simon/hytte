@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE events SET schedule = ?, first_day = ?, last_day = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "2924e09da1eac6b158e99ec340304e346367677315e3827002f4284f6b076e6c"
+}

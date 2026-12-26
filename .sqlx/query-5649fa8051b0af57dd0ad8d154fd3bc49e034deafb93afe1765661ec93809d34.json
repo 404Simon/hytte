@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT cancelled AS \"cancelled: bool\", changes AS \"changes: types::Json<Changes>\"\n           FROM event_exceptions WHERE event_id = ? AND date = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "cancelled: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "event_exceptions",
+            "name": "cancelled"
+          }
+        }
+      },
+      {
+        "name": "changes: types::Json<Changes>",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_exceptions",
+            "name": "changes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "5649fa8051b0af57dd0ad8d154fd3bc49e034deafb93afe1765661ec93809d34"
+}
