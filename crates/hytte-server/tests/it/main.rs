@@ -3,6 +3,7 @@ mod band;
 mod calendars;
 mod changes;
 mod event_exceptions;
+mod event_people;
 mod events;
 mod invite_email;
 mod invites;

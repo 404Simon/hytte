@@ -80,7 +80,9 @@ fn a_new_app_gets_everything_and_then_only_changes() {
                 "date": "2026-12-08",
                 "cancelled": false,
                 "changes": { "title": "Recording" }
-            }]
+            }],
+            "audience": { "kind": "everyone" },
+            "answers": []
         }])
     );
 }

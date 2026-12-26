@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT date FROM event_exceptions WHERE event_id = ?",
+  "query": "SELECT date FROM event_exceptions WHERE event_id = ?1\n         UNION SELECT date FROM event_answers WHERE event_id = ?1 AND date <> ''",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "19441333b5a9b3974a48948889fbec98d575e743b0a95723f1b39a3c64d46a5d"
+  "hash": "78aff3bc02585ff4035b2b5b95742ab3578f2b11ebcb33967bc370362c5030e5"
 }

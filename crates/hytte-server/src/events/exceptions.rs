@@ -107,7 +107,7 @@ async fn restore(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn load_changes(
+pub async fn load_changes(
     db: &mut SqliteConnection,
     id: EventId,
     date: Date,
@@ -159,13 +159,24 @@ pub async fn prune(
     id: EventId,
     schedule: &Schedule,
 ) -> anyhow::Result<()> {
-    let dates = sqlx::query_scalar!("SELECT date FROM event_exceptions WHERE event_id = ?", id)
-        .fetch_all(&mut *db)
-        .await?;
+    let dates = sqlx::query_scalar!(
+        "SELECT date FROM event_exceptions WHERE event_id = ?1
+         UNION SELECT date FROM event_answers WHERE event_id = ?1 AND date <> ''",
+        id
+    )
+    .fetch_all(&mut *db)
+    .await?;
     for date in dates {
         if !schedule.repeats_on(date.parse()?) {
             sqlx::query!(
                 "DELETE FROM event_exceptions WHERE event_id = ? AND date = ?",
+                id,
+                date
+            )
+            .execute(&mut *db)
+            .await?;
+            sqlx::query!(
+                "DELETE FROM event_answers WHERE event_id = ? AND date = ?",
                 id,
                 date
             )

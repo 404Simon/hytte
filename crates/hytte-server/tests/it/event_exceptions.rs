@@ -14,7 +14,7 @@ impl Band {
         self.send(method, path, &self.owner, &Value::Null).status()
     }
 
-    fn split(&self, event: &Event, date: &str) -> (StatusCode, Event) {
+    pub fn split(&self, event: &Event, date: &str) -> (StatusCode, Event) {
         let new = Event::new_id();
         let path = format!("{}/split", event.path);
         let body = json!({ "date": date, "newId": new.id });
