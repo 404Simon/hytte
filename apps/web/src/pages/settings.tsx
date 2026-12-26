@@ -1,3 +1,6 @@
+import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
+
 import { api } from "../api/client";
 import { change } from "../copy/sync";
 import { ProjectLinks } from "../project/project-links";
@@ -11,6 +14,7 @@ import { Field } from "../ui/field";
 import { Form, text } from "../ui/form";
 import { NewPasswordField } from "../ui/new-password";
 import { Column, Page, Section } from "../ui/page";
+import { ROW } from "../ui/row";
 import { useAction } from "../ui/use-action";
 
 const LANGUAGES: Record<Language, string> = { de: "Deutsch", en: "English" };
@@ -20,7 +24,7 @@ function changeLanguage(language: Language) {
 }
 
 export function SettingsPage({ user }: { user: User }) {
-  const { account, projects, settings } = useTexts();
+  const { account, admin, projects, settings } = useTexts();
   const { theme } = useTheme();
   const { run, pending, error } = useAction();
 
@@ -56,6 +60,14 @@ export function SettingsPage({ user }: { user: User }) {
         <Section title={projects.title}>
           <ProjectLinks />
         </Section>
+        {user.role === "admin" && (
+          <Section title={admin.title}>
+            <Link to="/admin" className={ROW}>
+              {admin.open}
+              <ChevronRight size={18} />
+            </Link>
+          </Section>
+        )}
         <Section title={settings.changePassword}>
           <ChangePasswordForm />
         </Section>

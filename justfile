@@ -41,7 +41,7 @@ check-web:
 
 e2e: check-web
     cargo build --package hytte-server --locked
-    pnpm --dir apps/web e2e --project desktop --project fold --project phone
+    pnpm --dir apps/web e2e --project instance
 
 e2e-webkit:
     pnpm --dir apps/web e2e --project webkit

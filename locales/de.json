@@ -261,5 +261,36 @@
       "none": "{name} hat die Antwort zu {title} zurückgenommen"
     },
     "noInvites": "Keine offenen Einladungen."
+  },
+  "admin": {
+    "title": "Admin",
+    "open": "Leute und Projekte",
+    "people": "Leute",
+    "roles": {
+      "member": "Mitglied",
+      "admin": "Admin"
+    },
+    "roleOf": "Rolle von {name}",
+    "lastAdmin": "Hytte braucht einen Admin. Mach zuerst jemand anderen zum Admin.",
+    "reset": "Neues Passwort",
+    "resetFor": "Mit diesem Link kann {name} ein neues Passwort wählen. Er funktioniert einmal und eine Stunde lang.",
+    "remove": "Entfernen",
+    "removeTitle": "{name} entfernen?",
+    "removeText": "Das Konto und sein persönliches Projekt werden gelöscht. Das lässt sich nicht rückgängig machen.",
+    "invite": "Einladen",
+    "inviteTitle": "Zu Hytte einladen",
+    "email": "E-Mail (optional)",
+    "emailHint": "Lass das Feld leer, um einen Link zum Teilen zu bekommen.",
+    "taken": "Diese E-Mail hat schon ein Konto.",
+    "mailDisabled": "Dieser Server verschickt keine E-Mails. Lass die E-Mail leer und teile den Link.",
+    "mailFailed": "Die E-Mail konnte nicht gesendet werden. Niemand wurde eingeladen.",
+    "create": "Einladung erstellen",
+    "linkReady": "Dieser Link funktioniert einmal und sieben Tage lang.",
+    "openInvites": "Offene Einladungen",
+    "linkInvite": "Einladungslink",
+    "until": "bis {day}",
+    "projects": "Alle geteilten Projekte",
+    "noProjects": "Es gibt noch keine geteilten Projekte.",
+    "ownersInvite": "Inhaber von Projekten dürfen neue Leute zu Hytte einladen"
   }
 }

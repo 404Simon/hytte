@@ -13,7 +13,7 @@ export function Person({ name, detail, children }: PersonProps) {
         <p className="truncate font-bold">{name}</p>
         <p className="truncate text-sm text-soft">{detail}</p>
       </div>
-      {children}
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
     </li>
   );
 }

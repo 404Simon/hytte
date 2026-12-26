@@ -7,6 +7,8 @@ const HTTPS_PORT = "4812";
 const DATA_DIR = "../../target/e2e";
 const COMPACT = "*.compact.spec.ts";
 const DESKTOP = "*.desktop.spec.ts";
+const INSTANCE = "*.instance.spec.ts";
+const DESKTOP_SIZE = { width: 1440, height: 1000 };
 const CI = process.env["CI"] !== undefined;
 
 export default defineConfig({
@@ -21,20 +23,26 @@ export default defineConfig({
     actionTimeout: 5000,
   },
   projects: [
-    { name: "desktop", testIgnore: COMPACT, use: { viewport: { width: 1440, height: 1000 } } },
+    { name: "desktop", testIgnore: [COMPACT, INSTANCE], use: { viewport: DESKTOP_SIZE } },
     {
       name: "fold",
-      testIgnore: DESKTOP,
+      testIgnore: [DESKTOP, INSTANCE],
       use: { viewport: { width: 852, height: 883 }, hasTouch: true },
     },
     {
       name: "phone",
-      testIgnore: DESKTOP,
+      testIgnore: [DESKTOP, INSTANCE],
       use: { viewport: { width: 412, height: 915 }, hasTouch: true },
     },
     {
+      name: "instance",
+      testMatch: INSTANCE,
+      dependencies: ["desktop", "fold", "phone"],
+      use: { viewport: DESKTOP_SIZE },
+    },
+    {
       name: "webkit",
-      testIgnore: COMPACT,
+      testIgnore: [COMPACT, INSTANCE],
       use: {
         ...devices["Desktop Safari"],
         baseURL: `https://localhost:${HTTPS_PORT}`,

@@ -261,5 +261,36 @@
       "none": "{name} took back the answer to {title}"
     },
     "noInvites": "No open invites."
+  },
+  "admin": {
+    "title": "Admin",
+    "open": "People and projects",
+    "people": "People",
+    "roles": {
+      "member": "Member",
+      "admin": "Admin"
+    },
+    "roleOf": "Role of {name}",
+    "lastAdmin": "Hytte needs an admin. Make someone else an admin first.",
+    "reset": "New password",
+    "resetFor": "With this link {name} can choose a new password. It works once for one hour.",
+    "remove": "Remove",
+    "removeTitle": "Remove {name}?",
+    "removeText": "The account and its personal project are deleted. You cannot undo this.",
+    "invite": "Invite",
+    "inviteTitle": "Invite to Hytte",
+    "email": "Email (optional)",
+    "emailHint": "Leave it empty to get a link you can share yourself.",
+    "taken": "This email already has an account.",
+    "mailDisabled": "This server sends no email. Leave the email empty and share the link.",
+    "mailFailed": "The email could not be sent. Nobody was invited.",
+    "create": "Create invite",
+    "linkReady": "This link works once for seven days.",
+    "openInvites": "Open invites",
+    "linkInvite": "Invite link",
+    "until": "until {day}",
+    "projects": "All shared projects",
+    "noProjects": "There are no shared projects yet.",
+    "ownersInvite": "Project owners may invite new people to Hytte"
   }
 }
