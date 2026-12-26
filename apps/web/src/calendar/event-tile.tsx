@@ -7,12 +7,18 @@ import { useFormat } from "../time/format";
 import type { Occurrence } from "./occurrences";
 import { slab, tones } from "./tones";
 
-export function EventTile({ occurrence }: { occurrence: Occurrence }) {
+interface Props {
+  occurrence: Occurrence;
+  onOpen?: (() => void) | undefined;
+}
+
+export function EventTile({ occurrence, onOpen }: Props) {
   const now = useNow();
   const { title, location, calendar, end } = occurrence;
   return (
     <EventLink
       occurrence={occurrence}
+      onOpen={onOpen}
       style={tones(calendar)}
       className={clsx(
         "calendar-color flex items-center justify-between gap-3 rounded-[17px] px-4 py-3 transition ease-out hover:brightness-105 active:scale-98",
@@ -32,7 +38,9 @@ export function EventTile({ occurrence }: { occurrence: Occurrence }) {
   );
 }
 
-function When({ occurrence: { ribbon, allDay, start, end, firstDay, lastDay } }: Props) {
+function When({
+  occurrence: { ribbon, allDay, start, end, firstDay, lastDay },
+}: Pick<Props, "occurrence">) {
   const { calendar } = useTexts();
   const { time, shortDay } = useFormat();
   if (ribbon) {
@@ -46,8 +54,4 @@ function When({ occurrence: { ribbon, allDay, start, end, firstDay, lastDay } }:
       <span className="block text-sm text-(--slab-soft)">{time(end)}</span>
     </>
   );
-}
-
-interface Props {
-  occurrence: Occurrence;
 }

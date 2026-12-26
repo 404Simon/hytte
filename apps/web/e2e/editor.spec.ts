@@ -191,3 +191,10 @@ test("a German sentence is understood", async ({ page }) => {
   await page.getByRole("button", { name: "Hinzufügen" }).click();
   await expect(eventOn(page, "Freitag, 1. Januar", "So wie immer")).toBeVisible();
 });
+
+test("a double click on an event opens the editor", async ({ page }) => {
+  await openAgenda(page);
+  await eventOn(page, "Tuesday 29 December", "Rehearsal").dblclick();
+  const editor = page.getByRole("dialog", { name: "Edit event" });
+  await expect(editor.getByLabel("Title")).toHaveValue("Rehearsal");
+});

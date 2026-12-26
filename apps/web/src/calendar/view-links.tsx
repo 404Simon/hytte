@@ -23,7 +23,6 @@ export function ViewLinks({ className, icons = false, labels = false }: Props) {
         key={name}
         to="/"
         search={day === today ? { view: name } : { view: name, day }}
-        viewTransition
         aria-label={calendar.views[name]}
         aria-current={pathname === "/" && view === name ? "page" : undefined}
         className={className}

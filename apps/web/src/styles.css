@@ -12,6 +12,7 @@
   --color-side: light-dark(oklch(0.945 0.007 245), oklch(0.135 0.012 268));
   --color-raised: light-dark(oklch(0.965 0.005 245), oklch(0.235 0.016 268));
   --color-hover: light-dark(oklch(0.93 0.009 245), oklch(0.275 0.018 268));
+  --color-lifted: light-dark(oklch(0.895 0.012 245), oklch(0.325 0.02 268));
   --color-ink: light-dark(oklch(0.22 0.02 265), oklch(0.965 0.006 70));
   --color-soft: light-dark(oklch(0.47 0.02 260), oklch(0.75 0.014 265));
   --color-faint: light-dark(oklch(0.5 0.016 255), oklch(0.68 0.016 265));
@@ -39,6 +40,19 @@
   body,
   #root {
     height: 100%;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-lifted) transparent;
+  }
+
+  html {
+    overflow: hidden;
+  }
+
+  #root {
+    overflow: auto;
   }
 
   body {

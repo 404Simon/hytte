@@ -58,7 +58,6 @@
   },
   "settings": {
     "title": "Settings",
-    "back": "Back to the calendar",
     "language": "Language",
     "appearance": "Appearance",
     "themes": {
@@ -145,7 +144,8 @@
     "cancel": "Cancel",
     "link": "Link",
     "copyLink": "Copy link",
-    "copied": "Copied"
+    "copied": "Copied",
+    "back": "Back"
   },
   "event": {
     "guests": "Who’s coming",
@@ -197,6 +197,7 @@
   },
   "editor": {
     "create": "New event",
+    "createOn": "New event on {day}",
     "change": "Edit event",
     "title": "Title",
     "example": "Coffee with Mira fri 15:00",
@@ -222,7 +223,6 @@
       "chosen": "Some people"
     },
     "add": "Add event",
-    "back": "Back",
     "created": "Added to {calendar}",
     "changed": "Saved",
     "whichOnes": "This event repeats. Which ones do you want to change?",

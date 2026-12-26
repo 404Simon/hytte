@@ -10,7 +10,7 @@ export function AdminProjectPage({ id }: { id: string }) {
   const { data: projects, error } = useSharedProjects();
   if (projects === undefined) return <ErrorText>{error}</ErrorText>;
   const project = projects.find((known: { id: string }) => known.id === id);
-  if (project === undefined) return <Navigate to="/admin" />;
+  if (project === undefined) return <Navigate to="/admin" replace />;
   return (
     <Page title={project.name}>
       <MemberList projectId={project.id} projectName={project.name} manages />

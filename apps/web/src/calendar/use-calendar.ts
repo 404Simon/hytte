@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { useToday } from "../time/clock";
-import { addDays, addMonths, type Day, isSameMonth } from "../time/days";
+import { addDays, addMonths, type Day, isSameMonth, startOfMonth, startOfWeek } from "../time/days";
 import { PHONE, useMedia } from "../ui/use-media";
 
 export const VIEWS = ["month", "week", "agenda"] as const;
@@ -29,7 +29,6 @@ export function useCalendar() {
   const { view, day } = complete(search);
 
   function go(change: (current: Position) => Partial<Position>) {
-    const next = { view, day, ...change({ view, day }) };
     void navigate({
       to: "/",
       search: (previous: Place) => {
@@ -37,9 +36,6 @@ export function useCalendar() {
         const place = { ...current, ...change(current) };
         return place.day === today ? { view: place.view } : place;
       },
-      viewTransition:
-        document.activeViewTransition == null &&
-        (next.view !== view || !isSameMonth(next.day, day) || view === "week"),
     });
   }
 
@@ -52,10 +48,16 @@ export function useCalendar() {
   return {
     today,
     day,
+    first: firstShown({ view, day }, daysInWeek),
     view,
     daysInWeek,
     step: (direction: 1 | -1) => go((current) => ({ day: stepFrom(current, direction) })),
     show: (next: Day) => go(() => ({ day: next })),
     switchTo: (next: View) => go(() => ({ view: next })),
   };
+}
+
+function firstShown({ view, day }: Position, daysInWeek: number): Day {
+  if (view === "month") return startOfWeek(startOfMonth(day));
+  return view === "week" && daysInWeek === 7 ? startOfWeek(day) : day;
 }

@@ -33,3 +33,21 @@ test.describe("in New York", () => {
     await expect(page.getByRole("region", { name: "Saturday 26 December" })).toContainText("09:00");
   });
 });
+
+test("the back button leads to the page before", async ({ page }) => {
+  await openBand(page);
+  await page.goto("/settings");
+  await page.getByRole("main").getByRole("link", { name: "Band" }).click();
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Band");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(title).toHaveText("Settings");
+});
+
+test("without a page before, the back button leads to the calendar", async ({ page, context }) => {
+  await openBand(page);
+  const opened = await context.newPage();
+  await opened.goto("/settings");
+  await opened.getByRole("button", { name: "Back" }).click();
+  await expect(opened).toHaveURL("/");
+});

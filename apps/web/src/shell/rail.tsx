@@ -14,9 +14,13 @@ export function Rail() {
   const { settings } = useTexts();
   return (
     <nav className="flex flex-col items-center gap-2 py-4 max-fold:hidden desktop:hidden">
-      <div className="mb-3">
+      <Link
+        to="/"
+        aria-label="hytte"
+        className="mb-3 transition ease-out hover:brightness-110 active:scale-97"
+      >
         <LogoMark />
-      </div>
+      </Link>
       <CreateButton className="mb-2 grid size-13 place-items-center rounded-[18px]" />
       <ViewLinks icons className={ITEM} />
       <InboxLink className={`${ITEM} mt-auto`} />

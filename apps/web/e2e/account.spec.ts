@@ -55,8 +55,16 @@ test("choosing language and appearance", async ({ page }) => {
   await logIn(page, await createPerson("Barbara"));
   await page.getByRole("link", { name: "Settings" }).click();
 
+  const background = () =>
+    page.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor);
+  const light = await background();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(background).not.toBe(light);
+  await page.getByText("Light").click();
+  await expect.poll(background).toBe(light);
+  await page.emulateMedia({ colorScheme: "light" });
   await page.getByText("Dark").click();
-  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await expect.poll(background).not.toBe(light);
   await page.getByText("Deutsch").click();
   await expect(page.getByRole("heading", { name: "Einstellungen" })).toBeVisible();
 

@@ -1,4 +1,4 @@
-import { type CSSProperties, useId } from "react";
+import { type CSSProperties, memo, useId } from "react";
 
 import { CABIN } from "../ui/logo";
 import { type Palette, paletteOf } from "./palettes";
@@ -12,14 +12,14 @@ interface Props {
 const WIDE = "0 0 1400 230";
 const NARROW = "668 0 460 230";
 
-export function Landscape({ month, className }: Props) {
+export const Landscape = memo(function Landscape({ month, className }: Props) {
   return (
     <div className={className} style={colors(paletteOf(month))} aria-hidden>
       <Scene view={WIDE} month={month} className="max-fold:hidden" />
       <Scene view={NARROW} month={month} className="fold:hidden" />
     </div>
   );
-}
+});
 
 function Scene({ view, month, className }: { view: string; month: number; className: string }) {
   const id = useId();
@@ -74,10 +74,10 @@ function Scene({ view, month, className }: { view: string; month: number; classN
           className={tree.near ? "fill-(--near-tree)" : "fill-(--far-tree)"}
         />
       ))}
-      <g transform="translate(966 121) scale(0.19)">
+      <g transform="translate(966 125) scale(0.19)">
         <circle cx="256" cy="360" r="340" fill={`url(#${id}glow)`} />
         <path d={CABIN} className="fill-(--cabin)" />
-        <path d="M200 416V300l56-46 56 46v116z" className="fill-(--lamp)" />
+        <path d="M200 432V300l56-46 56 46v132z" className="fill-(--lamp)" />
       </g>
       <path
         className="fill-panel"

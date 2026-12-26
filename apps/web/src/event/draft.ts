@@ -29,13 +29,16 @@ export interface Draft {
 const HOUR = 3_600_000;
 const LATEST_START = 22;
 
-export function newDraft(day: Day, now: Moment, calendarId: CalendarId): Draft {
+export function nextHour(day: Day, now: Moment): Moment {
   const hour = Math.min(Math.floor(minuteOf(now) / 60) + 1, LATEST_START);
-  const start = atTime(day, `${String(hour).padStart(2, "0")}:00`);
+  return atTime(day, `${String(hour).padStart(2, "0")}:00`);
+}
+
+export function newDraft(start: Moment, allDay: boolean, calendarId: CalendarId): Draft {
   return {
     title: "",
     calendarId,
-    allDay: true,
+    allDay,
     start,
     end: addMilliseconds(start, HOUR),
     repeat: null,

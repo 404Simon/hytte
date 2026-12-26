@@ -19,7 +19,10 @@ export function CompactMonth() {
     <div className="flex min-h-0 flex-1 max-fold:flex-col fold:grid fold:grid-cols-[1.12fr_1fr]">
       <div className="flex shrink-0 flex-col fold:min-h-0">
         <WeekdayRow className="px-2 pb-1 text-center" />
-        <div className="grid auto-rows-[50px] grid-cols-7 px-2 fold:min-h-0 fold:flex-1 fold:auto-rows-fr fold:pb-2">
+        <div
+          data-slides
+          className="grid auto-rows-[50px] grid-cols-7 px-2 fold:min-h-0 fold:flex-1 fold:auto-rows-fr fold:pb-2"
+        >
           {weeks.flatMap(weekFrom).map((date) => (
             <DayCell key={date} date={date} occurrences={occurrences} />
           ))}
@@ -42,7 +45,7 @@ function DayCell({ date, occurrences }: { date: Day; occurrences: Occurrence[] }
       aria-current={date === today ? "date" : undefined}
       onClick={() => show(date)}
       className={clsx(
-        "flex flex-col items-center gap-0.5 rounded-2xl pt-1",
+        "flex flex-col items-center gap-0.5 rounded-2xl pt-1 transition-colors hover:bg-raised",
         date === day && "bg-raised",
       )}
     >
