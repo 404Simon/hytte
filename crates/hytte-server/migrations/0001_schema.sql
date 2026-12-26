@@ -152,7 +152,8 @@ CREATE INDEX event_reminders_user_id ON event_reminders(user_id);
 CREATE TABLE news (
   id BLOB PRIMARY KEY,
   user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  project_id BLOB NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  item_id BLOB NOT NULL,
   date TEXT NOT NULL,
   caused_by BLOB REFERENCES users(id) ON DELETE SET NULL,
   content TEXT NOT NULL,
@@ -161,7 +162,8 @@ CREATE TABLE news (
 ) STRICT;
 
 CREATE INDEX news_user_id ON news(user_id);
-CREATE INDEX news_event_id ON news(event_id);
+CREATE INDEX news_project_id ON news(project_id);
+CREATE INDEX news_item_id ON news(item_id);
 CREATE INDEX news_caused_by ON news(caused_by);
 
 CREATE VIEW live_calendars AS SELECT * FROM calendars WHERE deleted_at IS NULL;

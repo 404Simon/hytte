@@ -11,6 +11,7 @@ mod feed;
 mod inbox;
 mod invites;
 mod mail;
+mod news;
 mod projects;
 mod public_url;
 mod reminders;

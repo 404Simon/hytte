@@ -50,7 +50,7 @@ fn details(cancelled: bool, schedule: &Value) -> Value {
 }
 
 fn moved(from: &Value, to: &Value) -> Value {
-    json!({ "kind": "changed", "before": details(false, from), "after": details(false, to) })
+    json!({ "kind": "eventChanged", "title": "Gig", "before": details(false, from), "after": details(false, to) })
 }
 
 #[test]
@@ -144,7 +144,6 @@ fn several_moves_become_one_piece_of_news() {
     assert_eq!(news.len(), 1);
     assert_eq!(news[0]["content"], moved(&days[0], &days[2]));
     assert_eq!(news[0]["causedBy"], "Bob");
-    assert_eq!(news[0]["title"], "Gig");
     assert_eq!(news[0]["read"], false);
     assert_eq!(band.news(&band.owner), Vec::<Value>::new());
 
@@ -197,6 +196,34 @@ fn cancelling_is_news_and_restoring_takes_it_back() {
 }
 
 #[test]
+fn a_deleted_calendar_is_one_piece_of_news() {
+    let band = Band::new();
+    let viewer = band.member("viewer");
+    let calendar = band.calendar(&band.path, "Gigs");
+    for day in ["2099-12-05", "2099-12-06"] {
+        band.event(&calendar, "Gig", &once(day));
+    }
+    let path = format!("{}/calendars/{calendar}", band.path);
+    let restore = format!("{path}/restore");
+    let contents = || -> Vec<Value> {
+        let news = band.news(&viewer);
+        news.iter().map(|one| one["content"].clone()).collect()
+    };
+    let gigs = |deleted| json!({ "kind": "calendar", "name": "Gigs", "deleted": deleted });
+
+    band.act(Method::DELETE, &path);
+    assert_eq!(contents(), [gigs(true)]);
+    assert_eq!(band.news(&band.owner), Vec::<Value>::new());
+    band.act(Method::POST, &restore);
+    assert_eq!(contents(), Vec::<Value>::new());
+
+    band.act(Method::DELETE, &path);
+    band.read_all(&viewer);
+    band.act(Method::POST, &restore);
+    assert_eq!(contents(), [gigs(false), gigs(true)]);
+}
+
+#[test]
 fn news_is_only_for_the_people_the_event_is_for() {
     let band = Band::new();
     let (viewer, editor) = (band.member("viewer"), band.member("editor"));
@@ -244,7 +271,8 @@ fn whoever_created_an_event_hears_about_answers() {
         let news = band.news(&band.owner);
         news.iter().map(|one| one["content"].clone()).collect()
     };
-    let answered = |answer: Option<&str>| json!({ "kind": "answered", "answer": answer });
+    let answered =
+        |answer: Option<&str>| json!({ "kind": "eventAnswered", "title": "Gig", "answer": answer });
 
     withdraw();
     band.answer(&band.owner, &gig.path, "yes");

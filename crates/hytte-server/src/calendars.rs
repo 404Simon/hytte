@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteExecutor, SqlitePool, types};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -13,7 +13,8 @@ use crate::auth::session::Session;
 use crate::changes::{Change, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
-use crate::projects::{ProjectId, ProjectRole, require_role};
+use crate::news::Subject;
+use crate::projects::{ProjectId, ProjectRole, member_ids, require_role};
 use crate::reminders::Reminders;
 use crate::users::{Name, User, UserId};
 
@@ -189,6 +190,7 @@ async fn remove(
     if removed.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    tell_members(&mut tx, project_id, id, session.user.id, true).await?;
     live.commit(tx, &[Change::removed(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -212,6 +214,7 @@ async fn restore(
     if restored.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    tell_members(&mut tx, project_id, id, session.user.id, false).await?;
     let event_ids = sqlx::query_scalar!(
         r#"SELECT id AS "id: Uuid" FROM live_events WHERE calendar_id = ?"#,
         id
@@ -224,6 +227,42 @@ async fn restore(
         .collect();
     live.commit(tx, &changes).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename = "calendar")]
+struct CalendarNews {
+    name: Name,
+    deleted: bool,
+}
+
+async fn tell_members(
+    db: &mut SqliteConnection,
+    project_id: ProjectId,
+    id: CalendarId,
+    caused_by: UserId,
+    deleted: bool,
+) -> anyhow::Result<()> {
+    let name = sqlx::query_scalar!(
+        r#"SELECT name AS "name: Name" FROM calendars WHERE id = ?"#,
+        id
+    )
+    .fetch_one(&mut *db)
+    .await?;
+    let news = CalendarNews { name, deleted };
+    let subject = Subject {
+        project_id,
+        item_id: id.into(),
+        date: String::new(),
+        caused_by,
+    };
+    for user_id in member_ids(&mut *db, project_id).await? {
+        let unread = subject.take_unread(db, user_id, "calendar", None).await?;
+        if unread.is_none() && user_id != caused_by {
+            subject.tell(db, user_id, &news).await?;
+        }
+    }
+    Ok(())
 }
 
 async fn personalize(

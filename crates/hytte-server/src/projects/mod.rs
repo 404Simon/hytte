@@ -202,6 +202,15 @@ pub async fn is_member(
     .await
 }
 
+pub async fn member_ids(db: impl SqliteExecutor<'_>, id: ProjectId) -> sqlx::Result<Vec<UserId>> {
+    sqlx::query_scalar!(
+        r#"SELECT user_id AS "user_id: UserId" FROM project_members WHERE project_id = ?"#,
+        id
+    )
+    .fetch_all(db)
+    .await
+}
+
 async fn require_manager(db: &SqlitePool, id: ProjectId, user: &User) -> Result<Name, ApiError> {
     match find_visible(db, id, user).await? {
         (ProjectKind::Personal, _) => Err(ApiError::Conflict),
