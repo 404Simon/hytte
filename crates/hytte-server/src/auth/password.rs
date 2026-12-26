@@ -1,0 +1,64 @@
+use std::str::FromStr;
+use std::sync::LazyLock;
+
+use argon2::Argon2;
+use argon2::password_hash::phc::PasswordHash;
+use argon2::password_hash::{Error, PasswordHasher, PasswordVerifier};
+use tokio::task::spawn_blocking;
+
+const MIN_LENGTH: usize = 10;
+
+static NOBODY: LazyLock<Result<String, Error>> = LazyLock::new(|| hash("nobody"));
+
+pub struct NewPassword(String);
+
+#[derive(Debug)]
+pub struct TooShort;
+
+impl std::fmt::Display for TooShort {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "a password needs at least {MIN_LENGTH} characters")
+    }
+}
+
+impl std::error::Error for TooShort {}
+
+impl FromStr for NewPassword {
+    type Err = TooShort;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        if value.chars().count() < MIN_LENGTH {
+            return Err(TooShort);
+        }
+        Ok(Self(value.to_owned()))
+    }
+}
+
+impl NewPassword {
+    pub async fn hash(self) -> anyhow::Result<String> {
+        Ok(spawn_blocking(move || hash(&self.0)).await??)
+    }
+}
+
+pub async fn verify(password: String, hash: String) -> anyhow::Result<bool> {
+    Ok(spawn_blocking(move || matches(&password, &hash)).await??)
+}
+
+pub async fn verify_nobody(password: String) -> anyhow::Result<()> {
+    spawn_blocking(move || matches(&password, NOBODY.as_ref().map_err(Clone::clone)?)).await??;
+    Ok(())
+}
+
+fn hash(password: &str) -> Result<String, Error> {
+    Ok(Argon2::default()
+        .hash_password(password.as_bytes())?
+        .to_string())
+}
+
+fn matches(password: &str, hash: &str) -> Result<bool, Error> {
+    match Argon2::default().verify_password(password.as_bytes(), &PasswordHash::new(hash)?) {
+        Ok(()) => Ok(true),
+        Err(Error::PasswordInvalid) => Ok(false),
+        Err(error) => Err(error),
+    }
+}

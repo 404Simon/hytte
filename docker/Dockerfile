@@ -9,10 +9,11 @@ COPY crates crates
 RUN cargo chef prepare
 
 FROM rust AS server
-ENV CARGO_PROFILE_RELEASE_STRIP=true
+ENV CARGO_PROFILE_RELEASE_STRIP=true SQLX_OFFLINE=true
 COPY --from=recipe /src/recipe.json ./
 RUN cargo chef cook --release --locked --package hytte-server
 COPY Cargo.toml Cargo.lock ./
+COPY .sqlx .sqlx
 COPY crates crates
 RUN cargo build --release --locked --package hytte-server
 
@@ -20,7 +21,8 @@ FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a63
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --uid 1000 --shell /usr/sbin/nologin hytte
+    && useradd --uid 1000 --shell /usr/sbin/nologin hytte \
+    && install -d -o hytte -g hytte /data
 COPY --from=server /src/target/release/hytte-server /usr/local/bin/
 USER hytte
 EXPOSE 4800
