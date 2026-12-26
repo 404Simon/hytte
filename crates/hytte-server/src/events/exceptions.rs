@@ -1,7 +1,6 @@
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{patch, post};
-use axum::{Json, Router};
 use hytte_core::{Date, Schedule, Span};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool, types};
@@ -10,21 +9,22 @@ use super::audience::{Audience, set_audience};
 use super::edit::Edit;
 use super::text::{Description, Location, Title};
 use super::{EventId, load_schedule};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::changes::{Change, Live};
 use crate::error::ApiError;
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/events/{id}/occurrences/{date}",
-            patch(change).delete(cancel),
-        )
-        .route("/events/{id}/occurrences/{date}/restore", post(restore))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(change, cancel))
+        .routes(routes!(restore))
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, ToSchema)]
 pub struct Changes {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<Title>,
@@ -50,13 +50,19 @@ impl Changes {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct EventException {
     pub date: Date,
     pub cancelled: bool,
     pub changes: Changes,
 }
 
+#[utoipa::path(
+    patch,
+    path = "/events/{id}/occurrences/{date}",
+    request_body = Changes,
+    responses((status = 204)),
+)]
 async fn change(
     session: Session,
     State(db): State<SqlitePool>,
@@ -78,6 +84,7 @@ async fn change(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(delete, path = "/events/{id}/occurrences/{date}", responses((status = 204)))]
 async fn cancel(
     session: Session,
     State(db): State<SqlitePool>,
@@ -92,6 +99,7 @@ async fn cancel(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(post, path = "/events/{id}/occurrences/{date}/restore", responses((status = 204)))]
 async fn restore(
     session: Session,
     State(db): State<SqlitePool>,

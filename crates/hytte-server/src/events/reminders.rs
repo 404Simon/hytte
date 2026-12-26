@@ -1,10 +1,12 @@
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::put;
-use axum::{Json, Router};
 use sqlx::{SqliteConnection, SqlitePool, types};
 
 use super::{EventId, require_event};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::changes::{Change, Live};
@@ -13,10 +15,16 @@ use crate::error::ApiError;
 use crate::projects::ProjectRole;
 use crate::reminders::Reminders;
 
-pub fn router() -> Router<AppState> {
-    Router::new().route("/events/{id}/reminders", put(replace).delete(reset))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(replace, reset))
 }
 
+#[utoipa::path(
+    put,
+    path = "/events/{id}/reminders",
+    request_body = Reminders,
+    responses((status = 204)),
+)]
 async fn replace(
     session: Session,
     State(db): State<SqlitePool>,
@@ -39,6 +47,7 @@ async fn replace(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(delete, path = "/events/{id}/reminders", responses((status = 204)))]
 async fn reset(
     session: Session,
     State(db): State<SqlitePool>,

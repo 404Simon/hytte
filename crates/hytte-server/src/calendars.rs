@@ -1,11 +1,13 @@
 use std::str::FromStr;
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post, put};
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -18,24 +20,15 @@ use crate::projects::{ProjectId, ProjectRole, member_ids, require_role};
 use crate::reminders::Reminders;
 use crate::users::{Name, User, UserId};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/projects/{id}/calendars", get(list).post(create))
-        .route(
-            "/projects/{id}/calendars/{calendar_id}",
-            put(replace).delete(remove),
-        )
-        .route(
-            "/projects/{id}/calendars/{calendar_id}/restore",
-            post(restore),
-        )
-        .route(
-            "/projects/{id}/calendars/{calendar_id}/preferences",
-            put(personalize),
-        )
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list, create))
+        .routes(routes!(replace, remove))
+        .routes(routes!(restore))
+        .routes(routes!(personalize))
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct CalendarId(Uuid);
@@ -46,7 +39,7 @@ impl From<CalendarId> for Uuid {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(try_from = "String")]
 #[sqlx(transparent)]
 pub struct Color(String);
@@ -76,33 +69,39 @@ impl TryFrom<String> for Color {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct Calendar {
     id: CalendarId,
     name: Name,
     color: Color,
+    #[schema(value_type = Preferences)]
     preferences: types::Json<Preferences>,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize, ToSchema)]
 struct Preferences {
     color: Option<Color>,
     reminders: DefaultReminders,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct DefaultReminders {
     timed: Reminders,
     all_day: Reminders,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct CalendarDetails {
     name: Name,
     color: Color,
 }
 
+#[utoipa::path(
+    get,
+    path = "/projects/{id}/calendars",
+    responses((status = 200, body = Vec<Calendar>)),
+)]
 async fn list(
     session: Session,
     State(db): State<SqlitePool>,
@@ -114,6 +113,12 @@ async fn list(
     ))
 }
 
+#[utoipa::path(
+    post,
+    path = "/projects/{id}/calendars",
+    request_body = CalendarDetails,
+    responses((status = 201, body = Calendar)),
+)]
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
@@ -145,6 +150,12 @@ async fn create(
     ))
 }
 
+#[utoipa::path(
+    put,
+    path = "/projects/{id}/calendars/{calendar_id}",
+    request_body = CalendarDetails,
+    responses((status = 204)),
+)]
 async fn replace(
     session: Session,
     State(db): State<SqlitePool>,
@@ -171,6 +182,7 @@ async fn replace(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(delete, path = "/projects/{id}/calendars/{calendar_id}", responses((status = 204)))]
 async fn remove(
     session: Session,
     State(db): State<SqlitePool>,
@@ -195,6 +207,11 @@ async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    post,
+    path = "/projects/{id}/calendars/{calendar_id}/restore",
+    responses((status = 204)),
+)]
 async fn restore(
     session: Session,
     State(db): State<SqlitePool>,
@@ -229,11 +246,11 @@ async fn restore(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Serialize)]
-#[serde(tag = "kind", rename = "calendar")]
-struct CalendarNews {
-    name: Name,
-    deleted: bool,
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(tag = "kind")]
+pub enum CalendarNews {
+    #[serde(rename = "calendar")]
+    Changed { name: Name, deleted: bool },
 }
 
 async fn tell_members(
@@ -249,7 +266,7 @@ async fn tell_members(
     )
     .fetch_one(&mut *db)
     .await?;
-    let news = CalendarNews { name, deleted };
+    let news = CalendarNews::Changed { name, deleted };
     let subject = Subject {
         project_id,
         item_id: id.into(),
@@ -265,6 +282,12 @@ async fn tell_members(
     Ok(())
 }
 
+#[utoipa::path(
+    put,
+    path = "/projects/{id}/calendars/{calendar_id}/preferences",
+    request_body = Preferences,
+    responses((status = 204)),
+)]
 async fn personalize(
     session: Session,
     State(db): State<SqlitePool>,

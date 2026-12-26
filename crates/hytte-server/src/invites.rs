@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{delete, get, post};
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -19,21 +21,21 @@ use crate::mail::{Language, Mailer};
 use crate::projects::{self, invites::ProjectInviteId};
 use crate::users::{self, Email, Name, Role, User};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/invites", get(list).post(create))
-        .route("/invites/{id}", delete(revoke))
-        .route("/invites/accept", post(accept))
-        .route("/invites/claim", post(claim))
-        .route("/invites/lookup", post(lookup))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list, create))
+        .routes(routes!(revoke))
+        .routes(routes!(accept))
+        .routes(routes!(claim))
+        .routes(routes!(lookup))
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 struct InviteId(Uuid);
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct Invite {
     id: InviteId,
@@ -41,20 +43,20 @@ struct Invite {
     expires_at: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct CreatedInvite {
     token: String,
     #[serde(flatten)]
     invite: Invite,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct EmailInvite {
     email: Email,
     language: Language,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct AcceptInvite {
     token: String,
     email: Email,
@@ -62,6 +64,7 @@ struct AcceptInvite {
     password: NewPassword,
 }
 
+#[utoipa::path(get, path = "/invites", responses((status = 200, body = Vec<Invite>)))]
 async fn list(
     _: AdminSession,
     State(db): State<SqlitePool>,
@@ -76,6 +79,12 @@ async fn list(
     Ok(Json(invites))
 }
 
+#[utoipa::path(
+    post,
+    path = "/invites",
+    request_body = Option<EmailInvite>,
+    responses((status = 201, body = CreatedInvite)),
+)]
 async fn create(
     AdminSession(admin): AdminSession,
     State(db): State<SqlitePool>,
@@ -102,6 +111,7 @@ async fn create(
     Ok((StatusCode::CREATED, Json(invite)))
 }
 
+#[utoipa::path(delete, path = "/invites/{id}", responses((status = 204)))]
 async fn revoke(
     _: AdminSession,
     State(db): State<SqlitePool>,
@@ -126,12 +136,12 @@ async fn revoke(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct InviteToken {
     token: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct InviteDetails {
     email: Option<Email>,
@@ -139,6 +149,12 @@ struct InviteDetails {
     invited_by: Option<Name>,
 }
 
+#[utoipa::path(
+    post,
+    path = "/invites/lookup",
+    request_body = InviteToken,
+    responses((status = 200, body = InviteDetails)),
+)]
 async fn lookup(
     State(db): State<SqlitePool>,
     Json(request): Json<InviteToken>,
@@ -161,6 +177,12 @@ async fn lookup(
     Ok(Json(details))
 }
 
+#[utoipa::path(
+    post,
+    path = "/invites/claim",
+    request_body = InviteToken,
+    responses((status = 204)),
+)]
 async fn claim(
     session: Session,
     State(db): State<SqlitePool>,
@@ -197,6 +219,12 @@ pub async fn delete_expired(db: &SqlitePool) -> sqlx::Result<()> {
     Ok(())
 }
 
+#[utoipa::path(
+    post,
+    path = "/invites/accept",
+    request_body = AcceptInvite,
+    responses((status = 201, body = LoginResponse)),
+)]
 async fn accept(
     State(db): State<SqlitePool>,
     Json(request): Json<AcceptInvite>,

@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::post;
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
@@ -11,24 +10,34 @@ use super::password::{self, NewPassword};
 use super::session::AdminSession;
 use super::token::{self, Token};
 use super::{LoginResponse, start_session};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
 use crate::app::AppState;
 use crate::error::ApiError;
 use crate::mail::{Language, Mailer};
 use crate::users::{Email, Name, User, UserId};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/auth/password/forgot", post(forgot))
-        .route("/auth/password/reset", post(reset))
-        .route("/users/{id}/password-reset", post(create))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(forgot))
+        .routes(routes!(reset))
+        .routes(routes!(create))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct ForgotPassword {
     email: Email,
     language: Language,
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/password/forgot",
+    request_body = ForgotPassword,
+    responses((status = 202)),
+)]
 async fn forgot(
     State(db): State<SqlitePool>,
     State(mailer): State<Option<Arc<Mailer>>>,
@@ -86,13 +95,18 @@ async fn send_link(
     sent
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct CreatedReset {
     token: String,
     expires_at: i64,
 }
 
+#[utoipa::path(
+    post,
+    path = "/users/{id}/password-reset",
+    responses((status = 201, body = CreatedReset)),
+)]
 async fn create(
     _: AdminSession,
     State(db): State<SqlitePool>,
@@ -121,13 +135,19 @@ async fn issue(db: &SqlitePool, user_id: UserId) -> Result<CreatedReset, ApiErro
     })
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct ResetPassword {
     token: String,
     new_password: NewPassword,
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/password/reset",
+    request_body = ResetPassword,
+    responses((status = 200, body = LoginResponse)),
+)]
 async fn reset(
     State(db): State<SqlitePool>,
     Json(request): Json<ResetPassword>,

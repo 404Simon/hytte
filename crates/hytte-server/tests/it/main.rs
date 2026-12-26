@@ -1,5 +1,6 @@
 #![expect(
     clippy::indexing_slicing,
+    clippy::panic,
     clippy::unwrap_used,
     reason = "a failing test helper should panic"
 )]
@@ -8,6 +9,7 @@ mod auth;
 mod band;
 mod calendars;
 mod changes;
+mod contract;
 mod event_exceptions;
 mod event_people;
 mod events;

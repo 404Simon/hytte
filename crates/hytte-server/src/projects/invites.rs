@@ -1,14 +1,17 @@
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{delete, get, post};
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use uuid::Uuid;
 
 use super::{ProjectId, ProjectRole, members, require_manager};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::auth::token::Token;
@@ -19,27 +22,27 @@ use crate::mail::{Language, Mailer};
 use crate::settings::Settings;
 use crate::users::{Email, Name, Role, UserId};
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/projects/{id}/invites", get(list).post(create))
-        .route("/projects/{id}/invites/{invite_id}", delete(revoke))
-        .route("/project-invites/{id}/accept", post(accept))
-        .route("/project-invites/{id}/decline", post(decline))
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list, create))
+        .routes(routes!(revoke))
+        .routes(routes!(accept))
+        .routes(routes!(decline))
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct ProjectInviteId(Uuid);
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct ProjectInvite {
     id: ProjectInviteId,
     email: Email,
     role: ProjectRole,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct CreatedProjectInvite {
     #[serde(flatten)]
     invite: ProjectInvite,
@@ -47,7 +50,7 @@ struct CreatedProjectInvite {
     token: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReceivedInvite {
     id: ProjectInviteId,
@@ -56,13 +59,18 @@ pub struct ReceivedInvite {
     invited_by: Option<Name>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct CreateProjectInvite {
     email: Email,
     role: ProjectRole,
     language: Language,
 }
 
+#[utoipa::path(
+    get,
+    path = "/projects/{id}/invites",
+    responses((status = 200, body = Vec<ProjectInvite>)),
+)]
 async fn list(
     session: Session,
     State(db): State<SqlitePool>,
@@ -83,6 +91,12 @@ async fn list(
     Ok(Json(invites))
 }
 
+#[utoipa::path(
+    post,
+    path = "/projects/{id}/invites",
+    request_body = CreateProjectInvite,
+    responses((status = 201, body = CreatedProjectInvite)),
+)]
 async fn create(
     session: Session,
     State(db): State<SqlitePool>,
@@ -181,6 +195,7 @@ async fn is_member_or_invited(
     .await
 }
 
+#[utoipa::path(delete, path = "/projects/{id}/invites/{invite_id}", responses((status = 204)))]
 async fn revoke(
     session: Session,
     State(db): State<SqlitePool>,
@@ -221,6 +236,7 @@ pub async fn received_by(
     .await
 }
 
+#[utoipa::path(post, path = "/project-invites/{id}/accept", responses((status = 204)))]
 async fn accept(
     session: Session,
     State(db): State<SqlitePool>,
@@ -243,6 +259,7 @@ async fn accept(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(post, path = "/project-invites/{id}/decline", responses((status = 204)))]
 async fn decline(
     session: Session,
     State(db): State<SqlitePool>,

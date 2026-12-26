@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT news.id AS \"id: NewsId\", project_id AS \"project_id: ProjectId\",\n                  item_id AS \"item_id: Uuid\", nullif(date, '') AS \"date: String\",\n                  name AS \"caused_by?: Name\", content AS \"content: types::Json<Value>\",\n                  news.created_at, read_at IS NOT NULL AS \"read!: bool\"\n           FROM news\n           JOIN project_members USING (project_id, user_id)\n           LEFT JOIN users ON users.id = caused_by\n           WHERE user_id = ? ORDER BY news.id DESC",
+  "query": "SELECT news.id AS \"id: NewsId\", project_id AS \"project_id: ProjectId\",\n                  item_id AS \"item_id: Uuid\", nullif(date, '') AS \"date: String\",\n                  name AS \"caused_by?: Name\", content AS \"content: types::Json<C>\",\n                  news.created_at, read_at IS NOT NULL AS \"read!: bool\"\n           FROM news\n           JOIN project_members USING (project_id, user_id)\n           LEFT JOIN users ON users.id = caused_by\n           WHERE user_id = ? ORDER BY news.id DESC",
   "describe": {
     "columns": [
       {
@@ -54,7 +54,7 @@
         }
       },
       {
-        "name": "content: types::Json<Value>",
+        "name": "content: types::Json<C>",
         "ordinal": 5,
         "type_info": "Text",
         "origin": {
@@ -96,5 +96,5 @@
       false
     ]
   },
-  "hash": "b9afe58943958bc82c0f606b60b4ec1f8448ca9435a8c8aa820ab0239e9db6b3"
+  "hash": "4c93a3f3eadd29b374b514a609011a6497894e1b219fe7676ac427baabb6aee6"
 }

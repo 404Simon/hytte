@@ -1,25 +1,29 @@
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::projects::ProjectId;
 use crate::users::{Name, UserId};
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct NewsId(Uuid);
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct News {
+pub struct News<C> {
     id: NewsId,
     project_id: ProjectId,
     item_id: Uuid,
+    #[schema(format = Date)]
     date: Option<String>,
     caused_by: Option<Name>,
-    content: types::Json<Value>,
+    #[schema(value_type = C)]
+    content: types::Json<C>,
     created_at: i64,
     read: bool,
 }
@@ -80,12 +84,15 @@ impl Subject {
     }
 }
 
-pub async fn list(db: impl SqliteExecutor<'_>, user_id: UserId) -> sqlx::Result<Vec<News>> {
+pub async fn list<C: DeserializeOwned + Send + Unpin + 'static>(
+    db: impl SqliteExecutor<'_>,
+    user_id: UserId,
+) -> sqlx::Result<Vec<News<C>>> {
     sqlx::query_as!(
         News,
         r#"SELECT news.id AS "id: NewsId", project_id AS "project_id: ProjectId",
                   item_id AS "item_id: Uuid", nullif(date, '') AS "date: String",
-                  name AS "caused_by?: Name", content AS "content: types::Json<Value>",
+                  name AS "caused_by?: Name", content AS "content: types::Json<C>",
                   news.created_at, read_at IS NOT NULL AS "read!: bool"
            FROM news
            JOIN project_members USING (project_id, user_id)

@@ -3,9 +3,13 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::FromRef;
 use axum::http::StatusCode;
-use axum::routing::get;
 use sqlx::SqlitePool;
 use tower_http::trace::TraceLayer;
+use utoipa::openapi::path::{ParameterBuilder, ParameterIn};
+use utoipa::openapi::schema::Type;
+use utoipa::openapi::{Info, Object, OpenApi, Required, Server};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use crate::auth;
 use crate::auth::limit::LoginLimit;
@@ -24,8 +28,51 @@ pub struct AppState {
 }
 
 pub fn router(state: AppState) -> Router {
-    let api = Router::new()
-        .route("/healthz", get(healthz))
+    Router::new()
+        .nest("/api/v1", api().into())
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+pub fn openapi() -> OpenApi {
+    let mut openapi = api().into_openapi();
+    openapi.info = Info::new("Hytte", "1");
+    openapi.servers = Some(vec![Server::new("/api/v1")]);
+    for (path, item) in &mut openapi.paths.paths {
+        let parameters: Vec<_> = path
+            .split(['{', '}'])
+            .skip(1)
+            .step_by(2)
+            .map(|name| {
+                ParameterBuilder::new()
+                    .name(name)
+                    .parameter_in(ParameterIn::Path)
+                    .required(Required::True)
+                    .schema(Some(Object::with_type(Type::String)))
+                    .build()
+                    .into()
+            })
+            .collect();
+        item.parameters = Some(parameters).filter(|parameters| !parameters.is_empty());
+        for operation in [
+            &mut item.get,
+            &mut item.post,
+            &mut item.put,
+            &mut item.patch,
+            &mut item.delete,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            operation.operation_id = None;
+        }
+    }
+    openapi
+}
+
+fn api() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(healthz))
         .merge(auth::router())
         .merge(calendars::router())
         .merge(feed::router())
@@ -35,13 +82,10 @@ pub fn router(state: AppState) -> Router {
         .merge(projects::router())
         .merge(settings::router())
         .merge(trash::router())
-        .merge(users::router());
-    Router::new()
-        .nest("/api/v1", api)
-        .layer(TraceLayer::new_for_http())
-        .with_state(state)
+        .merge(users::router())
 }
 
+#[utoipa::path(get, path = "/healthz", responses((status = 204)))]
 async fn healthz() -> StatusCode {
     StatusCode::NO_CONTENT
 }
