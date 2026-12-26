@@ -30,7 +30,7 @@ pub fn router() -> Router<AppState> {
 #[sqlx(transparent)]
 pub struct ProjectId(Uuid);
 
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 pub enum ProjectRole {

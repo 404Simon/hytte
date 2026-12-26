@@ -12,10 +12,28 @@ publish = false
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+let_underscore_drop = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_lifetimes = "warn"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 missing_errors_doc = "allow"
+allow_attributes = "warn"
+as_conversions = "warn"
+dbg_macro = "warn"
+derive_partial_eq_without_eq = "warn"
+indexing_slicing = "warn"
+missing_const_for_fn = "warn"
+or_fun_call = "warn"
+panic = "warn"
+redundant_clone = "warn"
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+use_self = "warn"
+wildcard_enum_match_arm = "warn"
 
 [profile.dev.package.argon2]
 opt-level = 3

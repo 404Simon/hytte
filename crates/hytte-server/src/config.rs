@@ -22,9 +22,9 @@ pub struct Config {
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
         Ok(Self {
-            bind: parse("HYTTE_BIND")?.unwrap_or(([0, 0, 0, 0], 4800).into()),
-            data_dir: parse("HYTTE_DATA_DIR")?.unwrap_or("/data".into()),
-            log: parse("HYTTE_LOG")?.unwrap_or(EnvFilter::new("info")),
+            bind: parse("HYTTE_BIND")?.unwrap_or_else(|| ([0, 0, 0, 0], 4800).into()),
+            data_dir: parse("HYTTE_DATA_DIR")?.unwrap_or_else(|| "/data".into()),
+            log: parse("HYTTE_LOG")?.unwrap_or_else(|| EnvFilter::new("info")),
             trusted_proxies: match parse("HYTTE_TRUSTED_PROXIES")? {
                 Some(proxies) => proxies,
                 None => "172.16.0.0/12".parse()?,

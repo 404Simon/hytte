@@ -26,16 +26,16 @@ impl Range {
     }
 
     #[must_use]
-    pub fn from(&self) -> Date {
+    pub const fn from(&self) -> Date {
         self.0.from
     }
 
     #[must_use]
-    pub fn to(&self) -> Date {
+    pub const fn to(&self) -> Date {
         self.0.to
     }
 
-    pub(crate) fn zone(&self) -> &Zone {
+    pub(crate) const fn zone(&self) -> &Zone {
         &self.0.zone
     }
 }

@@ -87,10 +87,7 @@ fn viewers_only_see_calendars() {
     let gigs: Value = band.create(&band.owner, "Gigs", "#d50000").json().unwrap();
     let path = band.calendar_path(&gigs);
 
-    assert_eq!(
-        band.list(&viewer).json::<Value>().unwrap(),
-        json!([gigs.clone()])
-    );
+    assert_eq!(band.list(&viewer).json::<Value>().unwrap(), json!([gigs]));
     assert_eq!(
         band.create(&viewer, "Mine", "#33b679").status(),
         StatusCode::FORBIDDEN
