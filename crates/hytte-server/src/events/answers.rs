@@ -121,7 +121,7 @@ async fn save_answer(
     .execute(&mut *tx)
     .await?;
     if changed.rows_affected() > 0 {
-        news::record_answer(&mut tx, id, &date, user.id, answer).await?;
+        news::record_answer(&mut tx, project_id, id, &date, user.id, answer).await?;
     }
     live.commit(tx, &[Change::updated(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)

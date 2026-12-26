@@ -22,7 +22,6 @@ use self::audience::{Audience, set_audience};
 use self::edit::Edit;
 pub use self::feed::{SyncedEvent, changed_since};
 pub use self::invites::{EventInvite, unanswered_invites};
-pub use self::news::{News, NewsId, list_news, mark_news_read, purge_read_news};
 pub use self::text::Title;
 use self::text::{Description, Location};
 use crate::app::AppState;

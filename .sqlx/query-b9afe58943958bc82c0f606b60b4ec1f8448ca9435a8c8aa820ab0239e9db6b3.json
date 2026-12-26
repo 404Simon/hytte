@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT news.id AS \"id: NewsId\", event_id AS \"event_id: EventId\",\n                  project_id AS \"project_id: ProjectId\", nullif(date, '') AS \"date: String\",\n                  coalesce(changes ->> '$.title', title) AS \"title!: Title\",\n                  users.name AS \"caused_by?: Name\", content AS \"content: types::Json<Content>\",\n                  news.created_at, read_at IS NOT NULL AS \"read!: bool\"\n           FROM news\n           JOIN events ON events.id = event_id\n           JOIN calendars ON calendars.id = calendar_id\n           JOIN project_members USING (project_id, user_id)\n           LEFT JOIN event_exceptions USING (event_id, date)\n           LEFT JOIN users ON users.id = caused_by\n           WHERE user_id = ? ORDER BY news.id DESC",
+  "query": "SELECT news.id AS \"id: NewsId\", project_id AS \"project_id: ProjectId\",\n                  item_id AS \"item_id: Uuid\", nullif(date, '') AS \"date: String\",\n                  name AS \"caused_by?: Name\", content AS \"content: types::Json<Value>\",\n                  news.created_at, read_at IS NOT NULL AS \"read!: bool\"\n           FROM news\n           JOIN project_members USING (project_id, user_id)\n           LEFT JOIN users ON users.id = caused_by\n           WHERE user_id = ? ORDER BY news.id DESC",
   "describe": {
     "columns": [
       {
@@ -15,24 +15,24 @@
         }
       },
       {
-        "name": "event_id: EventId",
+        "name": "project_id: ProjectId",
         "ordinal": 1,
         "type_info": "Blob",
         "origin": {
           "Table": {
             "table": "news",
-            "name": "event_id"
+            "name": "project_id"
           }
         }
       },
       {
-        "name": "project_id: ProjectId",
+        "name": "item_id: Uuid",
         "ordinal": 2,
         "type_info": "Blob",
         "origin": {
           "Table": {
-            "table": "calendars",
-            "name": "project_id"
+            "table": "news",
+            "name": "item_id"
           }
         }
       },
@@ -43,14 +43,8 @@
         "origin": "Expression"
       },
       {
-        "name": "title!: Title",
-        "ordinal": 4,
-        "type_info": "Null",
-        "origin": "Expression"
-      },
-      {
         "name": "caused_by?: Name",
-        "ordinal": 5,
+        "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,8 +54,8 @@
         }
       },
       {
-        "name": "content: types::Json<Content>",
-        "ordinal": 6,
+        "name": "content: types::Json<Value>",
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -72,7 +66,7 @@
       },
       {
         "name": "created_at",
-        "ordinal": 7,
+        "ordinal": 6,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -83,8 +77,8 @@
       },
       {
         "name": "read!: bool",
-        "ordinal": 8,
-        "type_info": "Null",
+        "ordinal": 7,
+        "type_info": "Integer",
         "origin": "Expression"
       }
     ],
@@ -96,12 +90,11 @@
       false,
       false,
       null,
-      null,
+      true,
       false,
       false,
-      false,
-      null
+      false
     ]
   },
-  "hash": "7b5beb57dee033b4377a3ee93caf0f71d3b12721066ed0d3176662285ca97be9"
+  "hash": "b9afe58943958bc82c0f606b60b4ec1f8448ca9435a8c8aa820ab0239e9db6b3"
 }

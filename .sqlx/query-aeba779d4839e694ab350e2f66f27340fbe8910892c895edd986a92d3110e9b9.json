@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE news SET item_id = ? WHERE item_id = ? AND date >= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "aeba779d4839e694ab350e2f66f27340fbe8910892c895edd986a92d3110e9b9"
+}

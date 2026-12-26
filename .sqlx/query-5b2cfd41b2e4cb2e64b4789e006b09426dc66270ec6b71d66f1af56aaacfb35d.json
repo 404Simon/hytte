@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM news\n               WHERE user_id = ?1 AND item_id = ?2 AND date = ?3 AND read_at IS NULL\n                 AND content ->> '$.kind' = ?4 AND (?5 IS NULL OR caused_by = ?5)\n               RETURNING content AS \"content: types::Json<Value>\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "content: types::Json<Value>",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5b2cfd41b2e4cb2e64b4789e006b09426dc66270ec6b71d66f1af56aaacfb35d"
+}

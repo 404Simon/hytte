@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT coalesce(changes ->> '$.title', title) AS \"title!: Title\"\n           FROM events LEFT JOIN event_exceptions ON event_id = id AND date = ?\n           WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "title!: Title",
+        "ordinal": 0,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "701e6612776c05626e0400218bde1c91c14991b070322d1e41e5606605047345"
+}
