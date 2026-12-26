@@ -6,6 +6,7 @@ mod db;
 mod error;
 mod invites;
 mod mail;
+mod projects;
 mod public_url;
 mod shutdown;
 mod users;

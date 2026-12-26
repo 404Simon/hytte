@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM projects WHERE id NOT IN (SELECT project_id FROM project_members)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "21442c62cc1e9d62bcebcd298481b75c8991f26009142509b81b0d26b23ac58c"
+}

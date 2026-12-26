@@ -8,13 +8,14 @@ use axum::routing::{get, patch};
 use axum::{Json, Router};
 use email_address::EmailAddress;
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteExecutor, SqlitePool, SqliteTransaction};
+use sqlx::{SqliteConnection, SqlitePool, SqliteTransaction};
 use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::password::NewPassword;
 use crate::auth::session::AdminSession;
 use crate::error::ApiError;
+use crate::projects;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -128,7 +129,10 @@ pub async fn ensure_admin(db: &SqlitePool, admin: Option<FirstAdmin>) -> anyhow:
     let FirstAdmin { email, password } =
         admin.context("the first start needs HYTTE_ADMIN_EMAIL and HYTTE_ADMIN_PASSWORD")?;
     let name = email.0.split('@').next().unwrap_or_default().parse()?;
-    insert(db, email, name, password.hash().await?, Role::Admin).await?;
+    let password_hash = password.hash().await?;
+    let mut tx = db.begin().await?;
+    insert(&mut tx, email, name, password_hash, Role::Admin).await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -142,7 +146,7 @@ pub async fn exists(db: &SqlitePool, email: &Email) -> sqlx::Result<bool> {
 }
 
 pub async fn insert(
-    db: impl SqliteExecutor<'_>,
+    db: &mut SqliteConnection,
     email: Email,
     name: Name,
     password_hash: String,
@@ -157,8 +161,9 @@ pub async fn insert(
         password_hash,
         role
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?;
+    projects::insert_personal(db, id).await?;
     Ok(User {
         id,
         email,
@@ -208,14 +213,16 @@ async fn create(
     Json(request): Json<CreateUser>,
 ) -> Result<(StatusCode, Json<User>), ApiError> {
     let password_hash = request.password.hash().await?;
+    let mut tx = db.begin().await?;
     let user = insert(
-        &db,
+        &mut tx,
         request.email,
         request.name,
         password_hash,
         Role::Member,
     )
     .await?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(user)))
 }
 
@@ -246,6 +253,11 @@ async fn remove(
     State(db): State<SqlitePool>,
     Path(id): Path<UserId>,
 ) -> Result<StatusCode, ApiError> {
+    delete(&db, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn delete(db: &SqlitePool, id: UserId) -> Result<(), ApiError> {
     let mut tx = db.begin().await?;
     let removed = sqlx::query!("DELETE FROM users WHERE id = ?", id)
         .execute(&mut *tx)
@@ -253,8 +265,8 @@ async fn remove(
     if removed.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    commit_with_admin(tx).await?;
-    Ok(StatusCode::NO_CONTENT)
+    projects::delete_abandoned(&mut tx).await?;
+    commit_with_admin(tx).await
 }
 
 async fn commit_with_admin(mut tx: SqliteTransaction<'_>) -> Result<(), ApiError> {
@@ -268,4 +280,44 @@ async fn commit_with_admin(mut tx: SqliteTransaction<'_>) -> Result<(), ApiError
     }
     tx.commit().await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn removing_a_user_deletes_the_projects_nobody_else_is_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::db::open(dir.path()).await.unwrap();
+        let mut ids = Vec::new();
+        for (email, role) in [
+            ("ada@example.org", Role::Admin),
+            ("bob@example.org", Role::Member),
+        ] {
+            let mut tx = db.begin().await.unwrap();
+            let user = insert(
+                &mut tx,
+                email.parse().unwrap(),
+                "A".parse().unwrap(),
+                String::new(),
+                role,
+            )
+            .await
+            .unwrap();
+            projects::insert_shared(&mut tx, user.id, &"Band".parse().unwrap())
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+            ids.push(user.id);
+        }
+
+        delete(&db, ids[1]).await.ok().unwrap();
+
+        let projects: i64 = sqlx::query_scalar("SELECT count(*) FROM projects")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(projects, 2);
+    }
 }

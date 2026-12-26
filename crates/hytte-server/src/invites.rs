@@ -166,7 +166,7 @@ async fn redeem(db: &SqlitePool, request: AcceptInvite) -> Result<User, ApiError
         return Err(ApiError::NotFound);
     }
     let user = users::insert(
-        &mut *tx,
+        &mut tx,
         request.email,
         request.name,
         password_hash,
