@@ -19,17 +19,63 @@
   },
   "login": {
     "title": "Komm rein",
-    "email": "E-Mail",
-    "password": "Passwort",
     "submit": "Anmelden",
+    "forgot": "Passwort vergessen?",
     "wrong": "E-Mail oder Passwort stimmt nicht."
   },
   "account": {
+    "email": "E-Mail",
+    "name": "Name",
+    "password": "Passwort",
+    "newPassword": "Neues Passwort",
+    "passwordHint": "Mindestens 10 Zeichen",
+    "savePassword": "Passwort speichern",
     "logOut": "Abmelden"
   },
+  "forgotPassword": {
+    "title": "Passwort vergessen?",
+    "submit": "Link senden",
+    "sent": "Wenn es zu dieser E-Mail ein Konto gibt, ist ein Link unterwegs.",
+    "mailDisabled": "Dieser Server kann keine E-Mails senden. Frag deinen Admin nach einem Link."
+  },
+  "resetPassword": {
+    "title": "Wähle ein neues Passwort",
+    "expired": "Dieser Link funktioniert nicht mehr. Fordere einen neuen an."
+  },
+  "invites": {
+    "app": "Willkommen bei Hytte",
+    "project": "Du bist zu {project} eingeladen",
+    "projectBy": "{inviter} lädt dich zu {project} ein",
+    "haveAccount": "Hast du schon ein Konto?",
+    "logIn": "Anmelden",
+    "orRegister": "Oder erstelle ein neues:",
+    "register": "Konto erstellen",
+    "emailTaken": "Zu dieser E-Mail gibt es schon ein Konto. Melde dich stattdessen an.",
+    "expired": "Diese Einladung funktioniert nicht mehr",
+    "askAgain": "Einladungen laufen nach sieben Tagen ab. Bitte um eine neue.",
+    "accept": "Annehmen",
+    "decline": "Ablehnen"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "back": "Zurück zum Kalender",
+    "language": "Sprache",
+    "appearance": "Darstellung",
+    "themes": {
+      "system": "System",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "changePassword": "Passwort ändern",
+    "currentPassword": "Aktuelles Passwort",
+    "wrongPassword": "Dein aktuelles Passwort stimmt nicht.",
+    "passwordChanged": "Dein Passwort ist geändert. Andere Geräte sind abgemeldet."
+  },
   "errors": {
+    "title": "Das hat nicht geklappt",
+    "retry": "Noch einmal versuchen",
     "offline": "Hytte erreicht den Server nicht. Prüfe deine Verbindung und versuche es noch einmal.",
-    "tooManyAttempts": "Zu viele Versuche. Warte ein paar Minuten und versuche es noch einmal.",
+    "tooManyAttempts": "Zu viele Versuche. Warte eine Minute und versuche es noch einmal.",
     "unexpected": "Das hat nicht geklappt. Bitte versuche es noch einmal."
   }
 }

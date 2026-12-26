@@ -1,11 +1,12 @@
+import { Link } from "@tanstack/react-router";
+import { UserRound } from "lucide-react";
+
 import { Landscape } from "../landscape/landscape";
-import { logOut } from "../session";
 import { useLanguage, useTexts } from "../texts";
 import { useToday } from "../today";
-import { Button } from "../ui/button";
 
 export function HomePage() {
-  const { account } = useTexts();
+  const { settings } = useTexts();
   const today = useToday();
   const month = new Intl.DateTimeFormat(useLanguage(), { month: "long" }).format(today);
   return (
@@ -13,10 +14,14 @@ export function HomePage() {
       <header className="relative h-52 shrink-0">
         <Landscape month={today.getMonth()} className="absolute inset-0" />
         <h1 className="poster absolute bottom-10 left-5 text-7xl sm:text-8xl">{month}</h1>
+        <Link
+          to="/settings"
+          aria-label={settings.title}
+          className="absolute top-4 right-4 rounded-full bg-panel/70 p-2.5"
+        >
+          <UserRound size={22} />
+        </Link>
       </header>
-      <Button look="quiet" onClick={() => void logOut()} className="mx-5 self-start">
-        {account.logOut}
-      </Button>
     </main>
   );
 }

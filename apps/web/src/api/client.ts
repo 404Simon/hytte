@@ -30,6 +30,12 @@ export const api = createClient<paths>({
   headers: { "x-session": "cookie" },
 });
 
+export async function required<T>(request: Promise<{ data?: T }>): Promise<T> {
+  const { data } = await request;
+  if (data === undefined) throw new Error("The server sent no content");
+  return data;
+}
+
 api.use({
   onResponse({ response }) {
     if (!response.ok) throw new ApiError(response.status);

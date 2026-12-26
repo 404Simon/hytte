@@ -1,26 +1,35 @@
 import { expect, test } from "./test";
 
-import { ADMIN } from "./admin";
+import { ADMIN, logIn } from "./people";
 
 test("logging in and out", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL("/login");
-  await page.getByLabel("Email").fill(ADMIN.email);
-  await page.getByLabel("Password").fill(ADMIN.password);
-  await page.getByRole("button", { name: "Log in" }).click();
+  await logIn(page, ADMIN);
   await expect(page).toHaveURL("/");
 
   await page.reload();
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL("/login");
 });
 
 test("a wrong password is explained", async ({ page }) => {
   await page.goto("/login");
-  await page.getByLabel("Email").fill(ADMIN.email);
-  await page.getByLabel("Password").fill("battery staple");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await logIn(page, { ...ADMIN, password: "battery staple" });
   await expect(page.getByRole("alert")).toHaveText("The email or password is wrong.");
+});
+
+test("too many wrong passwords block for a minute", async ({ page }) => {
+  await page.goto("/login");
+  const alert = page.getByRole("alert");
+  for (const password of ["one", "two", "three", "four", "five"]) {
+    await logIn(page, { ...ADMIN, password });
+    await expect(alert).toHaveText("The email or password is wrong.");
+    await page.getByLabel("Password").clear();
+  }
+  await logIn(page, ADMIN);
+  await expect(alert).toContainText("Too many attempts");
 });
 
 test.describe("in a German browser", () => {
