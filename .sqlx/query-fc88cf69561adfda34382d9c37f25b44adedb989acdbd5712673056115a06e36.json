@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT invites.email AS \"email: Email\", projects.name AS \"project_name?: Name\",\n                  inviter.name AS \"invited_by?: Name\"\n           FROM invites\n           LEFT JOIN project_invites ON project_invites.id = project_invite_id\n           LEFT JOIN projects ON projects.id = project_id\n           LEFT JOIN users AS inviter ON inviter.id = invited_by\n           WHERE token_hash = ? AND expires_at > unixepoch()",
+  "describe": {
+    "columns": [
+      {
+        "name": "email: Email",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "name": "project_name?: Name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "invited_by?: Name",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "fc88cf69561adfda34382d9c37f25b44adedb989acdbd5712673056115a06e36"
+}
