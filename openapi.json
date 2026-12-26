@@ -60,6 +60,27 @@
     },
     "/auth/login": {
       "post": {
+        "parameters": [
+          {
+            "name": "x-session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "token",
+                    "cookie"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -141,6 +162,27 @@
     },
     "/auth/password/reset": {
       "post": {
+        "parameters": [
+          {
+            "name": "x-session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "token",
+                    "cookie"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -514,6 +556,27 @@
     },
     "/invites/accept": {
       "post": {
+        "parameters": [
+          {
+            "name": "x-session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "token",
+                    "cookie"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2031,12 +2094,14 @@
       "LoginResponse": {
         "type": "object",
         "required": [
-          "token",
           "user"
         ],
         "properties": {
           "token": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "user": {
             "$ref": "#/components/schemas/User"

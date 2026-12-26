@@ -1,3 +1,4 @@
+use reqwest::header::SET_COOKIE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -50,6 +51,50 @@ fn logs_out_one_session() {
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     assert_eq!(server.me(&phone).status(), StatusCode::UNAUTHORIZED);
     assert_eq!(server.me(&laptop).status(), StatusCode::OK);
+}
+
+#[test]
+fn browsers_get_their_session_as_a_cookie() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = Server::start(&mut command_with_admin(dir.path()));
+
+    let response = server
+        .request(Method::POST, "/auth/login")
+        .header("x-session", "cookie")
+        .json(&json!({ "email": EMAIL, "password": PASSWORD }))
+        .send()
+        .unwrap();
+
+    let cookie = response.headers()[SET_COOKIE].to_str().unwrap().to_owned();
+    let (cookie, attributes) = cookie.split_once("; ").unwrap();
+    assert_eq!(
+        attributes,
+        "Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Strict"
+    );
+    let body: Value = response.json().unwrap();
+    assert_eq!(body.get("token"), None);
+
+    let send = |method, path| {
+        server
+            .request(method, path)
+            .header("cookie", &format!("theme=dark; {cookie}"))
+            .send()
+            .unwrap()
+    };
+    assert_eq!(
+        send(Method::GET, "/auth/me").json::<Value>().unwrap(),
+        body["user"]
+    );
+
+    let logout = send(Method::POST, "/auth/logout");
+    assert_eq!(
+        logout.headers()[SET_COOKIE],
+        "__Host-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+    );
+    assert_eq!(
+        send(Method::GET, "/auth/me").status(),
+        StatusCode::UNAUTHORIZED
+    );
 }
 
 #[test]

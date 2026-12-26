@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
 use super::password::{self, NewPassword};
-use super::session::AdminSession;
+use super::session::{AdminSession, Delivery};
 use super::token::{self, Token};
-use super::{LoginResponse, start_session};
+use super::{LoginResponse, StartedSession, start_session};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -144,16 +144,17 @@ struct ResetPassword {
 
 #[utoipa::path(
     post,
-    path = "/auth/password/reset",
+    path = "/auth/password/reset", params(("x-session" = inline(Option<Delivery>), Header)),
     request_body = ResetPassword,
     responses((status = 200, body = LoginResponse)),
 )]
 async fn reset(
     State(db): State<SqlitePool>,
+    delivery: Delivery,
     Json(request): Json<ResetPassword>,
-) -> Result<Json<LoginResponse>, ApiError> {
+) -> Result<StartedSession, ApiError> {
     let user = redeem(&db, request).await?;
-    Ok(Json(start_session(&db, user).await?))
+    Ok(start_session(&db, user, delivery).await?)
 }
 
 async fn redeem(db: &SqlitePool, request: ResetPassword) -> Result<User, ApiError> {

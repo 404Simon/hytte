@@ -12,9 +12,9 @@ use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::auth::password::NewPassword;
-use crate::auth::session::{AdminSession, Session};
+use crate::auth::session::{AdminSession, Delivery, Session};
 use crate::auth::token::{self, Token};
-use crate::auth::{self, LoginResponse};
+use crate::auth::{self, LoginResponse, StartedSession};
 use crate::changes::Live;
 use crate::error::ApiError;
 use crate::mail::{Language, Mailer};
@@ -221,17 +221,18 @@ pub async fn delete_expired(db: &SqlitePool) -> sqlx::Result<()> {
 
 #[utoipa::path(
     post,
-    path = "/invites/accept",
+    path = "/invites/accept", params(("x-session" = inline(Option<Delivery>), Header)),
     request_body = AcceptInvite,
     responses((status = 201, body = LoginResponse)),
 )]
 async fn accept(
     State(db): State<SqlitePool>,
+    delivery: Delivery,
     Json(request): Json<AcceptInvite>,
-) -> Result<(StatusCode, Json<LoginResponse>), ApiError> {
+) -> Result<(StatusCode, StartedSession), ApiError> {
     let user = redeem(&db, request).await?;
-    let response = auth::start_session(&db, user).await?;
-    Ok((StatusCode::CREATED, Json(response)))
+    let session = auth::start_session(&db, user, delivery).await?;
+    Ok((StatusCode::CREATED, session))
 }
 
 pub async fn insert(
