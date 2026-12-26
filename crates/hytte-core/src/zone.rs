@@ -1,0 +1,44 @@
+use std::str::FromStr;
+
+use jiff::Timestamp;
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Zone(TimeZone);
+
+#[derive(Debug, thiserror::Error)]
+#[error("a time zone has an IANA name such as Europe/Berlin")]
+pub struct UnknownZone;
+
+impl Zone {
+    pub(crate) fn timestamp(&self, local: DateTime) -> Result<Timestamp, jiff::Error> {
+        self.0.to_timestamp(local)
+    }
+}
+
+impl FromStr for Zone {
+    type Err = UnknownZone;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        TimeZone::get(name).map(Self).map_err(|_| UnknownZone)
+    }
+}
+
+impl TryFrom<String> for Zone {
+    type Error = UnknownZone;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        name.parse()
+    }
+}
+
+impl From<Zone> for String {
+    fn from(Zone(zone): Zone) -> Self {
+        zone.iana_name()
+            .expect("a zone found by name keeps it")
+            .to_owned()
+    }
+}
