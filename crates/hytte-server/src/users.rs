@@ -1,13 +1,13 @@
 use std::str::FromStr;
 
 use anyhow::Context;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::get;
+use axum::routing::{get, patch};
 use axum::{Json, Router};
 use email_address::EmailAddress;
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteExecutor, SqlitePool};
+use sqlx::{SqliteExecutor, SqlitePool, SqliteTransaction};
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -16,10 +16,12 @@ use crate::auth::session::AdminSession;
 use crate::error::ApiError;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/users", get(list).post(create))
+    Router::new()
+        .route("/users", get(list).post(create))
+        .route("/users/{id}", patch(change_role).delete(remove))
 }
 
-#[derive(Clone, Copy, Debug, Serialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct UserId(Uuid);
@@ -79,7 +81,7 @@ impl TryFrom<String> for Name {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 pub enum Role {
@@ -190,4 +192,55 @@ async fn create(
     )
     .await?;
     Ok((StatusCode::CREATED, Json(user)))
+}
+
+#[derive(Deserialize)]
+struct ChangeRole {
+    role: Role,
+}
+
+async fn change_role(
+    _: AdminSession,
+    State(db): State<SqlitePool>,
+    Path(id): Path<UserId>,
+    Json(request): Json<ChangeRole>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = db.begin().await?;
+    let changed = sqlx::query!("UPDATE users SET role = ? WHERE id = ?", request.role, id)
+        .execute(&mut *tx)
+        .await?;
+    if changed.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    commit_with_admin(tx).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn remove(
+    _: AdminSession,
+    State(db): State<SqlitePool>,
+    Path(id): Path<UserId>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = db.begin().await?;
+    let removed = sqlx::query!("DELETE FROM users WHERE id = ?", id)
+        .execute(&mut *tx)
+        .await?;
+    if removed.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    commit_with_admin(tx).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn commit_with_admin(mut tx: SqliteTransaction<'_>) -> Result<(), ApiError> {
+    let has_admin = sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM users WHERE role = 'admin') AS "exists: bool""#
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if !has_admin {
+        return Err(ApiError::Conflict);
+    }
+    tx.commit().await?;
+    Ok(())
 }

@@ -1,7 +1,7 @@
 use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::token::{self, Token};
 use crate::app::AppState;
@@ -18,6 +18,17 @@ impl Session {
         sqlx::query!("DELETE FROM sessions WHERE token_hash = ?", self.token_hash)
             .execute(db)
             .await?;
+        Ok(())
+    }
+
+    pub async fn delete_others(&self, db: impl SqliteExecutor<'_>) -> sqlx::Result<()> {
+        sqlx::query!(
+            "DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?",
+            self.user.id,
+            self.token_hash
+        )
+        .execute(db)
+        .await?;
         Ok(())
     }
 }
