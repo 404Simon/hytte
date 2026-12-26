@@ -11,6 +11,7 @@ use utoipa::ToSchema;
 use super::token::{self, Token};
 use crate::app::AppState;
 use crate::error::ApiError;
+use crate::language::Language;
 use crate::users::{Email, Name, Role, User, UserId};
 
 const COOKIE_NAME: &str = "__Host-session";
@@ -60,7 +61,7 @@ impl FromRequestParts<AppState> for Session {
         let token_hash = token::hash(secret);
         let user = sqlx::query_as!(
             User,
-            r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role"
+            r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language"
                FROM sessions JOIN users ON users.id = user_id WHERE token_hash = ?"#,
             token_hash
         )

@@ -1,0 +1,20 @@
+{
+  "email": {
+    "invite": {
+      "subject": "{inviter} invited you to Hytte",
+      "body": "Hello,\n\n{inviter} invited you to Hytte, an app for shared calendars and tasks.\n\nCreate your account with this link:\n{link}\n\nThe link works once and expires after seven days.\n"
+    },
+    "projectInviteNewAccount": {
+      "subject": "{inviter} invited you to \"{project}\"",
+      "body": "Hello,\n\n{inviter} invited you to the project \"{project}\" in Hytte.\n\nCreate an account or log in with this link. Then you can accept or decline the invite. The link expires after seven days.\n{link}\n"
+    },
+    "projectInvite": {
+      "subject": "{inviter} invited you to \"{project}\"",
+      "body": "Hello,\n\n{inviter} invited you to the project \"{project}\" in Hytte.\n\nYou can accept or decline the invite here.\n{link}\n"
+    },
+    "passwordReset": {
+      "subject": "Reset your Hytte password",
+      "body": "Hello {name},\n\nChoose a new password with this link:\n{link}\n\nThe link works once and expires after one hour. If you didn't ask for a new password, you can ignore this email.\n"
+    }
+  }
+}

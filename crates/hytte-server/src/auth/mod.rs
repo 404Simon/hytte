@@ -19,6 +19,7 @@ use utoipa_axum::routes;
 use crate::app::AppState;
 use crate::client_ip::ClientIp;
 use crate::error::ApiError;
+use crate::language::Language;
 use crate::users::{Email, Name, Role, User, UserId};
 use limit::LoginLimit;
 use password::NewPassword;
@@ -28,7 +29,7 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(login))
         .routes(routes!(logout))
-        .routes(routes!(me))
+        .routes(routes!(me, change_profile))
         .routes(routes!(change_password))
         .merge(reset::router())
 }
@@ -61,7 +62,7 @@ async fn login(
 ) -> Result<StartedSession, ApiError> {
     limit.count_failure(client, Instant::now())?;
     let account = sqlx::query!(
-        r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", password_hash
+        r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language", password_hash
            FROM users WHERE email = ?"#,
         request.email
     )
@@ -80,6 +81,7 @@ async fn login(
         email: account.email,
         name: account.name,
         role: account.role,
+        language: account.language,
     };
     Ok(start_session(&db, user, delivery).await?)
 }
@@ -156,4 +158,25 @@ async fn logout(
 #[utoipa::path(get, path = "/auth/me", responses((status = 200, body = User)))]
 async fn me(session: Session) -> Json<User> {
     Json(session.user)
+}
+
+#[derive(Deserialize, ToSchema)]
+struct ChangeProfile {
+    language: Language,
+}
+
+#[utoipa::path(patch, path = "/auth/me", request_body = ChangeProfile, responses((status = 204)))]
+async fn change_profile(
+    session: Session,
+    State(db): State<SqlitePool>,
+    Json(ChangeProfile { language }): Json<ChangeProfile>,
+) -> Result<StatusCode, ApiError> {
+    sqlx::query!(
+        "UPDATE users SET language = ? WHERE id = ?",
+        language,
+        session.user.id
+    )
+    .execute(&db)
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }

@@ -124,6 +124,21 @@
             }
           }
         }
+      },
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
       }
     },
     "/auth/password": {
@@ -529,17 +544,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/EmailInvite"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "$ref": "#/components/schemas/CreateInvite"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "201": {
@@ -1290,11 +1299,15 @@
           "token",
           "email",
           "name",
-          "password"
+          "password",
+          "language"
         ],
         "properties": {
           "email": {
             "$ref": "#/components/schemas/Email"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
           },
           "name": {
             "$ref": "#/components/schemas/Name"
@@ -1503,6 +1516,17 @@
           }
         }
       },
+      "ChangeProfile": {
+        "type": "object",
+        "required": [
+          "language"
+        ],
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          }
+        }
+      },
       "ChangeProjectRole": {
         "type": "object",
         "required": [
@@ -1615,19 +1639,30 @@
           }
         }
       },
+      "CreateInvite": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Email"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "CreateProjectInvite": {
         "type": "object",
         "required": [
           "email",
-          "role",
-          "language"
+          "role"
         ],
         "properties": {
           "email": {
             "$ref": "#/components/schemas/Email"
-          },
-          "language": {
-            "$ref": "#/components/schemas/Language"
           },
           "role": {
             "$ref": "#/components/schemas/ProjectRole"
@@ -1722,21 +1757,6 @@
       },
       "Email": {
         "type": "string"
-      },
-      "EmailInvite": {
-        "type": "object",
-        "required": [
-          "email",
-          "language"
-        ],
-        "properties": {
-          "email": {
-            "$ref": "#/components/schemas/Email"
-          },
-          "language": {
-            "$ref": "#/components/schemas/Language"
-          }
-        }
       },
       "EventDetails": {
         "type": "object",
@@ -1920,15 +1940,11 @@
       "ForgotPassword": {
         "type": "object",
         "required": [
-          "email",
-          "language"
+          "email"
         ],
         "properties": {
           "email": {
             "$ref": "#/components/schemas/Email"
-          },
-          "language": {
-            "$ref": "#/components/schemas/Language"
           }
         }
       },
@@ -2844,7 +2860,8 @@
           "id",
           "email",
           "name",
-          "role"
+          "role",
+          "language"
         ],
         "properties": {
           "email": {
@@ -2852,6 +2869,9 @@
           },
           "id": {
             "$ref": "#/components/schemas/UserId"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
           },
           "name": {
             "$ref": "#/components/schemas/Name"

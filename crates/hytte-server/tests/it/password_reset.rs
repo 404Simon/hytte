@@ -7,10 +7,10 @@ use crate::smtp::Inbox;
 
 const NEW_PASSWORD: &str = "a new password";
 
-fn forgot(server: &Server, email: &str, language: &str) -> StatusCode {
+fn forgot(server: &Server, email: &str) -> StatusCode {
     server
         .request(Method::POST, "/auth/password/forgot")
-        .json(&json!({ "email": email, "language": language }))
+        .json(&json!({ "email": email }))
         .send()
         .unwrap()
         .status()
@@ -39,7 +39,7 @@ fn an_emailed_link_sets_a_new_password_once() {
     let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
     let old_session = server.token(EMAIL, PASSWORD);
 
-    assert_eq!(forgot(&server, EMAIL, "en"), StatusCode::ACCEPTED);
+    assert_eq!(forgot(&server, EMAIL), StatusCode::ACCEPTED);
 
     let mail = inbox.next();
     assert_eq!(mail.to, EMAIL);
@@ -64,12 +64,10 @@ fn unknown_addresses_look_the_same_but_get_no_email() {
     let dir = tempfile::tempdir().unwrap();
     let inbox = Inbox::open();
     let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
+    server.set_language(&server.token(EMAIL, PASSWORD), "de");
 
-    assert_eq!(
-        forgot(&server, "eve@example.org", "de"),
-        StatusCode::ACCEPTED
-    );
-    assert_eq!(forgot(&server, EMAIL, "de"), StatusCode::ACCEPTED);
+    assert_eq!(forgot(&server, "eve@example.org"), StatusCode::ACCEPTED);
+    assert_eq!(forgot(&server, EMAIL), StatusCode::ACCEPTED);
 
     let mail = inbox.next();
     assert_eq!(mail.to, EMAIL);
@@ -85,10 +83,10 @@ fn repeated_requests_send_one_email() {
     let admin = server.token(EMAIL, PASSWORD);
     server.add_member(&admin, "bob@example.org", "battery staple");
 
-    forgot(&server, EMAIL, "en");
+    forgot(&server, EMAIL);
     let mail = inbox.next();
-    forgot(&server, EMAIL, "en");
-    forgot(&server, "bob@example.org", "en");
+    forgot(&server, EMAIL);
+    forgot(&server, "bob@example.org");
 
     assert_eq!(inbox.next().to, "bob@example.org");
     assert!(inbox.is_empty());
@@ -104,7 +102,7 @@ fn admins_create_links_without_email() {
     let bob = server.add_member(&admin, "bob@example.org", "battery staple");
     let bob_id = bob["id"].as_str().unwrap();
     assert_eq!(
-        forgot(&server, "bob@example.org", "en"),
+        forgot(&server, "bob@example.org"),
         StatusCode::NOT_IMPLEMENTED
     );
 

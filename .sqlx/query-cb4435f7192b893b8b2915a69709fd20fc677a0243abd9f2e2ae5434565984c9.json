@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: UserId\", name AS \"name: Name\" FROM users WHERE email = ?",
+  "query": "SELECT id AS \"id: UserId\", language AS \"language: Language\" FROM users WHERE email = ?",
   "describe": {
     "columns": [
       {
@@ -15,13 +15,13 @@
         }
       },
       {
-        "name": "name: Name",
+        "name": "language: Language",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "name"
+            "name": "language"
           }
         }
       }
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "8c3a91c27c00c57f425d1bdd632358242d5a143b2dda736b12de4fd981a34538"
+  "hash": "cb4435f7192b893b8b2915a69709fd20fc677a0243abd9f2e2ae5434565984c9"
 }

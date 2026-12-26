@@ -16,7 +16,8 @@ use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::error::ApiError;
-use crate::mail::{Language, Mailer};
+use crate::language::Language;
+use crate::mail::Mailer;
 use crate::users::{Email, Name, User, UserId};
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -29,7 +30,6 @@ pub fn router() -> OpenApiRouter<AppState> {
 #[derive(Deserialize, ToSchema)]
 struct ForgotPassword {
     email: Email,
-    language: Language,
 }
 
 #[utoipa::path(
@@ -55,10 +55,11 @@ async fn forgot(
 async fn send_link(
     db: &SqlitePool,
     mailer: &Mailer,
-    ForgotPassword { email, language }: ForgotPassword,
+    ForgotPassword { email }: ForgotPassword,
 ) -> anyhow::Result<()> {
     let Some(user) = sqlx::query!(
-        r#"SELECT id AS "id: UserId", name AS "name: Name" FROM users WHERE email = ?"#,
+        r#"SELECT id AS "id: UserId", name AS "name: Name", language AS "language: Language"
+           FROM users WHERE email = ?"#,
         email
     )
     .fetch_optional(db)
@@ -82,7 +83,7 @@ async fn send_link(
         return Ok(());
     }
     let sent = mailer
-        .send_password_reset(&email, &user.name, &token.secret, language)
+        .send_password_reset(&email, &user.name, &token.secret, user.language)
         .await;
     if sent.is_err() {
         sqlx::query!(

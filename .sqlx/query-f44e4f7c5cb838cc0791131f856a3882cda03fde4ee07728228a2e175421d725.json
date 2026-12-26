@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\", password_hash\n           FROM users WHERE email = ?",
+  "query": "SELECT id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\", language AS \"language: Language\"\n           FROM users ORDER BY name COLLATE NOCASE, email",
   "describe": {
     "columns": [
       {
@@ -48,19 +48,19 @@
         }
       },
       {
-        "name": "password_hash",
+        "name": "language: Language",
         "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "password_hash"
+            "name": "language"
           }
         }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
@@ -70,5 +70,5 @@
       false
     ]
   },
-  "hash": "3d1d2dda3182e689052745e00cccbca0d0b70035b36444503ac078ebae80fcde"
+  "hash": "f44e4f7c5cb838cc0791131f856a3882cda03fde4ee07728228a2e175421d725"
 }

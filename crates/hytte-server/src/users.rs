@@ -1,4 +1,3 @@
-use std::fmt::{self, Display, Formatter};
 use std::str::FromStr;
 
 use anyhow::Context;
@@ -17,6 +16,7 @@ use crate::app::AppState;
 use crate::auth::password::NewPassword;
 use crate::auth::session::AdminSession;
 use crate::error::ApiError;
+use crate::language::Language;
 use crate::projects;
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -69,13 +69,11 @@ pub struct Name(String);
 #[error("a name needs 1 to {} printable characters", Name::MAX_LENGTH)]
 pub struct InvalidName;
 
-impl Display for Name {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
 impl Name {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
     const MAX_LENGTH: usize = 100;
 }
 
@@ -116,6 +114,7 @@ pub struct User {
     pub email: Email,
     pub name: Name,
     pub role: Role,
+    pub language: Language,
 }
 
 pub struct FirstAdmin {
@@ -135,7 +134,15 @@ pub async fn ensure_admin(db: &SqlitePool, admin: Option<FirstAdmin>) -> anyhow:
     let name = email.0.split('@').next().unwrap_or_default().parse()?;
     let password_hash = password.hash().await?;
     let mut tx = db.begin().await?;
-    insert(&mut tx, email, name, password_hash, Role::Admin).await?;
+    insert(
+        &mut tx,
+        email,
+        name,
+        password_hash,
+        Role::Admin,
+        Language::En,
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -155,15 +162,17 @@ pub async fn insert(
     name: Name,
     password_hash: String,
     role: Role,
+    language: Language,
 ) -> Result<User, InsertError> {
     let id = UserId(Uuid::now_v7());
     sqlx::query!(
-        "INSERT INTO users (id, email, name, password_hash, role) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO users (id, email, name, password_hash, role, language) VALUES (?, ?, ?, ?, ?, ?)",
         id,
         email,
         name,
         password_hash,
-        role
+        role,
+        language
     )
     .execute(&mut *db)
     .await?;
@@ -173,6 +182,7 @@ pub async fn insert(
         email,
         name,
         role,
+        language,
     })
 }
 
@@ -204,7 +214,7 @@ struct CreateUser {
 async fn list(_: AdminSession, State(db): State<SqlitePool>) -> Result<Json<Vec<User>>, ApiError> {
     let users = sqlx::query_as!(
         User,
-        r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role"
+        r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language"
            FROM users ORDER BY name COLLATE NOCASE, email"#
     )
     .fetch_all(&db)
@@ -219,7 +229,7 @@ async fn list(_: AdminSession, State(db): State<SqlitePool>) -> Result<Json<Vec<
     responses((status = 201, body = User)),
 )]
 async fn create(
-    _: AdminSession,
+    AdminSession(admin): AdminSession,
     State(db): State<SqlitePool>,
     Json(request): Json<CreateUser>,
 ) -> Result<(StatusCode, Json<User>), ApiError> {
@@ -231,6 +241,7 @@ async fn create(
         request.name,
         password_hash,
         Role::Member,
+        admin.language,
     )
     .await?;
     tx.commit().await?;
@@ -315,6 +326,7 @@ mod tests {
                 "A".parse().unwrap(),
                 String::new(),
                 role,
+                Language::En,
             )
             .await
             .unwrap();

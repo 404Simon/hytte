@@ -70,7 +70,7 @@ impl Band {
         self.server
             .request(Method::POST, &format!("{}/invites", self.path))
             .bearer_auth(token)
-            .json(&json!({ "email": email, "role": role, "language": "en" }))
+            .json(&json!({ "email": email, "role": role }))
             .send()
             .unwrap()
             .status()

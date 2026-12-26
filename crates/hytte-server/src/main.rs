@@ -10,6 +10,7 @@ mod events;
 mod feed;
 mod inbox;
 mod invites;
+mod language;
 mod mail;
 mod news;
 mod projects;

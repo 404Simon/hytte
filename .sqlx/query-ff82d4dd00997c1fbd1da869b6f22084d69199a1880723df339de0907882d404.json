@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\"\n           FROM users ORDER BY name COLLATE NOCASE, email",
+  "query": "UPDATE users SET password_hash = ? WHERE id = ?\n           RETURNING id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\", language AS \"language: Language\"",
   "describe": {
     "columns": [
       {
@@ -46,17 +46,29 @@
             "name": "role"
           }
         }
+      },
+      {
+        "name": "language: Language",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "language"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 2
     },
     "nullable": [
+      false,
       false,
       false,
       false,
       false
     ]
   },
-  "hash": "1ee0ed0055f0490762222f12b23dc4bf727f0bf83ba416ef9089cb56eaab26a7"
+  "hash": "ff82d4dd00997c1fbd1da869b6f22084d69199a1880723df339de0907882d404"
 }
