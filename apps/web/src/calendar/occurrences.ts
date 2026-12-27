@@ -120,6 +120,10 @@ export function occurrenceId(event: string, date: Day): string {
   return `${event}_${date}`;
 }
 
+export function isSameSeries({ event }: Occurrence, openEvent: string | undefined): boolean {
+  return openEvent !== undefined && openEvent.split("_")[0] === event.id;
+}
+
 function describe(source: Source, seen: SeenOccurrence, texts: Placeholders): Occurrence {
   const { event } = source;
   const wording = wordingOf(event, seen.date);

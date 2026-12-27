@@ -7,5 +7,7 @@ export function tones({ color, preferences }: Calendar): CSSProperties {
 }
 
 export function slab(past: boolean): string {
-  return past ? "bg-[color-mix(in_oklab,var(--slab)_45%,var(--color-panel))] text-(--slab-soft)" : "bg-(--slab) text-(--slab-ink)";
+  return past
+    ? "bg-[color-mix(in_oklab,var(--slab)_45%,var(--color-panel))] text-(--slab-soft) data-related:bg-(--slab) data-related:text-(--slab-ink)"
+    : "bg-(--slab) text-(--slab-ink)";
 }

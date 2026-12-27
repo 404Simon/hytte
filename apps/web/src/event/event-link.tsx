@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
 
-import { isEditable, type Occurrence } from "../calendar/occurrences";
+import { isEditable, isSameSeries, type Occurrence } from "../calendar/occurrences";
+import { useCalendar } from "../calendar/use-calendar";
 import { startChanging } from "./use-editor";
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
 }
 
 export function EventLink({ occurrence, onOpen, ...props }: Props) {
+  const { openEvent } = useCalendar();
+
   function open() {
     onOpen?.();
     if (isEditable(occurrence)) changeOnSecondClick(occurrence);
@@ -23,6 +26,8 @@ export function EventLink({ occurrence, onOpen, ...props }: Props) {
       to="/"
       search={(previous) => ({ ...previous, event: occurrence.id })}
       onClick={open}
+      data-event
+      data-related={isSameSeries(occurrence, openEvent) || undefined}
       {...props}
     />
   );
