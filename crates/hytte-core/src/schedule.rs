@@ -56,6 +56,14 @@ impl Schedule {
         Ok(Self { span, repeat })
     }
 
+    pub fn from_first_match(span: &Span, repeat: Repeat) -> Result<Self, InvalidSchedule> {
+        let first = repeat
+            .dates(span.first_day())?
+            .next()
+            .ok_or(InvalidSchedule::StartNotInRepeat)?;
+        Self::new(span.starting_on(first), Some(repeat))
+    }
+
     #[must_use]
     pub const fn span(&self) -> &Span {
         &self.span

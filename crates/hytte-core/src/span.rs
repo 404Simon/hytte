@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::{Range, Zone};
 
-pub(crate) const YEARS: RangeInclusive<i16> = 1600..=2400;
+pub const YEARS: RangeInclusive<i16> = 1600..=2400;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(try_from = "Shape", into = "Shape")]
