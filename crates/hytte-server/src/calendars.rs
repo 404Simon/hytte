@@ -214,18 +214,33 @@ async fn remove(
 ) -> Result<StatusCode, ApiError> {
     let mut tx = begin_write(&db).await?;
     require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
-    let removed = sqlx::query!(
-        "UPDATE calendars SET deleted_at = unixepoch()
-         WHERE id = ? AND project_id = ? AND deleted_at IS NULL",
+    let calendar = sqlx::query!(
+        r#"SELECT subscription_id IS NOT NULL AS "subscribed!: bool",
+                  personal_of IS NOT NULL AS "personal!: bool"
+           FROM live_calendars JOIN projects ON projects.id = project_id
+           WHERE live_calendars.id = ? AND project_id = ?"#,
         id,
         project_id
     )
-    .execute(&mut *tx)
-    .await?;
-    if removed.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if calendar.subscribed && calendar.personal {
+        return Err(ApiError::Forbidden);
     }
     tell_members(&mut tx, project_id, id, session.user.id, true).await?;
+    if calendar.subscribed {
+        sqlx::query!("DELETE FROM calendars WHERE id = ?", id)
+            .execute(&mut *tx)
+            .await?;
+    } else {
+        sqlx::query!(
+            "UPDATE calendars SET deleted_at = unixepoch() WHERE id = ?",
+            id
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
     live.commit(tx, &[Change::removed(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)
 }

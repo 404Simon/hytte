@@ -137,8 +137,7 @@ async fn replace(
     .await?;
     let changes: Vec<_> = sqlx::query!(
         r#"UPDATE calendars SET name = ?, color = ? WHERE subscription_id = ?
-           RETURNING project_id AS "project_id: ProjectId", id AS "id: CalendarId",
-                     deleted_at IS NOT NULL AS "deleted!: bool""#,
+           RETURNING project_id AS "project_id: ProjectId", id AS "id: CalendarId""#,
         name,
         color,
         id
@@ -146,7 +145,6 @@ async fn replace(
     .fetch_all(&mut *tx)
     .await?
     .into_iter()
-    .filter(|calendar| !calendar.deleted)
     .map(|calendar| Change::updated(calendar.project_id, calendar.id))
     .collect();
     live.commit(tx, &changes).await?;
@@ -258,14 +256,6 @@ async fn save_link(
     project_id: ProjectId,
     access: Access,
 ) -> sqlx::Result<Link> {
-    sqlx::query!(
-        "DELETE FROM calendars
-         WHERE subscription_id = ? AND project_id = ? AND deleted_at IS NOT NULL",
-        id,
-        project_id
-    )
-    .execute(&mut *db)
-    .await?;
     let new_id = CalendarId(Uuid::now_v7());
     let calendar_id = sqlx::query_scalar!(
         r#"INSERT INTO calendars (id, project_id, name, color, subscription_id, access)

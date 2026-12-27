@@ -389,39 +389,48 @@ fn a_calendar_goes_when_its_link_member_or_subscription_goes() {
 }
 
 #[test]
-fn an_editor_moves_a_subscribed_calendar_to_the_trash() {
+fn an_editor_removes_a_subscribed_calendar_from_a_project() {
     let band = Band::new();
     let editor = band.member("editor");
     let feed = Feed::open(LECTURE);
     let subscription = band.subscribed(&feed.address());
     band.link(&band.owner, &subscription, "details");
-    let links = || {
-        band.subscriptions(&band.owner)[0]["links"]
-            .as_array()
-            .unwrap()
-            .len()
-    };
-    let calendar = band.copy_of(&band.path, &editor)["calendars"][0]["id"].clone();
+    let before = band.copy_of(&band.path, &editor);
+    let calendar = &before["calendars"][0]["id"];
     let path = format!("{}/calendars/{}", band.path, calendar.as_str().unwrap());
-    let status = |method, path: &str| band.send(method, path, &editor, &Value::Null).status();
 
-    assert_eq!(links(), 2);
-    assert_eq!(status(Method::DELETE, &path), StatusCode::NO_CONTENT);
-    assert_eq!(links(), 1);
-    assert_eq!(
-        status(Method::POST, &format!("{path}/restore")),
-        StatusCode::NO_CONTENT
-    );
-    assert_eq!(band.titles(&band.path, &editor), ["Statistics"]);
+    let removed = band.send(Method::DELETE, &path, &editor, &Value::Null);
+    assert_eq!(removed.status(), StatusCode::NO_CONTENT);
+    let changes = format!("{}/changes?since={}", band.path, before["revision"]);
+    let after: Value = band.get(&changes, &editor);
+    assert_eq!(after["removed"], json!([calendar]));
+    let trash: Value = band.get(&format!("{}/trash", band.path), &editor);
+    assert_eq!(trash["calendars"], json!([]));
+    let personal = band.personal(&band.owner);
+    assert_eq!(band.titles(&personal, &band.owner), ["Statistics"]);
 
-    assert_eq!(status(Method::DELETE, &path), StatusCode::NO_CONTENT);
     assert_eq!(
         band.link(&band.owner, &subscription, "busy"),
         StatusCode::NO_CONTENT
     );
     assert_eq!(band.titles(&band.path, &editor), [""]);
-    assert_eq!(
-        status(Method::POST, &format!("{path}/restore")),
-        StatusCode::NOT_FOUND
-    );
+}
+
+#[test]
+fn a_subscribed_calendar_stays_in_the_personal_project() {
+    let band = Band::new();
+    let feed = Feed::open(LECTURE);
+    let subscription = band.subscribed(&feed.address());
+    let personal = band.personal(&band.owner);
+    let calendar = band.copy_of(&personal, &band.owner)["calendars"][0]["id"].clone();
+    let path = format!("{personal}/calendars/{}", calendar.as_str().unwrap());
+
+    let refused = band.send(Method::DELETE, &path, &band.owner, &Value::Null);
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    assert_eq!(band.titles(&personal, &band.owner), ["Statistics"]);
+
+    let unlink = format!("{subscription}{personal}");
+    let hidden = band.send(Method::DELETE, &unlink, &band.owner, &Value::Null);
+    assert_eq!(hidden.status(), StatusCode::NO_CONTENT);
+    assert_eq!(band.titles(&personal, &band.owner), Vec::<String>::new());
 }
