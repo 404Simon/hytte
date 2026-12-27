@@ -1,5 +1,6 @@
 import { useTexts } from "../texts";
 import { Column, Page } from "../ui/page";
+import { GoogleClient } from "./google-client";
 import { OpenInvites } from "./open-invites";
 import { OwnersInvite } from "./owners-invite";
 import { People } from "./people";
@@ -16,6 +17,7 @@ export function AdminPage() {
         <OpenInvites />
         <OwnersInvite />
         <SharedProjects />
+        <GoogleClient />
       </Column>
     </Page>
   );

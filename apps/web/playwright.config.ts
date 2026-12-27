@@ -4,6 +4,7 @@ import { ADMIN } from "./e2e/people";
 
 const PORT = "4810";
 const HTTPS_PORT = "4812";
+const GOOGLE_PORT = "4813";
 const DATA_DIR = "../../target/e2e";
 const COMPACT = "*.compact.spec.ts";
 const DESKTOP = "*.desktop.spec.ts";
@@ -68,9 +69,15 @@ export default defineConfig({
         HYTTE_WEB_DIR: "dist",
         HYTTE_TRUSTED_PROXIES: "127.0.0.1/32",
         HYTTE_CALENDAR_NETWORKS: "127.0.0.1/32",
+        HYTTE_GOOGLE_URL: `http://localhost:${GOOGLE_PORT}`,
         HYTTE_ADMIN_EMAIL: ADMIN.email,
         HYTTE_ADMIN_PASSWORD: ADMIN.password,
       },
+    },
+    {
+      command: `../../target/debug/fake-google 127.0.0.1:${GOOGLE_PORT}`,
+      port: Number(GOOGLE_PORT),
+      reuseExistingServer: !CI,
     },
     {
       command: `node e2e/https.ts ${HTTPS_PORT} ${PORT}`,

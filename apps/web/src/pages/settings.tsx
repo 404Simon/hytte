@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 
 import { api } from "../api/client";
 import { change } from "../copy/sync";
+import { GoogleAccounts } from "../google/google-accounts";
 import { ProjectLinks } from "../project/project-links";
 import { Subscriptions } from "../subscription/subscriptions";
 import { logOut, type User } from "../session";
@@ -24,7 +25,12 @@ function changeLanguage(language: Language) {
   return change(api.PATCH("/auth/me", { body: { language } }));
 }
 
-export function SettingsPage({ user }: { user: User }) {
+interface Props {
+  user: User;
+  googleAccount: string | undefined;
+}
+
+export function SettingsPage({ user, googleAccount }: Props) {
   const { account, admin, projects, settings } = useTexts();
   const { theme } = useTheme();
   const { run, pending, error } = useAction();
@@ -61,6 +67,7 @@ export function SettingsPage({ user }: { user: User }) {
         <Section title={projects.title}>
           <ProjectLinks />
         </Section>
+        <GoogleAccounts openId={googleAccount} />
         <Subscriptions />
         {user.role === "admin" && (
           <Section title={admin.title}>

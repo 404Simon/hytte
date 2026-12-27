@@ -83,7 +83,7 @@ function Details({ occurrence }: { occurrence: Occurrence }) {
   return (
     <>
       <When occurrence={occurrence} />
-      {calendar.subscription == null && <Guests occurrence={occurrence} />}
+      <Guests occurrence={occurrence} />
       <ul className="mt-7 grid gap-4">
         {location !== "" && <Row icon={<MapPin size={20} />}>{location}</Row>}
         {repeat && <Row icon={<Repeat size={20} />}>{repeatText(repeat)}</Row>}
