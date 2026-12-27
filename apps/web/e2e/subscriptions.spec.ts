@@ -90,6 +90,7 @@ test("a subscription is renamed and deleted", async ({ page }) => {
     .getByRole("dialog", { name: "Delete Campus?" })
     .getByRole("button", { name: "Delete subscription" })
     .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(campus).toBeHidden();
   await page.goto("/?view=agenda");
   await expect(eventOn(page, TUESDAY, "Rehearsal")).toBeVisible();
