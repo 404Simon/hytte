@@ -4,7 +4,7 @@ import { useSession } from "../session";
 import { fill, useTexts } from "../texts";
 import { ErrorText } from "../ui/error-text";
 import { AnswerButtons } from "./answer-buttons";
-import { type Answer, answerOf, extrasOf, invited } from "./people";
+import { type Answer, answerOf, askedMembers, extrasOf } from "./people";
 
 interface Person {
   id: string;
@@ -18,10 +18,8 @@ export function Guests({ occurrence }: { occurrence: Occurrence }) {
   const userId = useSession(({ user }) => user?.id);
   const { data: members = [], error } = useMembers(occurrence.project.id);
   if (error !== undefined) return <ErrorText>{error}</ErrorText>;
-  const { event, calendar } = occurrence;
-  const access = calendar.subscription?.access ?? "edit";
-  const asksMembers = event.audience.kind === "chosen" || (members.length > 1 && access === "edit");
-  const asked = asksMembers ? invited(members, occurrence) : [];
+  const { event } = occurrence;
+  const asked = askedMembers(members, occurrence);
   const people = [
     ...(members.length > 1 ? asked : []).map(({ id, name }) => ({
       id,

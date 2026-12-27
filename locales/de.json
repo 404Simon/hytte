@@ -148,7 +148,22 @@
     "count": "Gefundene Termine: {count}",
     "upcoming": "Kommende",
     "past": "Vergangene",
-    "more": "Mehr anzeigen"
+    "more": "Mehr anzeigen",
+    "filters": "Filter",
+    "clear": "Filter zurücksetzen",
+    "calendars": "Kalender",
+    "from": "Von",
+    "to": "Bis",
+    "person": "Person",
+    "anyone": "Alle Personen",
+    "answer": "Meine Antwort",
+    "anyAnswer": "Jede Antwort",
+    "repetition": "Wiederholung",
+    "repetitions": {
+      "any": "Alle Termine",
+      "repeating": "Nur wiederholte",
+      "single": "Nur einzelne"
+    }
   },
   "common": {
     "close": "Schließen",
