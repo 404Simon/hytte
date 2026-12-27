@@ -22,7 +22,8 @@ use crate::push::{self, Push};
 use crate::subscriptions::Google;
 use crate::web_client::WebClient;
 use crate::{
-    calendars, events, feed, inbox, invites, projects, settings, subscriptions, trash, users, web,
+    calendars, events, feed, inbox, invites, projects, settings, sidebar, subscriptions, trash,
+    users, web,
 };
 
 #[derive(Clone, FromRef)]
@@ -94,6 +95,7 @@ fn api() -> OpenApiRouter<AppState> {
         .merge(projects::router())
         .merge(push::router())
         .merge(settings::router())
+        .merge(sidebar::router())
         .merge(subscriptions::router())
         .merge(trash::router())
         .merge(users::router())

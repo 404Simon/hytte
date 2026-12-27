@@ -27,6 +27,7 @@ mod projects;
 mod push;
 mod serve;
 mod server;
+mod sidebar;
 mod smtp;
 mod subscriptions;
 mod trash;

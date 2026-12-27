@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE users SET sidebar = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "919e76c1cc60bf73b41cd53a1ced1ab15a19b2b598806e0823d598615ad7a2e9"
+}

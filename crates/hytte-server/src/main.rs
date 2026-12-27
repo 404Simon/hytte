@@ -21,6 +21,7 @@ mod reminders;
 mod secrets;
 mod settings;
 mod shutdown;
+mod sidebar;
 mod subscriptions;
 mod trash;
 mod users;
