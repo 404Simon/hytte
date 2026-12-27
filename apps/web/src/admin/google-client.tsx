@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { api, required } from "../api/client";
 import { change } from "../copy/sync";
 import { useRemote } from "../copy/use-remote";
 import { RETURN_PATH } from "../google/connect";
 import { fill, useTexts } from "../texts";
+import { Button } from "../ui/button";
 import { ErrorText } from "../ui/error-text";
 import { ExternalLink } from "../ui/external-link";
 import { Field } from "../ui/field";
@@ -19,25 +20,45 @@ export function GoogleClient() {
   const { admin, common } = useTexts();
   const { google: texts } = admin;
   const { data: client, error } = useRemote(loadClient);
+  const [changing, setChanging] = useState(false);
+  const clientId = client?.clientId;
+  const isSetUp = clientId != null;
+
+  async function submit(values: FormData) {
+    await save(values);
+    setChanging(false);
+  }
+
   return (
-    <Section title={texts.title}>
+    <Section
+      title={texts.title}
+      action={
+        isSetUp && (
+          <Button look="quiet" onClick={() => setChanging(!changing)}>
+            {changing ? common.cancel : texts.change}
+          </Button>
+        )
+      }
+    >
       <ErrorText>{error}</ErrorText>
-      <p className="mb-4 wrap-anywhere text-soft">
-        {client?.clientId == null
-          ? texts.text
-          : fill(texts.configured, { client: client.clientId })}
+      <p className="wrap-anywhere text-soft">
+        {isSetUp ? fill(texts.configured, { client: clientId }) : texts.text}
       </p>
-      {client !== undefined && <Guide open={client.clientId == null} />}
-      <Form submit={save} label={common.save} done={texts.saved}>
-        <Field label={texts.clientId} name="clientId" autoComplete="off" required />
-        <Field
-          label={texts.clientSecret}
-          name="clientSecret"
-          type="password"
-          autoComplete="off"
-          required
-        />
-      </Form>
+      {client !== undefined && (changing || !isSetUp) && (
+        <>
+          <Guide open={!isSetUp} />
+          <Form submit={submit} label={common.save}>
+            <Field label={texts.clientId} name="clientId" autoComplete="off" required />
+            <Field
+              label={texts.clientSecret}
+              name="clientSecret"
+              type="password"
+              autoComplete="off"
+              required
+            />
+          </Form>
+        </>
+      )}
     </Section>
   );
 }
@@ -54,7 +75,7 @@ function Guide({ open }: { open: boolean }) {
   const { google: texts } = useTexts().admin;
   const { steps } = texts;
   return (
-    <details open={open} className="mb-6">
+    <details open={open} className="my-6">
       <summary className="cursor-pointer font-semibold">{texts.guide}</summary>
       <ol className="mt-3 mb-4 grid list-decimal gap-2 pl-5">
         <Step path="/projectcreate">{steps.project}</Step>
