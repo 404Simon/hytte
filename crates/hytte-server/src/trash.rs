@@ -9,7 +9,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::app::AppState;
-use crate::auth::session::Session;
+use crate::auth::session::{self, Session};
 use crate::calendars::{CalendarId, Color};
 use crate::error::ApiError;
 use crate::events::{EventId, Title};
@@ -109,7 +109,11 @@ pub async fn purge_hourly(db: SqlitePool) {
     let mut hours = tokio::time::interval(Duration::from_hours(1));
     loop {
         hours.tick().await;
-        for purged in [purge(&db).await, news::purge_read(&db).await] {
+        for purged in [
+            purge(&db).await,
+            news::purge_read(&db).await,
+            session::delete_expired(&db).await,
+        ] {
             if let Err(error) = purged {
                 tracing::error!("delete old data: {error:#}");
             }

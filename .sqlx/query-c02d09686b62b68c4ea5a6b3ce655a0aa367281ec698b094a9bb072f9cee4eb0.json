@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM sessions WHERE last_used_at <= unixepoch('now', '-90 days')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "c02d09686b62b68c4ea5a6b3ce655a0aa367281ec698b094a9bb072f9cee4eb0"
+}

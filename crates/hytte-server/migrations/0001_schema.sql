@@ -20,7 +20,7 @@ CREATE TABLE users (
 CREATE TABLE sessions (
   token_hash BLOB PRIMARY KEY,
   user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  last_used_at INTEGER NOT NULL DEFAULT (unixepoch())
 ) STRICT;
 
 CREATE INDEX sessions_user_id ON sessions(user_id);
