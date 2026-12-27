@@ -12,7 +12,7 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use super::download::{Address, DownloadError, Downloader};
+use super::download::{Address, DownloadError, download};
 use super::source::{SourceEvent, fill_all};
 use super::{create, show_in_personal_project};
 use crate::app::AppState;
@@ -22,6 +22,7 @@ use crate::changes::Live;
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::users::Name;
+use crate::web_client::WebClient;
 
 const AT_ONCE: usize = 8;
 
@@ -70,13 +71,12 @@ async fn subscribe(
     session: Session,
     State(db): State<SqlitePool>,
     State(live): State<Live>,
-    State(downloader): State<Downloader>,
+    State(web_client): State<WebClient>,
     Json(details): Json<CreateSubscription>,
 ) -> Result<StatusCode, ApiError> {
     let address = details.address;
     let zone = String::from(details.zone);
-    let content = downloader
-        .download(&address)
+    let content = download(&web_client, &address)
         .await
         .map_err(LoadError::from)?;
     let events = parse(content.clone(), &zone).await?;
@@ -120,17 +120,17 @@ struct Due {
     zone: String,
 }
 
-pub async fn refresh_hourly(db: SqlitePool, live: Live, downloader: Downloader) {
+pub async fn refresh_hourly(db: SqlitePool, live: Live, web_client: WebClient) {
     let mut hours = tokio::time::interval(Duration::from_hours(1));
     loop {
         hours.tick().await;
-        if let Err(error) = refresh_all(&db, &live, &downloader).await {
+        if let Err(error) = refresh_all(&db, &live, &web_client).await {
             tracing::error!("refresh subscriptions: {error:#}");
         }
     }
 }
 
-async fn refresh_all(db: &SqlitePool, live: &Live, downloader: &Downloader) -> sqlx::Result<()> {
+async fn refresh_all(db: &SqlitePool, live: &Live, web_client: &WebClient) -> sqlx::Result<()> {
     let due = sqlx::query_as!(
         Due,
         r#"SELECT subscription_id AS "id: SubscriptionId", address AS "address: Address", zone
@@ -140,7 +140,7 @@ async fn refresh_all(db: &SqlitePool, live: &Live, downloader: &Downloader) -> s
     .await?;
     stream::iter(due)
         .for_each_concurrent(AT_ONCE, async |subscription| {
-            if let Err(error) = refresh(db, live, downloader, &subscription).await {
+            if let Err(error) = refresh(db, live, web_client, &subscription).await {
                 tracing::warn!("refresh subscription {:?}: {error}", subscription.id);
                 let failed = sqlx::query!(
                     "UPDATE subscriptions SET failed = 1 WHERE id = ?",
@@ -160,10 +160,10 @@ async fn refresh_all(db: &SqlitePool, live: &Live, downloader: &Downloader) -> s
 async fn refresh(
     db: &SqlitePool,
     live: &Live,
-    downloader: &Downloader,
+    web_client: &WebClient,
     Due { id, address, zone }: &Due,
 ) -> Result<(), LoadError> {
-    let content = downloader.download(address).await?;
+    let content = download(web_client, address).await?;
     let events = parse(content.clone(), zone).await?;
     store(db, live, *id, content, &events).await?;
     Ok(())

@@ -24,6 +24,7 @@ mod subscriptions;
 mod trash;
 mod users;
 mod web;
+mod web_client;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -37,7 +38,8 @@ use crate::changes::Live;
 use crate::config::Config;
 use crate::mail::Mailer;
 use crate::secrets::Secrets;
-use crate::subscriptions::{Downloader, Google};
+use crate::subscriptions::Google;
+use crate::web_client::WebClient;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -56,11 +58,11 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("bind {}", config.bind))?;
     tracing::info!("listening on http://{}", listener.local_addr()?);
     let live = Live::new();
-    let downloader = Downloader::new(config.calendar_networks)?;
+    let web_client = WebClient::new(config.calendar_networks)?;
     tokio::spawn(subscriptions::refresh_hourly(
         db.clone(),
         live.clone(),
-        downloader.clone(),
+        web_client.clone(),
     ));
     let secrets = Secrets::open(&config.data_dir)?;
     let google = Google::new(config.google, db.clone(), secrets)?;
@@ -75,7 +77,7 @@ async fn main() -> anyhow::Result<()> {
         login_limit: Arc::new(LoginLimit::default()),
         mailer: config.mail.map(Mailer::new).map(Arc::new),
         trusted_proxies: Arc::new(config.trusted_proxies),
-        downloader,
+        web_client,
         google,
     };
     let service =
