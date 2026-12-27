@@ -1,6 +1,9 @@
+use std::path::Path;
+
 use reqwest::header::SET_COOKIE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use sqlx::{Connection, SqliteConnection};
 
 use crate::server::{EMAIL, PASSWORD, Server, command_with_admin};
 
@@ -178,4 +181,35 @@ fn guessing_the_current_password_is_limited() {
     }
 
     assert_eq!(guess(), StatusCode::TOO_MANY_REQUESTS);
+}
+
+fn let_days_pass(data_dir: &Path, days: u32) {
+    let database = format!("sqlite:{}", data_dir.join("hytte.db").display());
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            let mut db = SqliteConnection::connect(&database).await.unwrap();
+            sqlx::query("UPDATE sessions SET last_used_at = last_used_at - ? * 86400")
+                .bind(days)
+                .execute(&mut db)
+                .await
+                .unwrap();
+        });
+}
+
+#[test]
+fn a_session_ends_after_90_days_without_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = Server::start(&mut command_with_admin(dir.path()));
+    let token = server.token(EMAIL, PASSWORD);
+
+    for _ in 0..2 {
+        let_days_pass(dir.path(), 89);
+        assert_eq!(server.me(&token).status(), StatusCode::OK);
+    }
+    let_days_pass(dir.path(), 90);
+
+    assert_eq!(server.me(&token).status(), StatusCode::UNAUTHORIZED);
 }

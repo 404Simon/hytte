@@ -43,7 +43,10 @@ impl Session {
 
     pub async fn is_active(&self, db: &SqlitePool) -> sqlx::Result<bool> {
         sqlx::query_scalar!(
-            r#"SELECT EXISTS(SELECT 1 FROM sessions WHERE token_hash = ?) AS "exists: bool""#,
+            r#"SELECT EXISTS(
+                 SELECT 1 FROM sessions
+                 WHERE token_hash = ? AND last_used_at > unixepoch('now', '-90 days')
+               ) AS "exists: bool""#,
             self.token_hash
         )
         .fetch_one(db)
@@ -59,15 +62,31 @@ impl FromRequestParts<AppState> for Session {
             .or_else(|| cookie_token(&parts.headers))
             .ok_or(ApiError::Unauthorized)?;
         let token_hash = token::hash(secret);
-        let user = sqlx::query_as!(
-            User,
-            r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language"
-               FROM sessions JOIN users ON users.id = user_id WHERE token_hash = ?"#,
+        let session = sqlx::query!(
+            r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language",
+                      last_used_at <= unixepoch('now', '-1 day') AS "stale!: bool"
+               FROM sessions JOIN users ON users.id = user_id
+               WHERE token_hash = ? AND last_used_at > unixepoch('now', '-90 days')"#,
             token_hash
         )
         .fetch_optional(&state.db)
         .await?
         .ok_or(ApiError::Unauthorized)?;
+        if session.stale {
+            sqlx::query!(
+                "UPDATE sessions SET last_used_at = unixepoch() WHERE token_hash = ?",
+                token_hash
+            )
+            .execute(&state.db)
+            .await?;
+        }
+        let user = User {
+            id: session.id,
+            email: session.email,
+            name: session.name,
+            role: session.role,
+            language: session.language,
+        };
         Ok(Self { user, token_hash })
     }
 }
@@ -151,4 +170,11 @@ pub async fn create(db: &SqlitePool, user_id: UserId) -> anyhow::Result<String> 
     .execute(db)
     .await?;
     Ok(token.secret)
+}
+
+pub async fn delete_expired(db: &SqlitePool) -> sqlx::Result<()> {
+    sqlx::query!("DELETE FROM sessions WHERE last_used_at <= unixepoch('now', '-90 days')")
+        .execute(db)
+        .await?;
+    Ok(())
 }
