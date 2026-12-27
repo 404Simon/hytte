@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT event_id AS \"event_id: EventId\", date,\n                  coalesce(changes ->> '$.title', title) AS \"title!: Title\",\n                  cancelled_at AS \"deleted_at!\"\n           FROM event_exceptions JOIN live_events ON id = event_id\n           WHERE project_id = ? AND cancelled_at > unixepoch('now', '-30 days')\n           ORDER BY cancelled_at DESC, event_id, date",
+  "query": "SELECT event_id AS \"event_id: EventId\", date,\n                  coalesce(changes ->> '$.title', title) AS \"title!: Title\",\n                  cancelled_at AS \"deleted_at!\"\n           FROM event_exceptions JOIN live_events ON id = event_id\n           WHERE project_id = ? AND subscription_id IS NULL AND cancelled_at > unixepoch('now', '-30 days')\n           ORDER BY cancelled_at DESC, event_id, date",
   "describe": {
     "columns": [
       {
@@ -53,5 +53,5 @@
       true
     ]
   },
-  "hash": "4fea7702200f2546a8b2df059568189d6ce15b97c3c447c87d657f71566f7e54"
+  "hash": "fbc1f95def1b8a50c6ea477ccc30bb21fe7bbc325aa57d03c991970394ff84bc"
 }

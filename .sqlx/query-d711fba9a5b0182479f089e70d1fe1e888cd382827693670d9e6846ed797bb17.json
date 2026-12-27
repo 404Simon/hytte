@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT event_id AS \"id: EventId\", source, digest\n           FROM imported_events JOIN events ON id = event_id WHERE calendar_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: EventId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "event_id"
+          }
+        }
+      },
+      {
+        "name": "source",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "digest",
+        "ordinal": 2,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "digest"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d711fba9a5b0182479f089e70d1fe1e888cd382827693670d9e6846ed797bb17"
+}

@@ -4,6 +4,7 @@ mod edit;
 mod exceptions;
 mod feed;
 mod following;
+mod import;
 mod invites;
 mod news;
 mod occurrences;
@@ -20,11 +21,12 @@ use uuid::Uuid;
 
 use self::audience::{Audience, set_audience};
 use self::edit::Edit;
+pub use self::exceptions::{Changes, EventException};
 pub use self::feed::{SyncedEvent, changed_since};
+pub use self::import::{ImportedEvent, import};
 pub use self::invites::{EventInvite, unanswered_invites};
 pub use self::news::EventNews;
-pub use self::text::Title;
-use self::text::{Description, Location};
+pub use self::text::{Description, Location, Title};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -36,7 +38,7 @@ use crate::changes::{Change, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::{ProjectId, ProjectRole};
-use crate::users::User;
+use crate::users::{User, UserId};
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -102,29 +104,14 @@ async fn create(
         ProjectRole::Editor,
     )
     .await?;
-    let StoredSchedule {
-        schedule,
-        first_day,
-        last_day,
-    } = event.schedule.into();
-    let created = sqlx::query!(
-        "INSERT INTO events
-           (id, calendar_id, title, description, location, schedule, first_day, last_day,
-            created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-        event.id,
-        event.calendar_id,
-        event.title,
-        event.description,
-        event.location,
-        schedule,
-        first_day,
-        last_day,
-        session.user.id
-    )
-    .execute(&mut *tx)
-    .await?;
-    if created.rows_affected() == 0 {
+    let content = EventContent {
+        title: &event.title,
+        description: &event.description,
+        location: &event.location,
+        schedule: event.schedule,
+    };
+    let created_by = Some(session.user.id);
+    if !insert(&mut tx, event.id, event.calendar_id, content, created_by).await? {
         return Err(ApiError::Conflict);
     }
     set_audience(
@@ -244,6 +231,45 @@ async fn restore(
     Ok(StatusCode::NO_CONTENT)
 }
 
+struct EventContent<'a> {
+    title: &'a Title,
+    description: &'a Description,
+    location: &'a Location,
+    schedule: Schedule,
+}
+
+async fn insert(
+    db: &mut SqliteConnection,
+    id: EventId,
+    calendar_id: CalendarId,
+    content: EventContent<'_>,
+    created_by: Option<UserId>,
+) -> sqlx::Result<bool> {
+    let StoredSchedule {
+        schedule,
+        first_day,
+        last_day,
+    } = content.schedule.into();
+    let inserted = sqlx::query!(
+        "INSERT INTO events
+           (id, calendar_id, title, description, location, schedule, first_day, last_day,
+            created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        id,
+        calendar_id,
+        content.title,
+        content.description,
+        content.location,
+        schedule,
+        first_day,
+        last_day,
+        created_by
+    )
+    .execute(db)
+    .await?;
+    Ok(inserted.rows_affected() > 0)
+}
+
 struct StoredSchedule {
     schedule: types::Json<Schedule>,
     first_day: String,
@@ -300,7 +326,8 @@ async fn require_event(
     minimum: ProjectRole,
 ) -> Result<ProjectId, ApiError> {
     let event = sqlx::query!(
-        r#"SELECT project_id AS "project_id: ProjectId", role AS "role: ProjectRole"
+        r#"SELECT project_id AS "project_id: ProjectId", role AS "role: ProjectRole",
+                  subscription_id IS NOT NULL AS "subscribed!: bool"
            FROM live_events JOIN project_members USING (project_id)
            WHERE id = ? AND user_id = ?"#,
         id,
@@ -309,7 +336,7 @@ async fn require_event(
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    if event.role < minimum {
+    if event.role < minimum || (event.subscribed && minimum > ProjectRole::Viewer) {
         return Err(ApiError::Forbidden);
     }
     Ok(event.project_id)

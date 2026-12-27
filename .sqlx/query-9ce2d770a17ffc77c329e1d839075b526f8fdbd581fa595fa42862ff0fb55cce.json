@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO calendars (id, project_id, name, color, subscription_id, access)\n           SELECT ?, ?, name, color, id, ? FROM subscriptions WHERE id = ?\n           ON CONFLICT (project_id, subscription_id) DO UPDATE SET access = excluded.access\n           RETURNING id AS \"id: CalendarId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: CalendarId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9ce2d770a17ffc77c329e1d839075b526f8fdbd581fa595fa42862ff0fb55cce"
+}

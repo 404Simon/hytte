@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: ProjectId\" FROM projects WHERE personal_of = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: ProjectId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5417ca0ac905beb8d8d9b3bd1c2c0babdb5d53e9161fa26ff474499e82c0a41e"
+}

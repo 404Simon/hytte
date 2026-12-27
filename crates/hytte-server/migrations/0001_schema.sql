@@ -75,15 +75,48 @@ CREATE TABLE item_revisions (
   PRIMARY KEY (project_id, item_id)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE subscriptions (
+  id BLOB PRIMARY KEY,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL,
+  address TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  content TEXT NOT NULL,
+  loaded_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  failed INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1))
+) STRICT;
+
+CREATE INDEX subscriptions_user_id ON subscriptions(user_id);
+
 CREATE TABLE calendars (
   id BLOB PRIMARY KEY,
   project_id BLOB NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   color TEXT NOT NULL,
-  deleted_at INTEGER
+  subscription_id BLOB REFERENCES subscriptions(id) ON DELETE CASCADE,
+  access TEXT CHECK (access IN ('busy', 'details')),
+  deleted_at INTEGER,
+  UNIQUE (project_id, subscription_id),
+  CHECK ((subscription_id IS NULL) = (access IS NULL))
 ) STRICT;
 
-CREATE INDEX calendars_project_id ON calendars(project_id);
+CREATE INDEX calendars_subscription_id ON calendars(subscription_id);
+
+CREATE TRIGGER members_take_their_subscriptions_along AFTER DELETE ON project_members
+BEGIN
+  DELETE FROM calendars
+  WHERE project_id = OLD.project_id
+    AND subscription_id IN (SELECT id FROM subscriptions WHERE user_id = OLD.user_id);
+END;
+
+CREATE TRIGGER unlinked_calendars_are_removed AFTER DELETE ON calendars
+WHEN OLD.subscription_id IS NOT NULL
+BEGIN
+  UPDATE projects SET revision = revision + 1 WHERE id = OLD.project_id;
+  INSERT OR REPLACE INTO item_revisions (project_id, item_id, revision, removed)
+  SELECT id, OLD.id, revision, 1 FROM projects WHERE id = OLD.project_id;
+END;
 
 CREATE TABLE calendar_preferences (
   calendar_id BLOB NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
@@ -110,6 +143,12 @@ CREATE TABLE events (
 
 CREATE INDEX events_calendar_id ON events(calendar_id);
 CREATE INDEX events_created_by ON events(created_by);
+
+CREATE TABLE imported_events (
+  event_id BLOB PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  digest BLOB NOT NULL
+) STRICT;
 
 CREATE TABLE event_exceptions (
   event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -170,7 +209,7 @@ CREATE INDEX news_caused_by ON news(caused_by);
 CREATE VIEW live_calendars AS SELECT * FROM calendars WHERE deleted_at IS NULL;
 
 CREATE VIEW live_events AS
-SELECT events.*, project_id FROM events JOIN live_calendars ON live_calendars.id = calendar_id
+SELECT events.*, project_id, subscription_id FROM events JOIN live_calendars ON live_calendars.id = calendar_id
 WHERE events.deleted_at IS NULL;
 
 CREATE VIEW audiences AS

@@ -148,7 +148,7 @@ pub async fn load_changes(
     }
 }
 
-async fn save(
+pub async fn save(
     db: &mut SqliteConnection,
     id: EventId,
     date: Date,

@@ -92,7 +92,7 @@ async fn show(
                   coalesce(changes ->> '$.title', title) AS "title!: Title",
                   cancelled_at AS "deleted_at!"
            FROM event_exceptions JOIN live_events ON id = event_id
-           WHERE project_id = ? AND cancelled_at > unixepoch('now', '-30 days')
+           WHERE project_id = ? AND subscription_id IS NULL AND cancelled_at > unixepoch('now', '-30 days')
            ORDER BY cancelled_at DESC, event_id, date"#,
         project_id
     )

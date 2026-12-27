@@ -169,6 +169,7 @@ pub fn command(data_dir: &Path) -> Command {
         .env_clear()
         .env("HYTTE_BIND", "127.0.0.1:0")
         .env("HYTTE_DATA_DIR", data_dir)
+        .env("HYTTE_CALENDAR_NETWORKS", "127.0.0.1/32")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     command
