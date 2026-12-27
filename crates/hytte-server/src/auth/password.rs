@@ -14,9 +14,8 @@ use crate::language::Language;
 use crate::users::{Email, Name, Role, User, UserId};
 
 const MIN_LENGTH: usize = 10;
-const AT_ONCE: usize = 4;
 
-static HASHING: Semaphore = Semaphore::const_new(AT_ONCE);
+static HASHING: Semaphore = Semaphore::const_new(4);
 
 static NOBODY: LazyLock<Result<String, Error>> = LazyLock::new(|| hash("nobody"));
 
@@ -49,16 +48,19 @@ impl TryFrom<String> for NewPassword {
 
 impl NewPassword {
     pub async fn hash(self) -> anyhow::Result<String> {
-        Ok(queued(move || hash(&self.0)).await??)
+        Ok(queued(&HASHING, move || hash(&self.0)).await??)
     }
 }
 
 pub async fn verify(password: String, hash: String) -> anyhow::Result<bool> {
-    Ok(queued(move || matches(&password, &hash)).await??)
+    Ok(queued(&HASHING, move || matches(&password, &hash)).await??)
 }
 
 pub async fn verify_nobody(password: String) -> anyhow::Result<()> {
-    queued(move || matches(&password, NOBODY.as_ref().map_err(Clone::clone)?)).await??;
+    queued(&HASHING, move || {
+        matches(&password, NOBODY.as_ref().map_err(Clone::clone)?)
+    })
+    .await??;
     Ok(())
 }
 
@@ -78,12 +80,14 @@ pub async fn store(
     .await
 }
 
-async fn queued<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> anyhow::Result<T> {
-    let permit = HASHING.acquire().await?;
+async fn queued<T: Send + 'static>(
+    slots: &'static Semaphore,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> anyhow::Result<T> {
+    let slot = slots.acquire().await?;
     Ok(spawn_blocking(move || {
-        let done = work();
-        drop(permit);
-        done
+        let _slot = slot;
+        work()
     })
     .await?)
 }
@@ -111,13 +115,14 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn only_a_few_passwords_are_hashed_at_once() {
+    async fn work_waits_for_a_free_slot() {
+        static SLOTS: Semaphore = Semaphore::const_new(2);
         let running = Arc::new(AtomicUsize::new(0));
         let most = Arc::new(AtomicUsize::new(0));
-        let jobs: Vec<_> = (0..AT_ONCE * 3)
+        let jobs: Vec<_> = (0..6)
             .map(|_| {
                 let (running, most) = (running.clone(), most.clone());
-                tokio::spawn(queued(move || {
+                tokio::spawn(queued(&SLOTS, move || {
                     most.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
                     std::thread::sleep(Duration::from_millis(20));
                     running.fetch_sub(1, Ordering::SeqCst);
@@ -129,6 +134,6 @@ mod tests {
             job.await.unwrap().unwrap();
         }
 
-        assert_eq!(most.load(Ordering::SeqCst), AT_ONCE);
+        assert_eq!(most.load(Ordering::SeqCst), 2);
     }
 }
