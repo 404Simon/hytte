@@ -83,7 +83,7 @@ test("a subscription is renamed and deleted", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
 
-  const campus = page.getByRole("button", { name: "Campus" });
+  const campus = page.getByRole("main").getByRole("button", { name: "Campus" });
   await campus.click();
   await page.getByRole("button", { name: "Delete subscription" }).click();
   await page
@@ -109,7 +109,7 @@ test("a subscribed calendar is managed in the settings and removed from projects
   const projects = await required(api.GET("/projects"));
   const personal = projects.find(({ kind }) => kind === "personal");
   await page.goto(`/projects/${personal?.id}`);
-  const university = page.getByRole("button", { name: "University" });
+  const university = page.getByRole("main").getByRole("button", { name: "University" });
   await university.click();
   const calendar = page.getByRole("dialog", { name: "Edit University" });
   await expect(calendar.getByRole("link", { name: "Open settings" })).toBeVisible();

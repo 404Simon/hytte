@@ -34,16 +34,18 @@ export async function trySync(): Promise<boolean> {
 async function pull() {
   const known = useCopy.getState();
   try {
-    const [user, projects, inbox] = await Promise.all([
+    const [user, projects, inbox, sidebar] = await Promise.all([
       required(api.GET("/auth/me")),
       required(api.GET("/projects")),
       required(api.GET("/inbox")),
+      required(api.GET("/sidebar")),
     ]);
     const previous = known.ownerId === user.id ? known : EMPTY;
     const next: Copy = {
       ownerId: user.id,
       projects: await Promise.all(projects.map((project) => update(project, previous))),
       inbox,
+      sidebar,
     };
     if (useSession.getState().user?.id !== user.id) return;
     useSession.setState({ user });

@@ -39,13 +39,13 @@ test("moving through the months", async ({ page }) => {
 test("a hidden calendar stays hidden", async ({ page }) => {
   await openBand(page);
   const calendar = page.getByRole("checkbox", { name: "Rehearsals" });
-  await page.getByText("Rehearsals").click();
+  await calendar.click();
   await expect(calendar).not.toBeChecked();
   await expect(page.getByText("Recording")).toBeHidden();
   await page.reload();
   await expect(calendar).not.toBeChecked();
   await expect(page.getByText("Recording")).toBeHidden();
-  await page.getByText("Rehearsals").click();
+  await calendar.click();
   await expect(page.getByText("Recording")).toBeVisible();
 });
 

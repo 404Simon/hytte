@@ -233,5 +233,5 @@ test("guests are only offered for the own Google calendars", async ({ page }) =>
   await editor.getByRole("radio", { name: "Rehearsals" }).press("Space");
   await expect(guest).toBeHidden();
   await editor.getByRole("button", { name: "Add event" }).click();
-  await expect(page.getByRole("status")).toContainText("Added to Rehearsals");
+  await expect(page.getByText("Added to Rehearsals")).toBeVisible();
 });

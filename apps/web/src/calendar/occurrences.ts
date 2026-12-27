@@ -1,7 +1,13 @@
 import { useMemo } from "react";
 
 import type { CalendarId } from "../api/schema";
-import { type Calendar, type CalendarEvent, type Project, useCopy } from "../copy/copy";
+import {
+  type Calendar,
+  type CalendarEvent,
+  listedProjects,
+  type Project,
+  useCopy,
+} from "../copy/copy";
 import { type Texts, useTexts } from "../texts";
 import type { Day } from "../time/days";
 import { ownZone } from "../time/moments";
@@ -30,13 +36,14 @@ type Placeholders = Pick<Texts["calendar"], "busy" | "untitled">;
 const repetitions = new WeakMap<CalendarEvent, Repetition>();
 
 export function useOccurrences(from: Day, to: Day): Occurrence[] {
-  const projects = useCopy((copy) => copy.projects);
+  const { projects, sidebar } = useCopy();
   const { hidden } = useHiddenCalendars();
   const texts = useTexts().calendar;
   return useMemo(() => {
     const zone = ownZone();
-    const shown = shownCalendars(projects, ({ id }) => !hidden.includes(id));
-    return projects
+    const listed = listedProjects({ projects, sidebar });
+    const shown = shownCalendars(listed, ({ id }) => !hidden.includes(id));
+    return listed
       .flatMap((project) => shownEvents(project, shown))
       .flatMap((source) =>
         repetitionOf(source.event)
@@ -49,7 +56,7 @@ export function useOccurrences(from: Day, to: Day): Occurrence[] {
           a.start.localeCompare(b.start) ||
           a.title.localeCompare(b.title),
       );
-  }, [projects, hidden, from, to, texts]);
+  }, [projects, sidebar, hidden, from, to, texts]);
 }
 
 export function isOn(day: Day, { firstDay, lastDay }: Occurrence): boolean {

@@ -5,6 +5,7 @@ import type { Schemas } from "../api/client";
 export type Calendar = Schemas["Calendar"];
 export type CalendarEvent = Schemas["SyncedEvent"];
 export type Inbox = Schemas["Inbox"];
+export type Sidebar = Schemas["Sidebar"];
 export type Project = Schemas["Project"] & {
   calendars: Calendar[];
   events: CalendarEvent[];
@@ -14,15 +15,21 @@ export interface Copy {
   ownerId: string | null;
   projects: Project[];
   inbox: Inbox;
+  sidebar: Sidebar;
 }
 
 export const EMPTY: Copy = {
   ownerId: null,
   projects: [],
   inbox: { projectInvites: [], eventInvites: [], news: [] },
+  sidebar: { projectOrder: [], calendarOrder: [], hiddenProjects: [] },
 };
 
 export const useCopy = create<Copy>(() => EMPTY);
+
+export function listedProjects({ projects, sidebar }: Pick<Copy, "projects" | "sidebar">) {
+  return projects.filter(({ id }) => !sidebar.hiddenProjects.includes(id));
+}
 
 export function applyChanges(
   project: Schemas["Project"],

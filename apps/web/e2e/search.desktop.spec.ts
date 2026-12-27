@@ -37,7 +37,7 @@ test("search finds events in hidden calendars", async ({ page }) => {
   await openBand(page);
   const main = page.getByRole("main");
   await expect(main.getByText("Recording").first()).toBeVisible();
-  await page.getByRole("complementary").getByText("Rehearsals").click();
+  await page.getByRole("checkbox", { name: "Rehearsals" }).click();
   await expect(main.getByText("Recording")).toHaveCount(0);
   await page.keyboard.press("/");
   await page.keyboard.type("recording");

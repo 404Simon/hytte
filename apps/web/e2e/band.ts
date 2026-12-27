@@ -21,12 +21,14 @@ export async function openBand(page: Page) {
   const nina = await createPerson("Nina");
   const api = await apiOf(nina);
   const project = await required(api.POST("/projects", { body: { name: "Band" } }));
-  const calendar = await required(
-    api.POST("/projects/{id}/calendars", {
-      params: { path: { id: project.id } },
-      body: { name: "Rehearsals", color: "#a45bd6" },
-    }),
-  );
+  const addCalendar = (name: string) =>
+    required(
+      api.POST("/projects/{id}/calendars", {
+        params: { path: { id: project.id } },
+        body: { name, color: "#a45bd6" },
+      }),
+    );
+  const calendar = await addCalendar("Rehearsals");
 
   const createEvent = (
     event: Partial<Schemas["CreateEvent"]> & Pick<Schemas["CreateEvent"], "title" | "schedule">,
@@ -63,7 +65,17 @@ export async function openBand(page: Page) {
     return { ...member, api: theirs };
   }
 
-  return { nina, api, project, calendar, createEvent, createToday, addMember, rehearsal };
+  return {
+    nina,
+    api,
+    project,
+    calendar,
+    addCalendar,
+    createEvent,
+    createToday,
+    addMember,
+    rehearsal,
+  };
 }
 
 export async function openAgenda(page: Page) {

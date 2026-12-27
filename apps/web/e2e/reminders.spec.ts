@@ -76,7 +76,7 @@ test("an event follows its calendar until it gets its own reminders", async ({ p
   const { createToday, project } = await openAgenda(page);
   await createToday("Soundcheck");
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole("button", { name: "Rehearsals" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Rehearsals" }).click();
   const calendar = page.getByRole("dialog", { name: "Edit Rehearsals" });
   const timed = calendar.getByRole("group", { name: "Remind me of events" });
   await timed.getByRole("checkbox", { name: "1 hour before" }).press("Space");
@@ -102,13 +102,13 @@ test("viewers set their own reminders in a calendar", async ({ page }) => {
   await switchTo(page, oskar);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("December");
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole("button", { name: "Rehearsals" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Rehearsals" }).click();
   const calendar = page.getByRole("dialog", { name: "Rehearsals" });
   await expect(calendar.getByLabel("Name")).toBeHidden();
   await expect(calendar.getByRole("button", { name: "Delete calendar" })).toBeHidden();
   await calendar.getByRole("checkbox", { name: "At the start" }).press("Space");
   await calendar.getByRole("button", { name: "Save" }).click();
   await expect(calendar).toBeHidden();
-  await page.getByRole("button", { name: "Rehearsals" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Rehearsals" }).click();
   await expect(calendar.getByRole("checkbox", { name: "At the start" })).toBeChecked();
 });

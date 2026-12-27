@@ -79,6 +79,8 @@
   },
   "projects": {
     "personal": "Persönlich",
+    "onlyForYou": "Nur für dich",
+    "shown": "In Seitenleiste und Kalender anzeigen",
     "title": "Projekte",
     "create": "Neues Projekt",
     "name": "Name",
@@ -224,6 +226,14 @@
     },
     "until": "bis {day}",
     "times": "{count}-mal"
+  },
+  "sidebar": {
+    "calendarsOf": "Kalender von {project}",
+    "show": "{project} anzeigen",
+    "move": "{name} verschieben",
+    "draggable": "verschiebbar",
+    "position": "{name}, Position {position}",
+    "instructions": "Leertaste zum Aufnehmen, Pfeiltasten zum Verschieben und noch einmal Leertaste zum Ablegen. Escape bricht ab."
   },
   "calendars": {
     "title": "Kalender",
