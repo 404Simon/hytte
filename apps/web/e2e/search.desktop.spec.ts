@@ -20,9 +20,13 @@ test("the keyboard opens search and picks a result", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("dialog", { name: "Soundcheck" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Search" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Search" })).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const button = page.getByRole("button", { name: "Search" });
+  await button.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
   await page.keyboard.press("Control+k");
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
