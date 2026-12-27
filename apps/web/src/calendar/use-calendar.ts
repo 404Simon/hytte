@@ -50,6 +50,7 @@ export function useCalendar() {
     day,
     first: firstShown({ view, day }, daysInWeek),
     view,
+    openEvent: search.event,
     daysInWeek,
     step: (direction: 1 | -1) => go((current) => ({ day: stepFrom(current, direction) })),
     show: (next: Day) => go(() => ({ day: next })),

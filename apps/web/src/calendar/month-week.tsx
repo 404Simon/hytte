@@ -5,7 +5,7 @@ import { addDays, type Day, isSameMonth, WEEK } from "../time/days";
 import { useFormat } from "../time/format";
 import { DayNumber } from "./day-number";
 import { EventChip } from "./event-chip";
-import { lanesOf } from "./lanes";
+import { lanesOf, raise } from "./lanes";
 import type { Occurrence } from "./occurrences";
 import { useCalendar } from "./use-calendar";
 
@@ -24,11 +24,12 @@ interface Props {
 export function MonthWeek({ first, month, occurrences, height, onOpen }: Props) {
   const { calendar } = useTexts();
   const { longDay } = useFormat();
-  const { today } = useCalendar();
-  const placed = lanesOf(occurrences, first, WEEK.length);
+  const { today, openEvent } = useCalendar();
+  const arranged = lanesOf(occurrences, first, WEEK.length);
   const room = height - DAY_HEIGHT;
-  const lanes = Math.max(0, ...placed.map(({ lane }) => lane + 1));
+  const lanes = Math.max(0, ...arranged.map(({ lane }) => lane + 1));
   const shownLanes = lanes > lanesIn(room) ? lanesIn(room - MORE_HEIGHT) : lanes;
+  const placed = raise(arranged, openEvent, shownLanes - 1);
   const hiddenOn = (column: number) =>
     placed.filter(
       ({ lane, firstColumn, lastColumn }) =>

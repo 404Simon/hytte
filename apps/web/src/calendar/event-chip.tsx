@@ -30,9 +30,11 @@ export function EventChip({ place, row, first, last }: Props) {
       }}
       className={clsx(
         "calendar-color @container z-1 mx-1.5 flex h-6.5 min-w-0 items-center gap-1.5 overflow-hidden rounded-[9px] text-[13px] font-semibold whitespace-nowrap",
-        ribbon ? "px-2.5 hover:brightness-105" : "px-1 hover:bg-(--slab)/55",
+        ribbon
+          ? "px-2.5 hover:brightness-105"
+          : "px-1 hover:bg-(--slab)/55 aria-[current=page]:bg-(--slab)",
         ribbon && slab(past),
-        !ribbon && past && "text-faint",
+        !ribbon && past && "text-faint data-related:text-ink",
         firstDay < first && "-ml-3.5 rounded-l-none pl-5.5",
         lastDay > last && "-mr-3.5 rounded-r-none",
       )}
