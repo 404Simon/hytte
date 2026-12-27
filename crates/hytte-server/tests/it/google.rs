@@ -671,6 +671,28 @@ fn a_shared_link_decides_what_members_can_do() {
 }
 
 #[test]
+fn one_private_date_hides_the_series_from_members() {
+    let google = Google::open();
+    google.add(NINA, &lecture());
+    google.patch(
+        "lecture_20300114T090000Z",
+        &json!({ "summary": "Surgery", "visibility": "private" }),
+    );
+    let band = Band::connected(&google);
+    let viewer = band.member("viewer");
+    let subscription = band.add_google(NINA);
+
+    let linked = band.link(&band.owner, &subscription, "details");
+
+    assert_eq!(linked, StatusCode::NO_CONTENT);
+    assert_eq!(band.titles(&band.path, &viewer), [""]);
+    let copy = band.copy_of(&band.path, &viewer).to_string();
+    assert!(!copy.contains("Surgery"), "{copy}");
+    let own = band.copy_of(&band.personal(&band.owner), &band.owner);
+    assert!(own.to_string().contains("Surgery"));
+}
+
+#[test]
 fn an_invitation_is_answered_from_the_inbox() {
     let google = Google::open();
     google.add(NINA, &invitation());

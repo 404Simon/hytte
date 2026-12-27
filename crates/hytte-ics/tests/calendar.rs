@@ -289,3 +289,16 @@ fn rejects_what_is_not_a_complete_calendar() {
     }
     assert!(Calendar::parse("\u{feff}BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", &zone).is_ok());
 }
+
+#[test]
+fn private_and_confidential_events_are_private() {
+    for (class, private) in [
+        ("CLASS:PRIVATE", true),
+        ("CLASS:CONFIDENTIAL", true),
+        ("CLASS:PUBLIC", false),
+        ("SEQUENCE:0", false),
+    ] {
+        let event = event(&format!("DTSTART:20260105T090000Z\n{class}"));
+        assert_eq!(event.private, private, "{class}");
+    }
+}

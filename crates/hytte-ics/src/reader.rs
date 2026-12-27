@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use calcard::common::PartialDateTime;
 use calcard::icalendar::timezone::TzResolver;
 use calcard::icalendar::{
-    ICalendar, ICalendarComponent, ICalendarComponentType, ICalendarDuration, ICalendarEntry,
-    ICalendarProperty, ICalendarRecurrenceRule, ICalendarStatus, ICalendarTransparency,
-    ICalendarValue,
+    ICalendar, ICalendarClassification, ICalendarComponent, ICalendarComponentType,
+    ICalendarDuration, ICalendarEntry, ICalendarProperty, ICalendarRecurrenceRule, ICalendarStatus,
+    ICalendarTransparency, ICalendarValue,
 };
 use hytte_core::{Date, Moment, Repeat, RepeatEnd, Schedule, Shape, Span, YEARS, Zone};
 use jiff::SignedDuration;
@@ -70,7 +70,8 @@ impl<'a> Reader<'a> {
             .into_iter()
             .partition(|component| component.is_recurrence_override());
         let mut results = Vec::new();
-        let mut series = match series.last() {
+        let series_component = series.last().copied();
+        let mut series = match series_component {
             Some(component) if is_cancelled(component) => return results,
             Some(component) => self
                 .series(uid, component)
@@ -78,6 +79,11 @@ impl<'a> Reader<'a> {
                 .ok(),
             None => None,
         };
+        let private = occurrences
+            .iter()
+            .copied()
+            .chain(series_component)
+            .any(is_private);
         let mut single = BTreeMap::new();
         for component in occurrences {
             let Ok((date, exception)) = self.occurrence(component, series.as_ref()) else {
@@ -99,6 +105,7 @@ impl<'a> Reader<'a> {
                         },
                         details,
                         busy: is_busy(component),
+                        private,
                         schedule: span.into(),
                         exceptions: BTreeMap::new(),
                     };
@@ -106,7 +113,13 @@ impl<'a> Reader<'a> {
                 }
             }
         }
-        results.extend(series.into_iter().chain(single.into_values()).map(Ok));
+        results.extend(
+            series
+                .into_iter()
+                .map(|series| Event { private, ..series })
+                .chain(single.into_values())
+                .map(Ok),
+        );
         results
     }
 
@@ -138,6 +151,7 @@ impl<'a> Reader<'a> {
             },
             details: details(component),
             busy: is_busy(component),
+            private: is_private(component),
             schedule,
             exceptions,
         })
@@ -360,6 +374,18 @@ fn is_after_supported_years(value: &PartialDateTime) -> bool {
 
 fn is_cancelled(component: &ICalendarComponent) -> bool {
     component.status() == Some(&ICalendarStatus::Cancelled)
+}
+
+fn is_private(component: &ICalendarComponent) -> bool {
+    matches!(
+        first_value(component, &ICalendarProperty::Class),
+        Some((
+            _,
+            ICalendarValue::Classification(
+                ICalendarClassification::Private | ICalendarClassification::Confidential
+            )
+        ))
+    )
 }
 
 fn is_busy(component: &ICalendarComponent) -> bool {

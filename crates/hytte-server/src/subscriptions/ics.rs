@@ -218,7 +218,7 @@ impl From<Event> for SourceEvent {
             schedule: event.schedule,
             exceptions: event.exceptions,
             busy: event.busy,
-            private: false,
+            private: event.private,
             locked: false,
             answers: None,
             extras: Vec::new(),

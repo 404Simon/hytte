@@ -151,6 +151,26 @@ fn busy_links_show_only_when_someone_is_busy() {
 }
 
 #[test]
+fn private_events_of_a_subscription_stay_hidden_from_members() {
+    let band = Band::new();
+    let viewer = band.member("viewer");
+    let feed = Feed::open(&LECTURE.replace(
+        "SUMMARY:Statistics exam",
+        "CLASS:PRIVATE\r\nSUMMARY:Surgery",
+    ));
+    let subscription = band.subscribed(&feed.address());
+
+    let linked = band.link(&band.owner, &subscription, "details");
+
+    assert_eq!(linked, StatusCode::NO_CONTENT);
+    assert_eq!(band.titles(&band.path, &viewer), [""]);
+    let copy = band.copy_of(&band.path, &viewer).to_string();
+    assert!(!copy.contains("Surgery"), "{copy}");
+    let own = band.copy_of(&band.personal(&band.owner), &band.owner);
+    assert!(own.to_string().contains("Surgery"));
+}
+
+#[test]
 fn nobody_edits_a_subscribed_calendar() {
     let band = Band::new();
     let feed = Feed::open(LECTURE);
