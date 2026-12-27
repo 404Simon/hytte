@@ -253,6 +253,7 @@
     "delete": "Delete subscription",
     "deleteTitle": "Delete {calendar}?",
     "deleteText": "The calendar disappears from all projects.",
+    "manage": "Choose where it is shown",
     "remove": "Remove from project",
     "removeTitle": "Remove {calendar} from the project?",
     "removeText": "The person who added it can show it here again in their settings.",

@@ -113,7 +113,7 @@ export function CalendarDialog({ project, editing, onClose }: Props) {
       )}
       {subscribed && project.kind === "personal" && (
         <p className="mt-3 text-center">
-          <TextLink to="/settings">{reminderTexts.openSettings}</TextLink>
+          <TextLink to="/settings">{subscriptions.manage}</TextLink>
         </p>
       )}
       {subscribed && manages && project.kind !== "personal" && (
