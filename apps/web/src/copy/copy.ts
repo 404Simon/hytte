@@ -22,13 +22,21 @@ export const EMPTY: Copy = {
   ownerId: null,
   projects: [],
   inbox: { projectInvites: [], eventInvites: [], news: [] },
-  sidebar: { projectOrder: [], calendarOrder: [], hiddenProjects: [] },
+  sidebar: { projectOrder: [], calendarOrder: [], hiddenProjects: [], hiddenCalendars: [] },
 };
 
 export const useCopy = create<Copy>(() => EMPTY);
 
-export function listedProjects({ projects, sidebar }: Pick<Copy, "projects" | "sidebar">) {
-  return projects.filter(({ id }) => !sidebar.hiddenProjects.includes(id));
+export function listedProjects({
+  projects,
+  sidebar: { hiddenProjects, hiddenCalendars },
+}: Pick<Copy, "projects" | "sidebar">): Project[] {
+  return projects
+    .filter(({ id }) => !hiddenProjects.includes(id))
+    .map((project) => ({
+      ...project,
+      calendars: project.calendars.filter(({ id }) => !hiddenCalendars.includes(id)),
+    }));
 }
 
 export function applyChanges(

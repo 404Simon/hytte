@@ -80,7 +80,6 @@
   "projects": {
     "personal": "Personal",
     "onlyForYou": "Just for you",
-    "shown": "Show in the sidebar and calendar",
     "title": "Projects",
     "create": "New project",
     "name": "Name",
@@ -228,6 +227,7 @@
     "times": "{count} times"
   },
   "sidebar": {
+    "shown": "Show in the sidebar and calendar",
     "calendarsOf": "Calendars of {project}",
     "show": "Show {project}",
     "move": "Move {name}",

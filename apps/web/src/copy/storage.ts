@@ -8,7 +8,7 @@ interface Schema extends DBSchema {
   projects: { key: string; value: Project };
 }
 
-const database = openDB<Schema>("hytte", 2, {
+const database = openDB<Schema>("hytte", 3, {
   upgrade(db) {
     for (const name of Array.from(db.objectStoreNames)) db.deleteObjectStore(name);
     db.createObjectStore("account");

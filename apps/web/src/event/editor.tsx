@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { api } from "../api/client";
 import { type Occurrence, takesEvents } from "../calendar/occurrences";
 import { useCalendar } from "../calendar/use-calendar";
-import type { Project } from "../copy/copy";
+import { listedProjects, type Project, useCopy } from "../copy/copy";
 import { change } from "../copy/sync";
 import { useSortedProjects } from "../project/use-sorted-projects";
 import { fill, useTexts } from "../texts";
@@ -52,7 +52,10 @@ function CreateEvent({ day, start }: { day: Day; start: Moment | undefined }) {
   const now = useNow();
   const projects = useEditableProjects();
   const calendars = projects.flatMap((project) => project.calendars);
-  const [first] = calendars;
+  const sidebar = useCopy((copy) => copy.sidebar);
+  const [first = calendars[0]] = listedProjects({ projects, sidebar }).flatMap(
+    (project) => project.calendars,
+  );
   if (first === undefined) return <NoCalendar />;
 
   async function save(draft: Draft) {
