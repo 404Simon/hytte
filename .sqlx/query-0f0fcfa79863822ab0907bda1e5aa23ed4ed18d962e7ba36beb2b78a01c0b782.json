@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE calendars SET name = ?, color = ? WHERE subscription_id = ?\n           RETURNING project_id AS \"project_id: ProjectId\", id AS \"id: CalendarId\",\n                     deleted_at IS NOT NULL AS \"deleted!: bool\"",
+  "query": "UPDATE calendars SET name = ?, color = ? WHERE subscription_id = ?\n           RETURNING project_id AS \"project_id: ProjectId\", id AS \"id: CalendarId\"",
   "describe": {
     "columns": [
       {
@@ -24,12 +24,6 @@
             "name": "id"
           }
         }
-      },
-      {
-        "name": "deleted!: bool",
-        "ordinal": 2,
-        "type_info": "Integer",
-        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -37,9 +31,8 @@
     },
     "nullable": [
       false,
-      false,
       false
     ]
   },
-  "hash": "88d9118f7122841cb0d1f6bae2823f113191e9fc0ddb338abe23c0eb7ec1e978"
+  "hash": "0f0fcfa79863822ab0907bda1e5aa23ed4ed18d962e7ba36beb2b78a01c0b782"
 }

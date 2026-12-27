@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT subscription_id IS NOT NULL AS \"subscribed!: bool\",\n                  personal_of IS NOT NULL AS \"personal!: bool\"\n           FROM live_calendars JOIN projects ON projects.id = project_id\n           WHERE live_calendars.id = ? AND project_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "subscribed!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "personal!: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "7eef991eba44e479f559c3bd10d744994c3745663117a068c2b23b2a98da1d9b"
+}
