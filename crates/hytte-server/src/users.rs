@@ -32,7 +32,9 @@ pub fn router() -> OpenApiRouter<AppState> {
 #[sqlx(transparent)]
 pub struct UserId(Uuid);
 
-#[derive(Clone, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[derive(
+    Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema, sqlx::Type,
+)]
 #[serde(try_from = "String")]
 #[sqlx(transparent)]
 pub struct Email(String);

@@ -25,6 +25,7 @@ pub use self::answers::Answer;
 use self::audience::{Audience, set_audience};
 use self::edit::Edit;
 pub use self::exceptions::{Changes, EventException};
+use self::extras::ChangeExtras;
 pub use self::extras::{Attachment, Call, CallKind, Extras, Guest};
 pub use self::feed::{SyncedEvent, changed_since};
 pub use self::import::{ImportedEvent, import};
@@ -81,6 +82,7 @@ struct CreateEvent {
     schedule: Schedule,
     #[serde(default)]
     audience: Audience,
+    extras: Option<ChangeExtras>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -92,6 +94,7 @@ struct ChangeEvent {
     location: Option<Location>,
     schedule: Option<Schedule>,
     audience: Option<Audience>,
+    extras: Option<ChangeExtras>,
 }
 
 #[utoipa::path(post, path = "/events", request_body = CreateEvent, responses((status = 201)))]
@@ -129,6 +132,9 @@ async fn create(
     )
     .await?;
     unsent::mark(&mut tx, event.id).await?;
+    if let Some(changes) = event.extras {
+        extras::change(&mut tx, event.id, changes).await?;
+    }
     live.commit(tx, &[Change::updated(project_id, event.id)])
         .await?;
     Ok(StatusCode::CREATED)
@@ -183,6 +189,9 @@ impl ChangeEvent {
         }
         if let Some(audience) = self.audience {
             set_audience(edit.db(), id, None, project_id, user.id, audience).await?;
+        }
+        if let Some(changes) = self.extras {
+            extras::change(edit.db(), id, changes).await?;
         }
         let updated = Change::updated(project_id, id);
         Ok(if project_id == old_project_id {

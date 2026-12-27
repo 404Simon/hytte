@@ -24,6 +24,9 @@ export interface Draft {
   location: string;
   description: string;
   audience: Schemas["Audience"];
+  guests: string[];
+  newGuest: string;
+  videoCall: boolean;
 }
 
 const HOUR = 3_600_000;
@@ -45,12 +48,16 @@ export function newDraft(start: Moment, allDay: boolean, calendarId: CalendarId)
     location: "",
     description: "",
     audience: { kind: "everyone" },
+    guests: [],
+    newGuest: "",
+    videoCall: false,
   };
 }
 
 export function draftOf(occurrence: Occurrence): Draft {
   const { event, date, calendar, title, location, description, allDay } = occurrence;
   const changes = event.exceptions.find((exception) => exception.date === date)?.changes;
+  const extras = event.extras.find((given) => given.date == null);
   return {
     title,
     calendarId: calendar.id,
@@ -61,7 +68,17 @@ export function draftOf(occurrence: Occurrence): Draft {
     location,
     description,
     audience: changes?.audience ?? event.audience,
+    guests: extras?.guests.map(({ email }) => email) ?? [],
+    newGuest: "",
+    videoCall:
+      extras?.callRequested === true || extras?.calls.some(({ kind }) => kind === "video") === true,
   };
+}
+
+export function addGuest(draft: Draft): Draft {
+  const added = draft.newGuest.trim().toLowerCase();
+  const known = added === "" || draft.guests.includes(added);
+  return { ...draft, guests: known ? draft.guests : [...draft.guests, added], newGuest: "" };
 }
 
 export function moveTo(draft: Draft, start: Moment): Draft {

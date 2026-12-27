@@ -11,7 +11,8 @@ import { Field, TextArea } from "../ui/field";
 import { useAction } from "../ui/use-action";
 import { AudienceFields } from "./audience-fields";
 import { CalendarField } from "./calendar-field";
-import { differs, type Draft } from "./draft";
+import { addGuest, differs, type Draft } from "./draft";
+import { InviteFields } from "./invite-fields";
 import { RepeatFields } from "./repeat-fields";
 import { scopesFor } from "./save";
 import type { Scope } from "./scope";
@@ -38,6 +39,10 @@ export function EventForm({ initial, projects, occurrence, onSave }: Props) {
   const project = projects.find(({ calendars }) =>
     calendars.some(({ id }) => id === draft.calendarId),
   );
+  const calendar = project?.calendars.find(({ id }) => id === draft.calendarId);
+  const invitesByEmail = project?.kind === "personal" && calendar?.subscription != null;
+  const { guests, newGuest, videoCall } = initial;
+  const finished = invitesByEmail ? addGuest(draft) : { ...draft, guests, newGuest, videoCall };
 
   function moveToCalendar(calendarId: CalendarId, projectId: ProjectId) {
     const audience = projectId === project?.id ? draft.audience : EVERYONE;
@@ -46,9 +51,9 @@ export function EventForm({ initial, projects, occurrence, onSave }: Props) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (occurrence && !differs(initial, draft)) return stopEditing();
+    if (occurrence && !differs(initial, finished)) return stopEditing();
     if (occurrence?.event.schedule.repeat) return setChoosing(true);
-    run(() => onSave(draft, "all"));
+    run(() => onSave(finished, "all"));
   }
 
   if (occurrence && choosing) {
@@ -56,9 +61,9 @@ export function EventForm({ initial, projects, occurrence, onSave }: Props) {
       <>
         <p className="mb-4 text-soft">{editor.whichOnes}</p>
         <ScopeButtons
-          scopes={scopesFor(occurrence, initial, draft)}
+          scopes={scopesFor(occurrence, initial, finished)}
           disabled={pending}
-          onChoose={(scope) => run(() => onSave(draft, scope))}
+          onChoose={(scope) => run(() => onSave(finished, scope))}
         />
         <ErrorText>{error}</ErrorText>
         <Button look="quiet" onClick={() => setChoosing(false)} className="mt-6 w-full">
@@ -109,6 +114,7 @@ export function EventForm({ initial, projects, occurrence, onSave }: Props) {
             onChange={(audience) => change({ audience })}
           />
         )}
+        {invitesByEmail && <InviteFields draft={draft} onChange={setDraft} />}
       </div>
       <ErrorText>{error}</ErrorText>
       <div className="sticky -bottom-7 -mb-7 grid grid-cols-2 gap-3 bg-popup pt-2 pb-7 desktop:col-span-2">

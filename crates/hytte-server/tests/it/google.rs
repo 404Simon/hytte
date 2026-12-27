@@ -118,6 +118,22 @@ fn invited_meeting() -> Value {
     event
 }
 
+fn lesson(calendar: &str) -> Value {
+    json!({
+        "id": LESSON_ID,
+        "calendarId": calendar,
+        "title": "Lesson",
+        "schedule": {
+            "span": {
+                "kind": "timed",
+                "start": { "local": "2030-03-04T17:00:00", "zone": "Europe/Berlin" },
+                "end": { "local": "2030-03-04T18:00:00", "zone": "Europe/Berlin" },
+            },
+            "repeat": { "rule": "FREQ=WEEKLY", "end": { "kind": "never" } },
+        },
+    })
+}
+
 fn invitation() -> Value {
     json!({
         "id": "dinner",
@@ -224,20 +240,7 @@ impl Band {
     }
 
     fn create_lesson(&self, calendar: &str) {
-        let lesson = json!({
-            "id": LESSON_ID,
-            "calendarId": calendar,
-            "title": "Lesson",
-            "schedule": {
-                "span": {
-                    "kind": "timed",
-                    "start": { "local": "2030-03-04T17:00:00", "zone": "Europe/Berlin" },
-                    "end": { "local": "2030-03-04T18:00:00", "zone": "Europe/Berlin" },
-                },
-                "repeat": { "rule": "FREQ=WEEKLY", "end": { "kind": "never" } },
-            },
-        });
-        self.do_it(Method::POST, "/events", &self.owner, &lesson);
+        self.do_it(Method::POST, "/events", &self.owner, &lesson(calendar));
     }
 }
 
@@ -561,6 +564,64 @@ fn both_parts_of_a_split_series_keep_their_guests() {
     assert!(event["hangoutLink"].is_string());
     assert_eq!(event["attachments"][0], meeting()["attachments"][0]);
     assert_eq!(event["transparency"], "transparent");
+}
+
+#[test]
+fn guests_and_a_video_call_are_added_and_removed() {
+    let google = Google::open();
+    google.add(NINA, &lecture());
+    let band = Band::connected(&google);
+    band.add_google(NINA);
+    let personal = band.personal(&band.owner);
+    let path = band.event_path(&personal, "Statistics");
+    let change = |extras: Value| {
+        let body = json!({ "extras": extras });
+        band.do_it(Method::PATCH, &path, &band.owner, &body);
+    };
+    let guests = || {
+        let event = google.event(NINA, "lecture");
+        let attendees = event["attendees"].as_array().cloned().unwrap_or_default();
+        attendees
+            .into_iter()
+            .map(|guest| (guest["email"].clone(), guest["responseStatus"].clone()))
+            .collect::<Vec<_>>()
+    };
+
+    change(json!({ "guests": ["Mira@gmail.com", "mira@gmail.com"], "videoCall": true }));
+    eventually(|| google.event(NINA, "lecture")["hangoutLink"].is_string());
+    assert_eq!(guests(), [("mira@gmail.com".into(), Value::Null)]);
+    eventually(|| band.shown(&personal, "Statistics")["extras"][0]["calls"][0]["kind"] == "video");
+
+    let mira = json!({ "email": "mira@gmail.com", "responseStatus": "accepted" });
+    google.patch("lecture", &json!({ "attendees": [mira] }));
+    change(json!({ "guests": ["mira@gmail.com", "oskar@gmail.com"] }));
+    eventually(|| guests().len() == 2);
+    assert_eq!(guests()[0], ("mira@gmail.com".into(), "accepted".into()));
+
+    change(json!({ "guests": ["oskar@gmail.com"], "videoCall": false }));
+    eventually(|| guests() == [("oskar@gmail.com".into(), Value::Null)]);
+    assert!(google.event(NINA, "lecture")["conferenceData"].is_null());
+}
+
+#[test]
+fn a_new_event_invites_its_guests() {
+    let google = Google::open();
+    let band = Band::connected(&google);
+    band.add_google(NINA);
+    let create = |calendar: &str, id: &str| {
+        let mut body = lesson(calendar);
+        body["id"] = id.into();
+        body["extras"] = json!({ "guests": ["mira@gmail.com"], "videoCall": true });
+        band.send(Method::POST, "/events", &band.owner, &body)
+            .status()
+    };
+    let personal = band.calendar_of(&band.personal(&band.owner));
+    assert_eq!(create(&personal, LESSON_ID), StatusCode::CREATED);
+    eventually(|| google.event(NINA, LESSON)["hangoutLink"].is_string());
+    let event = google.event(NINA, LESSON);
+    assert_eq!(event["attendees"][0]["email"], "mira@gmail.com");
+    let own = band.calendar(&band.path, "Rehearsals");
+    assert_eq!(create(&own, REST_ID), StatusCode::FORBIDDEN);
 }
 
 #[test]

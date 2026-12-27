@@ -152,6 +152,7 @@
   "event": {
     "guests": "Who’s coming",
     "join": "Join video call",
+    "callRequested": "Google is creating the video call.",
     "moreCalls": "More ways to join",
     "code": "Code {code}",
     "organizer": "Organized by {name}",
@@ -276,6 +277,12 @@
       "everyone": "Everyone",
       "chosen": "Some people"
     },
+    "guests": "Guests",
+    "guestExample": "mira@example.org",
+    "addGuest": "Add guest",
+    "removeGuest": "Remove {email}",
+    "guestHint": "Google emails your guests when you save.",
+    "videoCall": "Google Meet video call",
     "add": "Add event",
     "created": "Added to {calendar}",
     "changed": "Saved",
