@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 
 import { api } from "../api/client";
-import type { Occurrence } from "../calendar/occurrences";
+import { isEditable, type Occurrence } from "../calendar/occurrences";
 import { useCalendar } from "../calendar/use-calendar";
 import type { Project } from "../copy/copy";
 import { change } from "../copy/sync";
@@ -40,7 +40,10 @@ export function Editor() {
 }
 
 function useEditableProjects(): Project[] {
-  return useSortedProjects().filter(({ role }) => role !== "viewer");
+  return useSortedProjects().map((project) => ({
+    ...project,
+    calendars: project.calendars.filter((calendar) => isEditable({ project, calendar })),
+  }));
 }
 
 function CreateEvent({ day, start }: { day: Day; start: Moment | undefined }) {

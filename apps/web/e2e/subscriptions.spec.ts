@@ -1,0 +1,96 @@
+import { expect, type Page } from "@playwright/test";
+
+import { eventOn, openBand } from "./band";
+import { openFeed } from "./feed";
+import { logIn } from "./people";
+import { test } from "./test";
+
+const TUESDAY = "Tuesday 29 December";
+
+async function subscribe(page: Page, address: string) {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Subscribe to a calendar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Subscribe to a calendar" });
+  await dialog.getByLabel("Address").fill(address);
+  await dialog.getByLabel("Name").fill("University");
+  await dialog.getByRole("button", { name: "Subscribe" }).click();
+  return dialog;
+}
+
+function subscription(page: Page) {
+  return page.getByRole("region", { name: "Subscribed calendars" }).getByRole("button", {
+    name: "University",
+  });
+}
+
+async function subscribeAndOpen(page: Page, address: string) {
+  await expect(await subscribe(page, address)).toBeHidden();
+  await subscription(page).click();
+  return page.getByRole("dialog", { name: "University" });
+}
+
+test("a subscribed calendar shows its events and cannot be edited", async ({ page }) => {
+  using feed = await openFeed();
+  await openBand(page);
+  const dialog = await subscribe(page, `${feed.address}/login`);
+  await expect(dialog).toContainText("There is no calendar at this address.");
+  await dialog.getByLabel("Address").fill("http://10.0.0.1/timetable.ics");
+  await dialog.getByRole("button", { name: "Subscribe" }).click();
+  await expect(dialog).toContainText("Hytte cannot load this address.");
+  await dialog.getByLabel("Address").fill(`${feed.address}/timetable.ics`);
+  await dialog.getByRole("button", { name: "Subscribe" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(subscription(page)).toContainText("Loaded");
+
+  await page.goto("/?view=agenda");
+  await eventOn(page, TUESDAY, "Statistics").click();
+  const event = page.getByRole("dialog", { name: "Statistics" });
+  await expect(event).toContainText("Room 204");
+  await expect(event).toContainText("University");
+  await expect(event.getByRole("button", { name: "Edit" })).toBeHidden();
+  await expect(event.getByRole("button", { name: "Delete" })).toBeHidden();
+});
+
+test("a project sees only busy times until the owner shows the details", async ({ page }) => {
+  using feed = await openFeed();
+  const { addMember } = await openBand(page);
+  const oskar = await addMember("Oskar", "viewer");
+  const dialog = await subscribeAndOpen(page, `${feed.address}/timetable.ics`);
+  const band = dialog.getByRole("group", { name: "Band" });
+  await expect(band.getByLabel("Hidden")).toBeChecked();
+  await band.getByText("Busy times").click();
+  await expect(band.getByLabel("Busy times")).toBeChecked();
+
+  await page.goto("/?view=agenda");
+  await expect(eventOn(page, TUESDAY, "Statistics")).toHaveCount(1);
+  await expect(eventOn(page, TUESDAY, "Busy")).toHaveCount(0);
+
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Log out" }).click();
+  await logIn(page, oskar);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("December");
+  await page.goto("/?view=agenda");
+  await expect(eventOn(page, TUESDAY, "Busy")).toBeVisible();
+  await expect(page.getByText("Statistics")).toHaveCount(0);
+});
+
+test("a subscription is renamed and deleted", async ({ page }) => {
+  using feed = await openFeed();
+  await openBand(page);
+  const dialog = await subscribeAndOpen(page, `${feed.address}/timetable.ics`);
+  await dialog.getByLabel("Name").fill("Campus");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  const campus = page.getByRole("button", { name: "Campus" });
+  await campus.click();
+  await page.getByRole("button", { name: "Delete subscription" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete Campus?" })
+    .getByRole("button", { name: "Delete subscription" })
+    .click();
+  await expect(campus).toBeHidden();
+  await page.goto("/?view=agenda");
+  await expect(eventOn(page, TUESDAY, "Rehearsal")).toBeVisible();
+  await expect(page.getByText("Statistics")).toHaveCount(0);
+});

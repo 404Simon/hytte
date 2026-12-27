@@ -135,7 +135,8 @@
       "week": "Woche",
       "agenda": "Liste"
     },
-    "weekNumber": "Woche {number}"
+    "weekNumber": "Woche {number}",
+    "busy": "Beschäftigt"
   },
   "common": {
     "close": "Schließen",
@@ -194,6 +195,31 @@
     "color": "Farbe",
     "delete": "Kalender löschen",
     "deleted": "{calendar} in den Papierkorb verschoben"
+  },
+  "subscriptions": {
+    "title": "Abonnierte Kalender",
+    "text": "Hytte lädt diese Kalender jede Stunde neu. Ihre Termine kannst du hier nicht bearbeiten.",
+    "create": "Kalender abonnieren",
+    "open": "Kalender aus einer anderen App abonnieren",
+    "address": "Adresse",
+    "addressHint": "Füge die iCal-Adresse des Kalenders ein. Sie endet oft auf .ics.",
+    "subscribe": "Abonnieren",
+    "created": "{calendar} ist jetzt in deinem persönlichen Projekt",
+    "notACalendar": "Unter dieser Adresse gibt es keinen Kalender.",
+    "unreachable": "Hytte kann diese Adresse nicht laden. Prüfe, ob sie vollständig ist.",
+    "loaded": "Geladen am {day}, {time}",
+    "failed": "Kann nicht geladen werden. Zuletzt geladen am {day}, {time}",
+    "projects": "Wo er zu sehen ist",
+    "access": {
+      "none": "Verborgen",
+      "busy": "Belegte Zeiten",
+      "details": "Details"
+    },
+    "accessHint": "Bei belegten Zeiten sehen andere, wann du beschäftigt bist, aber keine Titel, Orte oder Notizen.",
+    "delete": "Abo löschen",
+    "deleteTitle": "{calendar} löschen?",
+    "deleteText": "Der Kalender verschwindet aus allen Projekten.",
+    "readOnly": "Dieser Kalender ist abonniert. Wer ihn hinzugefügt hat, kann ihn in den Einstellungen ändern."
   },
   "editor": {
     "create": "Neuer Termin",

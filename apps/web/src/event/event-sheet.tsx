@@ -2,7 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { CalendarDays, MapPin, Pencil, Repeat, Text, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import type { Occurrence } from "../calendar/occurrences";
+import { isEditable, type Occurrence } from "../calendar/occurrences";
 import { tones } from "../calendar/tones";
 import type { Place } from "../calendar/use-calendar";
 import { useProjectName } from "../project/use-project-name";
@@ -31,7 +31,7 @@ export function EventSheet({ dock }: { dock: HTMLElement | undefined }) {
   }
 
   if (occurrence === undefined) return null;
-  const { title, calendar, project } = occurrence;
+  const { title, calendar } = occurrence;
   return (
     <>
       <Sheet
@@ -41,7 +41,7 @@ export function EventSheet({ dock }: { dock: HTMLElement | undefined }) {
         style={tones(calendar)}
         className="calendar-color bg-linear-[var(--slab),var(--color-panel)_30rem] text-ink"
         actions={
-          project.role !== "viewer" && (
+          isEditable(occurrence) && (
             <>
               <button
                 type="button"
@@ -83,7 +83,7 @@ function Details({ occurrence }: { occurrence: Occurrence }) {
   return (
     <>
       <When occurrence={occurrence} />
-      <Guests occurrence={occurrence} />
+      {calendar.subscription == null && <Guests occurrence={occurrence} />}
       <ul className="mt-7 grid gap-4">
         {location !== "" && <Row icon={<MapPin size={20} />}>{location}</Row>}
         {repeat && <Row icon={<Repeat size={20} />}>{repeatText(repeat)}</Row>}

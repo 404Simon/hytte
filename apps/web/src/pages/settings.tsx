@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { api } from "../api/client";
 import { change } from "../copy/sync";
 import { ProjectLinks } from "../project/project-links";
+import { Subscriptions } from "../subscription/subscriptions";
 import { logOut, type User } from "../session";
 import { type Language, useTexts } from "../texts";
 import { useTheme } from "../theme";
@@ -60,6 +61,7 @@ export function SettingsPage({ user }: { user: User }) {
         <Section title={projects.title}>
           <ProjectLinks />
         </Section>
+        <Subscriptions />
         {user.role === "admin" && (
           <Section title={admin.title}>
             <Link to="/admin" className={ROW}>

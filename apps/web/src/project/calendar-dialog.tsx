@@ -8,6 +8,7 @@ import { Dialog } from "../ui/dialog";
 import { ErrorText } from "../ui/error-text";
 import { Field } from "../ui/field";
 import { Form, text } from "../ui/form";
+import { TextLink } from "../ui/text-link";
 import { toast } from "../ui/toast";
 import { useAction } from "../ui/use-action";
 import { ColorField } from "./color-field";
@@ -19,7 +20,7 @@ interface Props {
 }
 
 export function CalendarDialog({ projectId, editing, onClose }: Props) {
-  const { calendars: texts, common } = useTexts();
+  const { calendars: texts, common, subscriptions } = useTexts();
   const { run, pending, error } = useAction();
   const calendar = editing === "new" ? null : editing;
 
@@ -52,10 +53,19 @@ export function CalendarDialog({ projectId, editing, onClose }: Props) {
       onClose={onClose}
       title={calendar ? fill(texts.edit, { calendar: calendar.name }) : texts.create}
     >
-      <Form submit={save} label={common.save}>
-        <Field label={texts.name} name="name" defaultValue={calendar?.name} required />
-        <ColorField label={texts.color} name="color" color={calendar?.color} />
-      </Form>
+      {calendar?.subscription == null ? (
+        <Form submit={save} label={common.save}>
+          <Field label={texts.name} name="name" defaultValue={calendar?.name} required />
+          <ColorField label={texts.color} name="color" color={calendar?.color} />
+        </Form>
+      ) : (
+        <p className="mb-5 text-soft">{subscriptions.readOnly}</p>
+      )}
+      {calendar === null && (
+        <p className="mt-3 text-center">
+          <TextLink to="/settings">{subscriptions.open}</TextLink>
+        </p>
+      )}
       {calendar !== null && (
         <Button
           look="quiet"
