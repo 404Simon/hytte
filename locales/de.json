@@ -80,7 +80,6 @@
   "projects": {
     "personal": "Persönlich",
     "onlyForYou": "Nur für dich",
-    "shown": "In Seitenleiste und Kalender anzeigen",
     "title": "Projekte",
     "create": "Neues Projekt",
     "name": "Name",
@@ -228,6 +227,7 @@
     "times": "{count}-mal"
   },
   "sidebar": {
+    "shown": "In Seitenleiste und Kalender anzeigen",
     "calendarsOf": "Kalender von {project}",
     "show": "{project} anzeigen",
     "move": "{name} verschieben",

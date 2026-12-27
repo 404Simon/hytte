@@ -10,7 +10,7 @@ async function openSidebar(page: Page) {
   const sidebar = page.getByRole("complementary");
   const project = sidebar.getByRole("region", { name: "Band" });
   const calendars = project.getByRole("listitem");
-  await expect(calendars).toHaveText(["Rehearsals", "Concerts"]);
+  await expect(calendars).toHaveText(["Concerts", "Rehearsals"]);
   return {
     ...band,
     sidebar,
@@ -92,17 +92,56 @@ test("a project is hidden from the sidebar and the calendar", async ({ page }) =
   await expect(recording).toBeVisible();
 });
 
+test("a calendar is hidden from the sidebar and the calendar", async ({ page }) => {
+  const { nina, project, calendars, recording } = await openSidebar(page);
+  const dialog = page.getByRole("dialog", { name: "Edit Rehearsals" });
+  const shown = dialog.getByRole("checkbox", { name: "Show in the sidebar and calendar" });
+  const openRehearsals = async () => {
+    await project.getByRole("link", { name: "Band" }).click();
+    await page.getByRole("main").getByRole("button", { name: "Rehearsals" }).click();
+  };
+  await openRehearsals();
+  await shown.press("Space");
+  await expect(shown).not.toBeChecked();
+  await switchTo(page, nina);
+  await expect(calendars).toHaveText(["Concerts"]);
+  await expect(recording).toBeHidden();
+  await openRehearsals();
+  await shown.press("Space");
+  await expect(shown).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(calendars).toHaveText(["Concerts", "Rehearsals"]);
+  await page.getByRole("link", { name: "hytte" }).click();
+  await expect(recording).toBeVisible();
+});
+
+test("new events go to a calendar that is not hidden", async ({ page }) => {
+  const { api, calendar } = await openSidebar(page);
+  await api.PUT("/sidebar", {
+    body: {
+      projectOrder: [],
+      calendarOrder: [],
+      hiddenProjects: [],
+      hiddenCalendars: [calendar.id],
+    },
+  });
+  await expect(page.getByRole("complementary").getByRole("listitem")).toHaveText(["Concerts"]);
+  await page.keyboard.press("n");
+  const editor = page.getByRole("dialog", { name: "New event" });
+  await expect(editor.getByRole("radio", { name: "Concerts" })).toBeChecked();
+});
+
 test("a calendar is dragged to another place", async ({ page }) => {
   const { nina, calendars, rehearsals, concerts } = await openSidebar(page);
-  await concerts.hover();
-  await calendars.getByRole("button", { name: "Move Concerts" }).hover();
+  await rehearsals.hover();
+  await calendars.getByRole("button", { name: "Move Rehearsals" }).hover();
   await page.mouse.down();
-  const target = await rehearsals.boundingBox();
+  const target = await concerts.boundingBox();
   await page.mouse.move(target?.x ?? 0, target?.y ?? 0, { steps: 10 });
   await page.mouse.up();
-  await expect(calendars).toHaveText(["Concerts", "Rehearsals"]);
+  await expect(calendars).toHaveText(["Rehearsals", "Concerts"]);
   await switchTo(page, nina);
-  await expect(calendars).toHaveText(["Concerts", "Rehearsals"]);
+  await expect(calendars).toHaveText(["Rehearsals", "Concerts"]);
 });
 
 test("a project is moved with the keyboard", async ({ page }) => {

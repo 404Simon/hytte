@@ -2,7 +2,8 @@ import { useState } from "react";
 
 import { api, required } from "../api/client";
 import type { CalendarId } from "../api/schema";
-import type { Calendar, Project } from "../copy/copy";
+import { type Calendar, type Project, useCopy } from "../copy/copy";
+import { arrangeSidebar } from "../copy/sidebar";
 import { change } from "../copy/sync";
 import { DeviceHint } from "../reminder/device-hint";
 import { chosenReminders, ReminderField } from "../reminder/reminder-field";
@@ -17,6 +18,7 @@ import { TextLink } from "../ui/text-link";
 import { toast } from "../ui/toast";
 import { useAction } from "../ui/use-action";
 import { ColorField } from "./color-field";
+import { SidebarToggle } from "./sidebar-toggle";
 
 interface Props {
   project: Project;
@@ -28,6 +30,7 @@ export function CalendarDialog({ project, editing, onClose }: Props) {
   const { calendars: texts, common, reminders: reminderTexts, subscriptions } = useTexts();
   const { run, pending, error } = useAction();
   const [removing, setRemoving] = useState(false);
+  const hidden = useCopy(({ sidebar }) => sidebar.hiddenCalendars);
   const calendar = editing === "new" ? null : editing;
   const manages = project.role !== "viewer";
   const subscribed = calendar?.subscription != null;
@@ -85,6 +88,13 @@ export function CalendarDialog({ project, editing, onClose }: Props) {
   return (
     <Dialog open={editing !== null} onClose={onClose} title={title()}>
       {subscribed && <p className="mb-5 text-soft">{subscriptions.readOnly}</p>}
+      {calendar !== null && (
+        <SidebarToggle
+          id={calendar.id}
+          hidden={hidden}
+          onChange={(hiddenCalendars) => arrangeSidebar({ hiddenCalendars })}
+        />
+      )}
       <Form submit={save} label={common.save}>
         {editable && (
           <>

@@ -3,18 +3,18 @@ import { useProjectName } from "./use-project-name";
 
 export function useSortedProjects(): Project[] {
   const { projects, sidebar } = useCopy();
-  const { projectOrder, calendarOrder, hiddenProjects } = sidebar;
   const name = useProjectName();
-  const byProject = byPositionIn(projectOrder);
-  const byCalendar = byPositionIn(calendarOrder);
+  const byProject = byPositionIn(sidebar.projectOrder);
+  const byCalendar = byPositionIn(sidebar.calendarOrder);
   return projects
     .map((project) => ({
       ...project,
-      calendars: project.calendars.toSorted(byCalendar),
+      calendars: project.calendars.toSorted(
+        (a, b) => byCalendar(a, b) || a.name.localeCompare(b.name),
+      ),
     }))
     .toSorted(
       (a, b) =>
-        Number(hiddenProjects.includes(a.id)) - Number(hiddenProjects.includes(b.id)) ||
         byProject(a, b) ||
         Number(b.kind === "personal") - Number(a.kind === "personal") ||
         name(a).localeCompare(name(b)),
