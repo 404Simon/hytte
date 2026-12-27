@@ -5,21 +5,24 @@ import { type Calendar, type CalendarEvent, type Project, useCopy } from "../cop
 import { type Texts, useTexts } from "../texts";
 import type { Day } from "../time/days";
 import { ownZone } from "../time/moments";
-import { Repetition, type SeenOccurrence } from "../wasm/hytte_wasm";
+import { Repetition, type SeenOccurrence, type Wanted } from "../wasm/hytte_wasm";
 import { useHiddenCalendars } from "./hidden-calendars";
 
-interface Source {
+export interface Source {
   event: CalendarEvent;
   project: Project;
   calendar: Calendar;
 }
 
-export interface Occurrence extends SeenOccurrence, Source {
-  id: string;
-  seen: SeenOccurrence;
+interface Wording {
   title: string;
   location: string;
   description: string;
+}
+
+export interface Occurrence extends SeenOccurrence, Source, Wording {
+  id: string;
+  seen: SeenOccurrence;
 }
 
 type Placeholders = Pick<Texts["calendar"], "busy" | "untitled">;
@@ -32,7 +35,7 @@ export function useOccurrences(from: Day, to: Day): Occurrence[] {
   const texts = useTexts().calendar;
   return useMemo(() => {
     const zone = ownZone();
-    const shown = shownCalendars(projects, hidden);
+    const shown = shownCalendars(projects, ({ id }) => !hidden.includes(id));
     return projects
       .flatMap((project) => shownEvents(project, shown))
       .flatMap((source) =>
@@ -63,9 +66,9 @@ export function arrange<T extends { index: number }>(
   });
 }
 
-function shownCalendars(
+export function shownCalendars(
   projects: Project[],
-  hidden: CalendarId[],
+  isShown: (calendar: Calendar) => boolean,
 ): ReadonlyMap<CalendarId, Calendar> {
   const bySource = new Map<string, Calendar>();
   const mostDetailedLast = projects
@@ -74,13 +77,16 @@ function shownCalendars(
     )
     .toSorted((a, b) => a.detail - b.detail);
   for (const { calendar } of mostDetailedLast) {
-    if (hidden.includes(calendar.id)) continue;
+    if (!isShown(calendar)) continue;
     bySource.set(calendar.subscription?.id ?? calendar.id, calendar);
   }
   return new Map([...bySource.values()].map((calendar) => [calendar.id, calendar]));
 }
 
-function shownEvents(project: Project, calendars: ReadonlyMap<CalendarId, Calendar>): Source[] {
+export function shownEvents(
+  project: Project,
+  calendars: ReadonlyMap<CalendarId, Calendar>,
+): Source[] {
   return project.events.flatMap((event) => {
     const calendar = calendars.get(event.calendarId);
     return calendar === undefined ? [] : [{ event, project, calendar }];
@@ -101,19 +107,36 @@ export function occurrenceOn(
   return seen && describe(source, seen, texts);
 }
 
+export function closestOccurrence(
+  source: Source,
+  wanted: Omit<Wanted, "zone">,
+  texts: Placeholders,
+): Occurrence | undefined {
+  const seen = repetitionOf(source.event).closest({ ...wanted, zone: ownZone() });
+  return seen && describe(source, seen, texts);
+}
+
 export function occurrenceId(event: string, date: Day): string {
   return `${event}_${date}`;
 }
 
 function describe(source: Source, seen: SeenOccurrence, texts: Placeholders): Occurrence {
   const { event } = source;
-  const changes = event.exceptions.find(({ date }) => date === seen.date)?.changes;
+  const wording = wordingOf(event, seen.date);
   return {
     ...seen,
     ...source,
     seen,
     id: occurrenceId(event.id, seen.date),
-    title: (changes?.title ?? event.title) || (event.locked ? texts.busy : texts.untitled),
+    ...wording,
+    title: wording.title || (event.locked ? texts.busy : texts.untitled),
+  };
+}
+
+export function wordingOf(event: CalendarEvent, date: Day | null): Wording {
+  const changes = event.exceptions.find((exception) => exception.date === date)?.changes;
+  return {
+    title: changes?.title ?? event.title,
     location: changes?.location ?? event.location,
     description: changes?.description ?? event.description,
   };

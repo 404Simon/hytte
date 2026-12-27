@@ -5,6 +5,8 @@ import { useConnection, useLiveUpdates } from "../copy/live";
 import { Editor } from "../event/editor";
 import { InvitePrompt } from "../pages/invite-prompt";
 import { renewDevice } from "../reminder/device";
+import { Search } from "../search/search";
+import { useSearchShortcut } from "../search/use-search";
 import { useTexts } from "../texts";
 import { Toaster } from "../ui/toast";
 import { Rail } from "./rail";
@@ -13,6 +15,7 @@ import { Tabs } from "./tabs";
 
 export function Shell() {
   useLiveUpdates();
+  useSearchShortcut();
   useEffect(() => void renewDevice(), []);
   const { online } = useConnection();
   const { connection } = useTexts();
@@ -32,6 +35,7 @@ export function Shell() {
       <Toaster />
       <InvitePrompt />
       <Editor />
+      <Search />
     </div>
   );
 }

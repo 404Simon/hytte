@@ -4,6 +4,7 @@ import { UserRound } from "lucide-react";
 import { ViewLinks } from "../calendar/view-links";
 import { CreateButton } from "../event/create-button";
 import { InboxLink } from "../inbox/inbox-link";
+import { SearchButton } from "../search/search-button";
 import { useTexts } from "../texts";
 import { LogoMark } from "../ui/logo";
 
@@ -23,6 +24,7 @@ export function Rail() {
       </Link>
       <CreateButton className="mb-2 grid size-13 place-items-center rounded-[18px]" />
       <ViewLinks icons className={ITEM} />
+      <SearchButton className={ITEM} />
       <InboxLink className={`${ITEM} mt-auto`} />
       <Link to="/settings" aria-label={settings.title} className={ITEM}>
         <UserRound size={22} />
