@@ -41,7 +41,7 @@ export function GoogleClient() {
       }
     >
       <ErrorText>{error}</ErrorText>
-      <p className="wrap-anywhere text-soft">
+      <p className="text-soft">
         {isSetUp ? fill(texts.configured, { client: clientId }) : texts.text}
       </p>
       {client !== undefined && (changing || !isSetUp) && (

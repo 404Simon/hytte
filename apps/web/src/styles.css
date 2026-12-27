@@ -43,6 +43,7 @@
   }
 
   * {
+    grid-template-columns: minmax(0, 1fr);
     scrollbar-width: thin;
     scrollbar-color: var(--color-lifted) transparent;
   }
@@ -60,8 +61,13 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-weight: 500;
+    overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  fieldset {
+    min-width: 0;
   }
 
   button,

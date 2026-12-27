@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { asDay } from "../src/time/days";
-import { eventOn, openAgenda, openBand } from "./band";
+import { eventOn, openAgenda, openBand, overflowOf, timed } from "./band";
 import { switchTo } from "./people";
 import { expect, test } from "./test";
 
@@ -124,4 +124,29 @@ test("viewers can answer but not delete", async ({ page }) => {
   const sheet = page.getByRole("dialog", { name: "Rehearsal" });
   await expect(sheet.getByRole("button", { name: "I’m in" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Delete" })).toBeHidden();
+});
+
+test("long words and links fit into the details and the form of an event", async ({ page }) => {
+  const { api, project, createEvent } = await openBand(page);
+  const word = "Donaudampfschifffahrtsgesellschaftskapitänsversammlung";
+  await api.POST("/projects/{id}/calendars", {
+    params: { path: { id: project.id } },
+    body: { name: word, color: "#33b679" },
+  });
+  const link = `https://example.org/${"meeting".repeat(20)}`;
+  await createEvent({
+    title: word,
+    location: link,
+    description: `${word}${word} ${link}`,
+    schedule: { span: timed("2026-12-26", "15:00", "16:30") },
+  });
+  await page.goto("/?view=agenda");
+  await eventOn(page, "Saturday 26 December", word).click();
+  const details = page.getByRole("dialog", { name: word });
+  await expect(details.getByRole("link", { name: link })).toHaveCount(2);
+  expect(await overflowOf(details)).toBe(0);
+  await details.getByRole("button", { name: "Edit" }).click();
+  const form = page.getByRole("dialog", { name: "Edit event" });
+  await expect(form.getByRole("radio", { name: word })).toBeVisible();
+  expect(await overflowOf(form)).toBe(0);
 });

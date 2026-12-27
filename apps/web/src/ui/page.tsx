@@ -9,7 +9,7 @@ export function Page({ title, children }: { title: string; children: ReactNode }
     <main className="@container min-h-full bg-panel">
       <div className="mx-auto max-w-7xl px-6 pt-6 pb-32 fold:pb-16 @2xl:px-10">
         <BackButton />
-        <h1 className="poster mt-4 text-7xl wrap-break-word">{title}</h1>
+        <h1 className="poster mt-4 text-7xl">{title}</h1>
         <div className="mt-10 grid items-start gap-x-16 gap-y-10 @2xl:grid-cols-2">{children}</div>
       </div>
     </main>
@@ -34,7 +34,7 @@ function BackButton() {
 }
 
 export function Column({ children }: { children: ReactNode }) {
-  return <div className="grid min-w-0 grid-cols-1 gap-10">{children}</div>;
+  return <div className="grid gap-10">{children}</div>;
 }
 
 interface SectionProps {

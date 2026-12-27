@@ -42,7 +42,7 @@ export function GoogleAccounts({ openId }: { openId: string | undefined }) {
       <p className="mb-4 text-soft">
         {google?.configured === false ? texts.notConfigured : texts.text}
       </p>
-      <ul className="grid grid-cols-1 gap-2">
+      <ul className="grid gap-2">
         {google?.accounts.map(({ id, email, expired }) => (
           <li key={id}>
             <button type="button" onClick={() => open(id)} className={`${ROW} w-full gap-3`}>

@@ -26,7 +26,7 @@ export function CalendarField({ projects, value, onChange }: Props) {
               key={calendar.id}
               title={projectName(project)}
               style={tones(calendar)}
-              className="calendar-color relative flex h-10 cursor-pointer items-center gap-2 rounded-full bg-hover px-4 font-semibold transition has-checked:bg-(--slab) has-checked:text-(--slab-ink) has-focus-visible:outline-2 has-focus-visible:outline-accent"
+              className="calendar-color relative flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-full bg-hover px-4 font-semibold transition has-checked:bg-(--slab) has-checked:text-(--slab-ink) has-focus-visible:outline-2 has-focus-visible:outline-accent"
             >
               <input
                 type="radio"
@@ -35,8 +35,8 @@ export function CalendarField({ projects, value, onChange }: Props) {
                 onChange={() => onChange(calendar.id, project.id)}
                 className="sr-only"
               />
-              <span className="size-3 rounded-[4px] bg-(--bar)" />
-              {calendar.name}
+              <span className="size-3 shrink-0 rounded-[4px] bg-(--bar)" />
+              <span className="truncate">{calendar.name}</span>
             </label>
           )),
         )}

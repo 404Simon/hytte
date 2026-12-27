@@ -58,7 +58,7 @@ function People({ people }: { people: Person[] }) {
   return (
     <>
       <h3 className="mt-7 mb-2.5 text-sm font-bold text-soft">{texts.guests}</h3>
-      <ul className="grid grid-cols-1 gap-2.5">
+      <ul className="grid gap-2.5">
         {people.map(({ id, name, answer, notes = [] }) => (
           <li key={id} className="flex items-center gap-3 font-semibold">
             <span className="poster grid size-8 shrink-0 place-items-center rounded-full bg-(--slab) text-lg text-(--slab-ink)">
@@ -67,9 +67,7 @@ function People({ people }: { people: Person[] }) {
             <div className="min-w-0">
               <span className="block truncate">{name}</span>
               {notes.length > 0 && (
-                <span className="block text-sm font-normal wrap-anywhere text-soft">
-                  {notes.join(" · ")}
-                </span>
+                <span className="block text-sm font-normal text-soft">{notes.join(" · ")}</span>
               )}
             </div>
             <span className="ml-auto shrink-0 text-sm text-soft">

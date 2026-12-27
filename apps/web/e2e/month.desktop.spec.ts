@@ -1,4 +1,4 @@
-import { openBand } from "./band";
+import { openBand, overflowOf, timed } from "./band";
 import { expect, test } from "./test";
 
 test("the month shows repeated and long events", async ({ page }) => {
@@ -56,4 +56,21 @@ test("the area of a day ends where the next one starts", async ({ page }) => {
   const tuesday = await areaOf("Tuesday 1 December");
   const wednesday = await areaOf("Wednesday 2 December");
   expect(tuesday?.width).toBeCloseTo(wednesday?.width ?? 0);
+});
+
+test("long titles and links fit into the dialog of a day", async ({ page }) => {
+  const { createToday, createEvent } = await openBand(page);
+  await createEvent({
+    title: "Introduction to bioinformatics for translational medicine",
+    location: `https://example.org/${"meeting".repeat(20)}`,
+    schedule: { span: timed("2026-12-26", "09:00", "10:00") },
+  });
+  await createToday("Donaudampfschifffahrtsgesellschaftskapitänsversammlung");
+  await createToday("Dinner");
+  await createToday("Concert");
+  await page.setViewportSize({ width: 1280, height: 690 });
+  await page.getByRole("button", { name: "3 more" }).click();
+  const dialog = page.getByRole("dialog", { name: "Saturday 26 December" });
+  await expect(dialog.getByRole("link")).toHaveCount(4);
+  expect(await overflowOf(dialog)).toBe(0);
 });

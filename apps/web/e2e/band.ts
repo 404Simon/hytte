@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { newEventId } from "../src/api/event-id";
 import { required, type Schemas } from "../src/api/client";
@@ -74,4 +74,8 @@ export async function openAgenda(page: Page) {
 
 export function eventOn(page: Page, day: string, name: string) {
   return page.getByRole("region", { name: day }).getByRole("link", { name });
+}
+
+export function overflowOf(element: Locator) {
+  return element.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
 }
