@@ -6,6 +6,7 @@ use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{Error, PasswordHasher, PasswordVerifier};
 use serde::Deserialize;
 use sqlx::SqliteExecutor;
+use tokio::sync::Semaphore;
 use tokio::task::spawn_blocking;
 use utoipa::ToSchema;
 
@@ -13,6 +14,9 @@ use crate::language::Language;
 use crate::users::{Email, Name, Role, User, UserId};
 
 const MIN_LENGTH: usize = 10;
+const AT_ONCE: usize = 4;
+
+static HASHING: Semaphore = Semaphore::const_new(AT_ONCE);
 
 static NOBODY: LazyLock<Result<String, Error>> = LazyLock::new(|| hash("nobody"));
 
@@ -45,16 +49,16 @@ impl TryFrom<String> for NewPassword {
 
 impl NewPassword {
     pub async fn hash(self) -> anyhow::Result<String> {
-        Ok(spawn_blocking(move || hash(&self.0)).await??)
+        Ok(queued(move || hash(&self.0)).await??)
     }
 }
 
 pub async fn verify(password: String, hash: String) -> anyhow::Result<bool> {
-    Ok(spawn_blocking(move || matches(&password, &hash)).await??)
+    Ok(queued(move || matches(&password, &hash)).await??)
 }
 
 pub async fn verify_nobody(password: String) -> anyhow::Result<()> {
-    spawn_blocking(move || matches(&password, NOBODY.as_ref().map_err(Clone::clone)?)).await??;
+    queued(move || matches(&password, NOBODY.as_ref().map_err(Clone::clone)?)).await??;
     Ok(())
 }
 
@@ -74,6 +78,16 @@ pub async fn store(
     .await
 }
 
+async fn queued<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> anyhow::Result<T> {
+    let permit = HASHING.acquire().await?;
+    Ok(spawn_blocking(move || {
+        let done = work();
+        drop(permit);
+        done
+    })
+    .await?)
+}
+
 fn hash(password: &str) -> Result<String, Error> {
     Ok(Argon2::default()
         .hash_password(password.as_bytes())?
@@ -85,5 +99,36 @@ fn matches(password: &str, hash: &str) -> Result<bool, Error> {
         Ok(()) => Ok(true),
         Err(Error::PasswordInvalid) => Ok(false),
         Err(error) => Err(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn only_a_few_passwords_are_hashed_at_once() {
+        let running = Arc::new(AtomicUsize::new(0));
+        let most = Arc::new(AtomicUsize::new(0));
+        let jobs: Vec<_> = (0..AT_ONCE * 3)
+            .map(|_| {
+                let (running, most) = (running.clone(), most.clone());
+                tokio::spawn(queued(move || {
+                    most.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(20));
+                    running.fetch_sub(1, Ordering::SeqCst);
+                }))
+            })
+            .collect();
+
+        for job in jobs {
+            job.await.unwrap().unwrap();
+        }
+
+        assert_eq!(most.load(Ordering::SeqCst), AT_ONCE);
     }
 }
