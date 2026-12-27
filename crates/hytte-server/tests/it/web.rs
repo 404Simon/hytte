@@ -1,7 +1,7 @@
 use std::fs;
 
 use reqwest::StatusCode;
-use reqwest::header::{CACHE_CONTROL, CONTENT_ENCODING};
+use reqwest::header::{CACHE_CONTROL, CONTENT_ENCODING, STRICT_TRANSPORT_SECURITY};
 use tempfile::TempDir;
 
 use crate::server::{Server, command_with_admin};
@@ -59,5 +59,20 @@ fn unknown_assets_and_api_paths_are_not_found() {
     for path in ["/assets/gone.js", "/api/v1/nothing"] {
         let answer = site.server.page(path).send().unwrap();
         assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+    }
+}
+
+#[test]
+fn every_answer_demands_https_and_api_answers_are_never_stored() {
+    let site = site();
+    for (path, cache) in [("/", "no-cache"), ("/api/v1/healthz", "no-store")] {
+        let answer = site.server.page(path).send().unwrap();
+        let headers = answer.headers();
+        assert_eq!(
+            headers[STRICT_TRANSPORT_SECURITY], "max-age=31536000",
+            "{path}"
+        );
+        assert_eq!(headers[CACHE_CONTROL], cache, "{path}");
+        assert!(headers.contains_key("content-security-policy"), "{path}");
     }
 }

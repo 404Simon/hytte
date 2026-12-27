@@ -2,14 +2,14 @@ use std::path::Path;
 
 use axum::Router;
 use axum::http::header::{
-    CACHE_CONTROL, CONTENT_SECURITY_POLICY, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
+    CACHE_CONTROL, CONTENT_SECURITY_POLICY, REFERRER_POLICY, STRICT_TRANSPORT_SECURITY,
+    X_CONTENT_TYPE_OPTIONS,
 };
 use axum::http::{HeaderName, HeaderValue, Uri};
-use axum::middleware::map_response;
 use axum::response::Response;
 use tower_http::services::{ServeDir, ServeFile};
 
-const SECURITY: [(HeaderName, HeaderValue); 3] = [
+const SECURITY: [(HeaderName, HeaderValue); 4] = [
     (
         CONTENT_SECURITY_POLICY,
         HeaderValue::from_static(
@@ -18,6 +18,10 @@ const SECURITY: [(HeaderName, HeaderValue); 3] = [
     ),
     (REFERRER_POLICY, HeaderValue::from_static("no-referrer")),
     (X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")),
+    (
+        STRICT_TRANSPORT_SECURITY,
+        HeaderValue::from_static("max-age=31536000"),
+    ),
 ];
 
 pub fn router<S: Clone + Send + Sync + 'static>(dir: &Path) -> Router<S> {
@@ -25,12 +29,13 @@ pub fn router<S: Clone + Send + Sync + 'static>(dir: &Path) -> Router<S> {
     Router::new()
         .nest_service("/assets", ServeDir::new(dir.join("assets")))
         .fallback_service(pages)
-        .layer(map_response(set_headers))
 }
 
-async fn set_headers(uri: Uri, mut response: Response) -> Response {
+pub async fn set_headers(uri: Uri, mut response: Response) -> Response {
     let hashed = uri.path().starts_with("/assets/") && response.status().is_success();
-    let cache = if hashed {
+    let cache = if uri.path().starts_with("/api/") {
+        "no-store"
+    } else if hashed {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"
