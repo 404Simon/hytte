@@ -104,6 +104,11 @@ struct AddCalendar {
 }
 
 #[derive(Serialize, ToSchema)]
+struct AddedCalendar {
+    id: SubscriptionId,
+}
+
+#[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct ShownClient {
     client_id: Option<String>,
@@ -303,7 +308,7 @@ async fn calendars(
     post,
     path = "/google/accounts/{id}/calendars",
     request_body = AddCalendar,
-    responses((status = 204)),
+    responses((status = 200, body = AddedCalendar)),
 )]
 async fn subscribe(
     session: Session,
@@ -312,15 +317,16 @@ async fn subscribe(
     State(google): State<Google>,
     Path(account_id): Path<AccountId>,
     Json(AddCalendar { calendar_id }): Json<AddCalendar>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Json<AddedCalendar>, ApiError> {
     require_account(&db, account_id, session.user.id).await?;
-    let listed = google
-        .calendars(account_id)
-        .await?
+    let (listed, loaded) = tokio::try_join!(
+        google.calendars(account_id),
+        google.changes(account_id, &calendar_id, None)
+    )?;
+    let listed = listed
         .into_iter()
         .find(|calendar| calendar.id == calendar_id)
         .ok_or(ApiError::NotFound)?;
-    let loaded = google.changes(account_id, &calendar_id, None).await?;
     let mut tx = begin_write(&db).await?;
     require_account(&mut *tx, account_id, session.user.id).await?;
     let id = create(&mut tx, &session.user, &listed.name()?, &listed.color()?).await?;
@@ -351,7 +357,7 @@ async fn subscribe(
     };
     let changes = show_in_personal_project(&mut tx, id, &session.user, access, &events).await?;
     live.commit(tx, &changes).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(AddedCalendar { id }))
 }
 
 #[utoipa::path(get, path = "/admin/google", responses((status = 200, body = ShownClient)))]
