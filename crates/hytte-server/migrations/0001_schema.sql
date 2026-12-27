@@ -13,7 +13,7 @@ CREATE TABLE users (
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
   language TEXT NOT NULL CHECK (language IN ('de', 'en')),
-  sidebar TEXT NOT NULL DEFAULT '{"projectOrder":[],"calendarOrder":[],"hiddenProjects":[]}',
+  sidebar TEXT NOT NULL DEFAULT '{"projectOrder":[],"calendarOrder":[],"hiddenProjects":[],"hiddenCalendars":[]}',
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 ) STRICT;
 

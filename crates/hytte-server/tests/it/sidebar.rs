@@ -17,8 +17,14 @@ fn everyone_arranges_their_own_sidebar() {
         "projectOrder": [id_in(&band.path), id_in(&personal)],
         "calendarOrder": [calendar],
         "hiddenProjects": [id_in(&personal)],
+        "hiddenCalendars": [calendar],
     });
-    let untouched = json!({ "projectOrder": [], "calendarOrder": [], "hiddenProjects": [] });
+    let untouched = json!({
+        "projectOrder": [],
+        "calendarOrder": [],
+        "hiddenProjects": [],
+        "hiddenCalendars": [],
+    });
     let mut other_device = band.listen(&viewer);
 
     let answer = band.send(Method::PUT, "/sidebar", &viewer, &mine);
