@@ -85,3 +85,21 @@ fn a_client_cannot_pose_as_others() {
         );
     }
 }
+
+#[test]
+fn blocks_an_account_that_many_clients_guess() {
+    let (server, _dir) = start("127.0.0.1/32");
+    let admin = server.token(EMAIL, PASSWORD);
+    server.add_member(&admin, "bob@example.org", PASSWORD);
+    for client in 1..=20 {
+        fail(&server, &format!("192.0.2.{client}"));
+    }
+
+    let blocked = login(&server, "198.51.100.1", PASSWORD);
+
+    assert_eq!(blocked.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        server.login("bob@example.org", PASSWORD).status(),
+        StatusCode::OK
+    );
+}
