@@ -5,7 +5,7 @@ import { Button } from "./button";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
 
-export function LinkField({ path }: { path: string }) {
+export function LinkField({ path, label }: { path: string; label?: string }) {
   const { common } = useTexts();
   const { run, error } = useAction();
   const [copied, setCopied] = useState(false);
@@ -22,7 +22,7 @@ export function LinkField({ path }: { path: string }) {
         <input
           readOnly
           value={link}
-          aria-label={common.link}
+          aria-label={label ?? common.link}
           onFocus={(event) => event.target.select()}
           className="h-11 min-w-0 flex-1 rounded-2xl bg-hover px-4"
         />

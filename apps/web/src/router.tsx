@@ -23,6 +23,8 @@ import { LoginPage } from "./pages/login";
 import { ResetPasswordPage } from "./pages/reset-password";
 import { SettingsPage } from "./pages/settings";
 import { ProjectPage } from "./project/project-page";
+import { connectAccount, RETURN_PATH } from "./google/connect";
+import { ConnectGooglePage } from "./google/connect-google-page";
 import { currentUser, useSession } from "./session";
 import { Shell } from "./shell/shell";
 import { useLanguage } from "./texts";
@@ -77,9 +79,27 @@ const home = createRoute({
 const settings = createRoute({
   getParentRoute: () => members,
   path: "/settings",
+  validateSearch: ({ google }: Record<string, unknown>): { google?: string } =>
+    typeof google === "string" ? { google } : {},
   component: function Settings() {
     const { user } = useSession();
-    return user && <SettingsPage user={user} />;
+    const { google } = settings.useSearch();
+    return user && <SettingsPage user={user} googleAccount={google} />;
+  },
+});
+
+const connectGoogle = createRoute({
+  getParentRoute: () => members,
+  path: RETURN_PATH,
+  loader: async ({ location }) => {
+    const connected = await connectAccount(location.searchStr);
+    if (typeof connected === "string") {
+      throw redirect({ to: "/settings", search: { google: connected }, replace: true });
+    }
+    return connected.status;
+  },
+  component: function ConnectGoogle() {
+    return <ConnectGooglePage status={connectGoogle.useLoaderData()} />;
   },
 });
 
@@ -148,6 +168,7 @@ export const router = createRouter({
     members.addChildren([
       home,
       settings,
+      connectGoogle,
       inbox,
       project,
       admins.addChildren([admin, adminProject]),

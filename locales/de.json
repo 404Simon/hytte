@@ -136,7 +136,8 @@
       "agenda": "Liste"
     },
     "weekNumber": "Woche {number}",
-    "busy": "Beschäftigt"
+    "busy": "Beschäftigt",
+    "untitled": "Ohne Titel"
   },
   "common": {
     "close": "Schließen",
@@ -198,7 +199,7 @@
   },
   "subscriptions": {
     "title": "Abonnierte Kalender",
-    "text": "Hytte lädt diese Kalender jede Stunde neu. Ihre Termine kannst du hier nicht bearbeiten.",
+    "text": "Kalender aus anderen Apps. Klicke auf einen, um zu wählen, wo er zu sehen ist.",
     "create": "Kalender abonnieren",
     "open": "Kalender aus einer anderen App abonnieren",
     "address": "Adresse",
@@ -213,13 +214,30 @@
     "access": {
       "none": "Verborgen",
       "busy": "Belegte Zeiten",
-      "details": "Details"
+      "details": "Details",
+      "edit": "Bearbeiten"
     },
-    "accessHint": "Bei belegten Zeiten sehen andere, wann du beschäftigt bist, aber keine Titel, Orte oder Notizen.",
+    "accessHint": "Bei belegten Zeiten sehen andere, wann du beschäftigt bist, aber keine Titel, Orte oder Notizen. Einladungen und private Termine zeigen in geteilten Projekten nie ihre Details.",
     "delete": "Abo löschen",
     "deleteTitle": "{calendar} löschen?",
     "deleteText": "Der Kalender verschwindet aus allen Projekten.",
     "readOnly": "Dieser Kalender ist abonniert. Wer ihn hinzugefügt hat, kann ihn in den Einstellungen ändern."
+  },
+  "google": {
+    "title": "Google",
+    "text": "Zeige deine Google-Kalender in Hytte und bearbeite ihre Termine hier.",
+    "connect": "Google-Konto verbinden",
+    "notConfigured": "Ein Admin muss Google für diesen Server erst einrichten.",
+    "expired": "Die Anmeldung ist abgelaufen",
+    "renew": "Neu anmelden",
+    "choose": "Wähle die Kalender, die Hytte zeigt.",
+    "disconnect": "Konto trennen",
+    "disconnectTitle": "{email} trennen?",
+    "disconnectText": "Die Kalender verschwinden aus allen Projekten. Bei Google wird nichts gelöscht.",
+    "failed": "Google ist nicht erreichbar. Versuche es später noch einmal.",
+    "cancelled": "Das Google-Konto ist nicht verbunden.",
+    "missingAccess": "Hytte braucht Zugriff auf deine Kalender. Verbinde das Konto noch einmal und setze alle Häkchen, die Google zeigt.",
+    "toSettings": "Zurück zu den Einstellungen"
   },
   "editor": {
     "create": "Neuer Termin",
@@ -317,6 +335,24 @@
     "until": "bis {day}",
     "projects": "Alle geteilten Projekte",
     "noProjects": "Es gibt noch keine geteilten Projekte.",
-    "ownersInvite": "Inhaber von Projekten dürfen neue Leute zu Hytte einladen"
+    "ownersInvite": "Inhaber von Projekten dürfen neue Leute zu Hytte einladen",
+    "google": {
+      "title": "Google",
+      "text": "Mitglieder können ihre Google-Kalender verbinden, sobald dieser Server einen eigenen Google-Client hat. Er ist kostenlos.",
+      "configured": "Eingerichtet mit dem Client {client}",
+      "guide": "So legst du einen Client an",
+      "steps": {
+        "project": "Lege ein Projekt an",
+        "api": "Schalte die Google Calendar API ein",
+        "consent": "Beschreibe die App: ein beliebiger Name, deine E-Mail-Adresse und die Zielgruppe „Extern“",
+        "publish": "Wähle unter Zielgruppe „App veröffentlichen“. Sonst endet jede Anmeldung nach 7 Tagen",
+        "client": "Lege einen Client vom Typ „Webanwendung“ mit dieser Weiterleitungsadresse an:"
+      },
+      "redirect": "Weiterleitungsadresse",
+      "warning": "Beim Verbinden warnt Google, dass es die App nicht geprüft hat. Weiter geht es über „Erweitert“.",
+      "clientId": "Client-ID",
+      "clientSecret": "Clientschlüssel",
+      "saved": "Google ist eingerichtet"
+    }
   }
 }

@@ -56,10 +56,11 @@ test("a project sees only busy times until the owner shows the details", async (
   const { addMember } = await openBand(page);
   const oskar = await addMember("Oskar", "viewer");
   const dialog = await subscribeAndOpen(page, `${feed.address}/timetable.ics`);
-  const band = dialog.getByRole("group", { name: "Band" });
-  await expect(band.getByLabel("Hidden")).toBeChecked();
-  await band.getByText("Busy times").click();
-  await expect(band.getByLabel("Busy times")).toBeChecked();
+  const band = dialog.getByRole("combobox", { name: "Band" });
+  await expect(band).toHaveValue("none");
+  await expect(band.getByRole("option", { name: "Edit" })).toHaveCount(0);
+  await band.selectOption("Busy times");
+  await expect(band).toHaveValue("busy");
 
   await page.goto("/?view=agenda");
   await expect(eventOn(page, TUESDAY, "Statistics")).toHaveCount(1);

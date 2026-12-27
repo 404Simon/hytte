@@ -5,7 +5,7 @@ import { keysOf } from "../keys";
 
 interface Props<T extends string> extends Omit<ComponentProps<"select">, "onChange" | "value"> {
   label: string;
-  options: Record<T, string>;
+  options: Partial<Record<T, string>>;
   value: T;
   onChoose: (value: T) => void;
 }

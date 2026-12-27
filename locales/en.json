@@ -136,7 +136,8 @@
       "agenda": "Agenda"
     },
     "weekNumber": "Week {number}",
-    "busy": "Busy"
+    "busy": "Busy",
+    "untitled": "Untitled"
   },
   "common": {
     "close": "Close",
@@ -198,7 +199,7 @@
   },
   "subscriptions": {
     "title": "Subscribed calendars",
-    "text": "Hytte loads these calendars again every hour. You cannot edit their events here.",
+    "text": "Calendars from other apps. Click one to choose where it is shown.",
     "create": "Subscribe to a calendar",
     "open": "Subscribe to a calendar from another app",
     "address": "Address",
@@ -213,13 +214,30 @@
     "access": {
       "none": "Hidden",
       "busy": "Busy times",
-      "details": "Details"
+      "details": "Details",
+      "edit": "Edit"
     },
-    "accessHint": "With busy times, others see when you are busy, but no titles, places or notes.",
+    "accessHint": "With busy times, others see when you are busy, but no titles, places or notes. Invitations and private events never show their details in shared projects.",
     "delete": "Delete subscription",
     "deleteTitle": "Delete {calendar}?",
     "deleteText": "The calendar disappears from all projects.",
     "readOnly": "This calendar is a subscription. The person who added it can change it in their settings."
+  },
+  "google": {
+    "title": "Google",
+    "text": "Show your Google calendars in Hytte and edit their events here.",
+    "connect": "Connect a Google account",
+    "notConfigured": "An admin has to set up Google for this server first.",
+    "expired": "The login has expired",
+    "renew": "Log in again",
+    "choose": "Choose the calendars that Hytte shows.",
+    "disconnect": "Disconnect account",
+    "disconnectTitle": "Disconnect {email}?",
+    "disconnectText": "Its calendars disappear from all projects. Nothing is deleted at Google.",
+    "failed": "Google cannot be reached. Try again later.",
+    "cancelled": "The Google account is not connected.",
+    "missingAccess": "Hytte needs access to your calendars. Connect again and tick every box that Google shows.",
+    "toSettings": "Back to the settings"
   },
   "editor": {
     "create": "New event",
@@ -317,6 +335,24 @@
     "until": "until {day}",
     "projects": "All shared projects",
     "noProjects": "There are no shared projects yet.",
-    "ownersInvite": "Project owners may invite new people to Hytte"
+    "ownersInvite": "Project owners may invite new people to Hytte",
+    "google": {
+      "title": "Google",
+      "text": "Members can connect their Google calendars once this server has its own Google client. It is free.",
+      "configured": "Set up with the client {client}",
+      "guide": "How to create a client",
+      "steps": {
+        "project": "Create a project",
+        "api": "Turn on the Google Calendar API",
+        "consent": "Describe the app: any name, your email address and the audience “External”",
+        "publish": "Under Audience, choose “Publish app”. Otherwise every login ends after 7 days",
+        "client": "Create a client of the type “Web application” with this redirect address:"
+      },
+      "redirect": "Redirect address",
+      "warning": "When people connect, Google warns that it has not checked the app. They continue with “Advanced”.",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "saved": "Google is set up"
+    }
   }
 }

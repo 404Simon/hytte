@@ -40,7 +40,7 @@ check-web:
     pnpm --dir apps/web build
 
 e2e: check-web
-    cargo build --package hytte-server --locked
+    cargo build --package hytte-server --package fake-google --locked
     pnpm --dir apps/web e2e --project instance
 
 e2e-webkit:

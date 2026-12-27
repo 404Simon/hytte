@@ -8,12 +8,12 @@ import { useProjectName } from "../project/use-project-name";
 import { useSortedProjects } from "../project/use-sorted-projects";
 import { fill, useTexts } from "../texts";
 import { Button } from "../ui/button";
-import { Choice } from "../ui/choice";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Dialog } from "../ui/dialog";
 import { ErrorText } from "../ui/error-text";
 import { Field } from "../ui/field";
 import { Form, text } from "../ui/form";
+import { Select } from "../ui/select";
 import { useAction } from "../ui/use-action";
 
 type Subscription = Schemas["Subscription"];
@@ -66,10 +66,13 @@ function Settings({ subscription, onClose }: { subscription: Subscription; onClo
   );
 }
 
-function Projects({ subscription: { id, links } }: { subscription: Subscription }) {
+function Projects({ subscription: { id, links, source } }: { subscription: Subscription }) {
   const { subscriptions: texts } = useTexts();
   const { run, error } = useAction();
   const projectName = useProjectName();
+  const { edit, ...reading } = texts.access;
+  const options: Partial<Record<Shown, string>> =
+    source.kind === "google" && source.editable ? { ...reading, edit } : reading;
   const accessTo = new Map(links.map(({ projectId, access }) => [projectId, access]));
   const projects = useSortedProjects().filter(
     (project) => project.role !== "viewer" || accessTo.has(project.id),
@@ -88,13 +91,15 @@ function Projects({ subscription: { id, links } }: { subscription: Subscription 
     <section aria-label={texts.projects} className="grid gap-4">
       <p className="text-soft">{texts.accessHint}</p>
       {projects.map((project) => (
-        <Choice<Shown>
-          key={project.id}
-          label={projectName(project)}
-          options={texts.access}
-          value={accessTo.get(project.id) ?? "none"}
-          onChange={(access) => run(() => show(project.id, access))}
-        />
+        <div key={project.id} className="flex items-center justify-between gap-4">
+          <span className="truncate font-semibold">{projectName(project)}</span>
+          <Select
+            label={projectName(project)}
+            options={options}
+            value={accessTo.get(project.id) ?? "none"}
+            onChoose={(access) => run(() => show(project.id, access))}
+          />
+        </div>
       ))}
       <ErrorText>{error}</ErrorText>
     </section>

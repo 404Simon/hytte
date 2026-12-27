@@ -14,24 +14,30 @@ export function Guests({ occurrence }: { occurrence: Occurrence }) {
   const { data: members = [], error } = useMembers(occurrence.project.id);
   const guests = invited(members, occurrence);
   if (error !== undefined) return <ErrorText>{error}</ErrorText>;
-  if (members.length < 2) return null;
+  const { event, calendar } = occurrence;
+  const access = calendar.subscription?.access ?? "edit";
+  if (event.audience.kind === "everyone" && (members.length < 2 || access !== "edit")) return null;
   return (
     <>
       {userId !== undefined && guests.some(({ id }) => id === userId) && (
         <AnswerButtons
-          eventId={occurrence.event.id}
-          date={occurrence.event.schedule.repeat ? occurrence.date : null}
+          eventId={event.id}
+          date={event.schedule.repeat ? occurrence.date : null}
           current={answerOf(userId, occurrence)}
         />
       )}
-      <h3 className="mt-7 mb-2.5 text-sm font-bold text-soft">{texts.guests}</h3>
-      <ul className="grid gap-2.5">
-        {guests.map((member) => (
-          <Guest key={member.id} member={member}>
-            {texts.answered[answerOf(member.id, occurrence) ?? "none"]}
-          </Guest>
-        ))}
-      </ul>
+      {members.length > 1 && (
+        <>
+          <h3 className="mt-7 mb-2.5 text-sm font-bold text-soft">{texts.guests}</h3>
+          <ul className="grid gap-2.5">
+            {guests.map((member) => (
+              <Guest key={member.id} member={member}>
+                {texts.answered[answerOf(member.id, occurrence) ?? "none"]}
+              </Guest>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }
