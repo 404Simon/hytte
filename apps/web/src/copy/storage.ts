@@ -1,15 +1,16 @@
 import { type DBSchema, openDB } from "idb";
 
 import type { User } from "../session";
-import type { Copy, Inbox, Project } from "./copy";
+import type { Copy, Project } from "./copy";
 
 interface Schema extends DBSchema {
-  account: { key: "account"; value: { user: User; inbox: Inbox } };
+  account: { key: "account"; value: Pick<Copy, "inbox" | "sidebar"> & { user: User } };
   projects: { key: string; value: Project };
 }
 
-const database = openDB<Schema>("hytte", 1, {
+const database = openDB<Schema>("hytte", 2, {
   upgrade(db) {
+    for (const name of Array.from(db.objectStoreNames)) db.deleteObjectStore(name);
     db.createObjectStore("account");
     db.createObjectStore("projects", { keyPath: "id" });
   },
@@ -22,8 +23,8 @@ export async function load(): Promise<{ user: User; copy: Copy } | null> {
     tx.objectStore("projects").getAll(),
   ]);
   if (account === undefined) return null;
-  const { user, inbox } = account;
-  return { user, copy: { ownerId: user.id, projects, inbox } };
+  const { user, inbox, sidebar } = account;
+  return { user, copy: { ownerId: user.id, projects, inbox, sidebar } };
 }
 
 export async function save(user: User, previous: Copy, next: Copy) {
@@ -31,7 +32,7 @@ export async function save(user: User, previous: Copy, next: Copy) {
   const projects = tx.objectStore("projects");
   const kept = new Set(next.projects.map(({ id }) => id));
   await Promise.all([
-    tx.objectStore("account").put({ user, inbox: next.inbox }, "account"),
+    tx.objectStore("account").put({ user, inbox: next.inbox, sidebar: next.sidebar }, "account"),
     ...next.projects
       .filter((project) => !previous.projects.includes(project))
       .map((project) => projects.put(project)),

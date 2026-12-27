@@ -34,7 +34,9 @@ test("the logo leads back to the start page", async ({ page }) => {
 
 test("the small month marks the week on screen", async ({ page }) => {
   await openBand(page);
-  const marked = page.getByRole("complementary").getByRole("button", { pressed: true });
+  const marked = page
+    .getByRole("complementary")
+    .getByRole("button", { name: "December", pressed: true });
   await expect(marked).toHaveCount(0);
   await page.keyboard.press("w");
   await expect(marked).toHaveText(["21", "22", "23", "24", "25", "26", "27"]);

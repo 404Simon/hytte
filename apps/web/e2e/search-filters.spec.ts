@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 
-import { required } from "../src/api/client";
 import { asDay } from "../src/time/days";
 import { openBand } from "./band";
 import { expect, test } from "./test";
@@ -13,13 +12,8 @@ async function openFilters(page: Page) {
 }
 
 test("calendars narrow the results until the filters are cleared", async ({ page }) => {
-  const { api, project, createToday, createEvent } = await openBand(page);
-  const stage = await required(
-    api.POST("/projects/{id}/calendars", {
-      params: { path: { id: project.id } },
-      body: { name: "Stage", color: "#33b679" },
-    }),
-  );
+  const { addCalendar, createToday, createEvent } = await openBand(page);
+  const stage = await addCalendar("Stage");
   await createToday("Soundcheck");
   await createEvent({
     title: "Concert",
@@ -27,7 +21,7 @@ test("calendars narrow the results until the filters are cleared", async ({ page
     schedule: { span: { kind: "allDay", start: asDay("2027-01-09"), end: asDay("2027-01-10") } },
   });
   const { dialog, results } = await openFilters(page);
-  await dialog.getByText("Stage").click();
+  await dialog.getByRole("checkbox", { name: "Stage" }).click();
   await expect(results).toContainText(["Concert"]);
   await expect(results).toHaveCount(1);
   await dialog.getByRole("button", { name: "Band" }).click();

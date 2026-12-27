@@ -3,6 +3,7 @@ import { Column, Page } from "../ui/page";
 import { CalendarList } from "./calendar-list";
 import { ManageProject } from "./manage-project";
 import { MemberList } from "./member-list";
+import { ProjectVisibility } from "./project-visibility";
 import { Trash } from "./trash";
 import { useProjectName } from "./use-project-name";
 
@@ -13,6 +14,7 @@ export function ProjectPage({ project }: { project: Project }) {
     <Page title={name}>
       <Column>
         <CalendarList project={project} />
+        <ProjectVisibility id={project.id} />
         {manages && <ManageProject id={project.id} name={name} />}
       </Column>
       <Column>
