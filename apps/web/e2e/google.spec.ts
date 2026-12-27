@@ -191,3 +191,52 @@ test("an event with guests only moves within its Google account", async ({ page 
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(editor.getByRole("alert")).toContainText("the same Google account");
 });
+
+test("guests and a video call are added to a Google event", async ({ page }) => {
+  const email = uniqueEmail("nina");
+  const google = googleOf(email);
+  await google.add({ id: "lecture", summary: "Statistics", start: at("10:00"), end: at("12:00") });
+  await openBand(page);
+  await showPrivateCalendar(page, email);
+
+  await page.goto("/?view=agenda");
+  await eventOn(page, TUESDAY, "Statistics").click();
+  const event = page.getByRole("dialog", { name: "Statistics" });
+  await event.getByRole("button", { name: "Edit" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit event" });
+  const guest = editor.getByRole("combobox", { name: "Guests" });
+  await guest.fill("mira@example.org");
+  await guest.press("Enter");
+  await guest.fill("lena@example.org");
+  await editor.getByRole("button", { name: "Add guest" }).click();
+  await editor.getByRole("button", { name: "Remove lena@example.org" }).click();
+  await guest.fill("Oskar@example.org");
+  await editor.getByRole("checkbox", { name: "Google Meet video call" }).press("Space");
+  await editor.getByRole("button", { name: "Save" }).click();
+
+  for (const invited of ["mira@example.org", "oskar@example.org"]) {
+    await expect(event.getByRole("listitem").filter({ hasText: invited })).toContainText(
+      "No answer yet",
+    );
+  }
+  await expect(event).not.toContainText("lena@example.org");
+  await expect(event.getByRole("link", { name: "Join video call" })).toBeVisible();
+  await expect.poll(google.events).toContain("oskar@example.org");
+});
+
+test("guests are only offered for the own Google calendars", async ({ page }) => {
+  const email = uniqueEmail("nina");
+  await openBand(page);
+  await showPrivateCalendar(page, email);
+  await page.goto("/?view=agenda");
+  await page.getByRole("button", { name: "New event" }).click();
+  const editor = page.getByRole("dialog", { name: "New event" });
+  const guest = editor.getByRole("combobox", { name: "Guests" });
+  await editor.getByRole("textbox", { name: "Title" }).fill("Picnic");
+  await editor.getByRole("radio", { name: "Private" }).press("Space");
+  await guest.fill("mira@example.org");
+  await editor.getByRole("radio", { name: "Rehearsals" }).press("Space");
+  await expect(guest).toBeHidden();
+  await editor.getByRole("button", { name: "Add event" }).click();
+  await expect(page.getByRole("status")).toContainText("Added to Rehearsals");
+});

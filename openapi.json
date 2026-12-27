@@ -1857,6 +1857,16 @@
               }
             ]
           },
+          "extras": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChangeExtras"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "location": {
             "oneOf": [
               {
@@ -1885,6 +1895,27 @@
               {
                 "type": "null"
               }
+            ]
+          }
+        }
+      },
+      "ChangeExtras": {
+        "type": "object",
+        "properties": {
+          "guests": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Email"
+            },
+            "uniqueItems": true
+          },
+          "videoCall": {
+            "type": [
+              "boolean",
+              "null"
             ]
           }
         }
@@ -2038,6 +2069,16 @@
           },
           "description": {
             "$ref": "#/components/schemas/Text"
+          },
+          "extras": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChangeExtras"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "$ref": "#/components/schemas/EventId"

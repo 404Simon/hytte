@@ -78,6 +78,19 @@ struct Person {
 #[serde(rename_all = "camelCase", default)]
 struct Conference {
     entry_points: Vec<EntryPoint>,
+    create_request: CreateRequest,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct CreateRequest {
+    status: RequestStatus,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct RequestStatus {
+    status_code: String,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]

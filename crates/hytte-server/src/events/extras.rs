@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use hytte_core::Date;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, types};
@@ -6,6 +8,8 @@ use utoipa::ToSchema;
 
 use super::answers::Answer;
 use super::{EventId, unsent};
+use crate::error::ApiError;
+use crate::users::Email;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -32,12 +36,19 @@ impl Extras {
             .unwrap_or_default()
     }
 
+    fn has_video_call(&self) -> bool {
+        self.calls.iter().any(|call| call.kind == CallKind::Video)
+    }
+
+    pub const fn has_call(&self) -> bool {
+        self.call_requested || !self.calls.is_empty()
+    }
+
     pub const fn needs_its_calendar(&self) -> bool {
         self.organizer.is_some()
-            || self.call_requested
+            || self.has_call()
             || !self.guests.is_empty()
             || !self.rooms.is_empty()
-            || !self.calls.is_empty()
             || !self.attachments.is_empty()
     }
 }
@@ -50,6 +61,19 @@ pub struct Guest {
     pub optional: bool,
     pub companions: u32,
     pub comment: String,
+}
+
+impl Guest {
+    fn new(email: &Email) -> Self {
+        Self {
+            email: email.as_str().to_owned(),
+            name: None,
+            answer: None,
+            optional: false,
+            companions: 0,
+            comment: String::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -76,6 +100,67 @@ pub struct Attachment {
     pub title: String,
 }
 
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeExtras {
+    guests: Option<BTreeSet<Email>>,
+    video_call: Option<bool>,
+}
+
+impl ChangeExtras {
+    fn apply(self, extras: &mut Extras) {
+        if let Some(mut wanted) = self.guests {
+            extras.guests.retain(|guest| {
+                guest
+                    .email
+                    .parse()
+                    .is_ok_and(|email: Email| wanted.remove(&email))
+            });
+            extras.guests.extend(wanted.iter().map(Guest::new));
+        }
+        match self.video_call {
+            Some(true) => extras.call_requested = !extras.has_video_call(),
+            Some(false) => {
+                extras.call_requested = false;
+                extras.calls.clear();
+            }
+            None => {}
+        }
+    }
+}
+
+pub async fn change(
+    db: &mut SqliteConnection,
+    id: EventId,
+    changes: ChangeExtras,
+) -> Result<(), ApiError> {
+    if !is_in_personal_project(db, id).await? {
+        return Err(ApiError::Forbidden);
+    }
+    unsent::mark(db, id).await?;
+    let types::Json(mut all) = load(db, id).await?.ok_or(ApiError::Forbidden)?;
+    let series = all.iter().position(|extras| extras.date.is_none());
+    let mut series = series.map_or_default(|position| all.swap_remove(position));
+    changes.apply(&mut series);
+    all.push(series);
+    save(db, id, all).await?;
+    Ok(())
+}
+
+async fn is_in_personal_project(db: &mut SqliteConnection, id: EventId) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(
+             SELECT 1 FROM events
+             JOIN calendars ON calendars.id = calendar_id
+             JOIN projects ON projects.id = project_id
+             WHERE events.id = ? AND personal_of IS NOT NULL
+           ) AS "personal!: bool""#,
+        id
+    )
+    .fetch_one(db)
+    .await
+}
+
 pub async fn copy(db: &mut SqliteConnection, id: EventId, new_id: EventId) -> sqlx::Result<()> {
     unsent::mark(db, new_id).await?;
     let Some(types::Json(all)) = load(db, id).await? else {
@@ -84,7 +169,7 @@ pub async fn copy(db: &mut SqliteConnection, id: EventId, new_id: EventId) -> sq
     let extras = Extras::of_series(&all);
     let copied = Extras {
         url: None,
-        call_requested: extras.call_requested || !extras.calls.is_empty(),
+        call_requested: extras.has_call(),
         calls: Vec::new(),
         ..extras
     };

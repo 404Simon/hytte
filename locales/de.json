@@ -152,6 +152,7 @@
   "event": {
     "guests": "Wer kommt",
     "join": "Videoanruf beitreten",
+    "callRequested": "Google erstellt gerade den Videoanruf.",
     "moreCalls": "Weitere Einwahlmöglichkeiten",
     "code": "Code {code}",
     "organizer": "Organisiert von {name}",
@@ -276,6 +277,12 @@
       "everyone": "Alle",
       "chosen": "Einige"
     },
+    "guests": "Gäste",
+    "guestExample": "mira@example.org",
+    "addGuest": "Gast hinzufügen",
+    "removeGuest": "{email} entfernen",
+    "guestHint": "Google schreibt deinen Gästen beim Speichern eine E-Mail.",
+    "videoCall": "Videoanruf mit Google Meet",
     "add": "Hinzufügen",
     "created": "Zu {calendar} hinzugefügt",
     "changed": "Gespeichert",

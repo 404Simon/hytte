@@ -6,6 +6,7 @@ import {
   Paperclip,
   Phone,
   UserRound,
+  Video,
 } from "lucide-react";
 
 import type { Schemas } from "../api/client";
@@ -37,6 +38,7 @@ export function ExtraRows({ extras }: { extras: Extras }) {
   const { organizer, creator, rooms, calls, attachments, url } = extras;
   return (
     <>
+      {extras.callRequested && <Row icon={<Video size={20} />}>{texts.callRequested}</Row>}
       {rooms.length > 0 && <Row icon={<DoorOpen size={20} />}>{rooms.join("\n")}</Row>}
       {calls
         .filter(({ kind }) => kind !== "video")

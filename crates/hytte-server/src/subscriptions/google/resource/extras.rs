@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 use url::Url;
 use uuid::Uuid;
 
-use super::{Attendee, EntryPoint, File, Person, Resource};
+use super::{Attendee, Conference, EntryPoint, File, Person, Resource};
 use crate::events::{Attachment, Call, CallKind, Extras, Guest};
 
 impl Resource {
@@ -27,7 +27,7 @@ impl Resource {
             attachments: self.attachments.iter().filter_map(File::read).collect(),
             private: self.is_private(),
             free: self.is_free(),
-            call_requested: false,
+            call_requested: self.conference_data.is_pending(),
         }
     }
 
@@ -60,6 +60,12 @@ impl Person {
             return None;
         }
         Some(self.display_name.as_ref().unwrap_or(&self.email).clone())
+    }
+}
+
+impl Conference {
+    fn is_pending(&self) -> bool {
+        self.create_request.status.status_code == "pending"
     }
 }
 
@@ -133,7 +139,7 @@ pub fn write_extras(after: &Extras, before: &Extras, current: &Value) -> Map<Str
         });
         fields.insert("conferenceData".to_owned(), request);
     }
-    if after.calls.is_empty() && !before.calls.is_empty() {
+    if before.has_call() && !after.has_call() {
         fields.insert("conferenceData".to_owned(), Value::Null);
     }
     if after.attachments != before.attachments {
