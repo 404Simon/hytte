@@ -102,6 +102,12 @@ impl Live {
         self.send(Signal::Inbox(user_id));
     }
 
+    pub fn inboxes_changed(&self, user_ids: impl IntoIterator<Item = UserId>) {
+        for user_id in user_ids {
+            self.inbox_changed(user_id);
+        }
+    }
+
     pub fn shut_down(&self) {
         self.send(Signal::Shutdown);
     }
