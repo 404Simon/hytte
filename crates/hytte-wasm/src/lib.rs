@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use hytte_core::{
-    Block, Date, Exception, Pattern, Place, Range, Rule, Schedule, SeenOccurrence, Sentence,
-    SentenceReader, Span, Words, Zone,
+    Block, Date, Exception, Pattern, Place, Range, Rule, Schedule, SearchIndex, SeenOccurrence,
+    Sentence, SentenceReader, Span, Wanted, Words, Zone,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -98,6 +98,28 @@ impl Repetition {
         Ok(occurrence
             .map(|occurrence| occurrence.seen_from(&zone).into_ts())
             .transpose()?)
+    }
+
+    pub fn closest(&self, wanted: &Ts<Wanted>) -> Result<Option<Ts<SeenOccurrence>>, JsError> {
+        let closest = self.schedule.closest(&wanted.to_rust()?, &self.exceptions);
+        Ok(closest.map(|seen| seen.into_ts()).transpose()?)
+    }
+}
+
+#[wasm_bindgen]
+pub struct TextIndex(SearchIndex);
+
+#[wasm_bindgen]
+impl TextIndex {
+    #[wasm_bindgen(constructor)]
+    #[must_use]
+    pub fn new(texts: Vec<String>) -> Self {
+        Self(SearchIndex::new(texts))
+    }
+
+    #[must_use]
+    pub fn find(&self, query: &str) -> Vec<usize> {
+        self.0.find(query)
     }
 }
 

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use hytte_core::{Date, Exception, Occurrence, Pattern, Range, Rule, Schedule, Span, Unit};
+use hytte_core::{Date, Exception, Occurrence, Pattern, Range, Rule, Schedule, Span, Unit, Wanted};
 use serde_json::{Value, json};
 
 const BERLIN: &str = "Europe/Berlin";
@@ -314,4 +314,70 @@ fn the_next_occurrence_is_the_last_one_once_a_series_is_over() {
     assert_eq!(next(&forever), date("2026-12-29"));
     assert_eq!(next(&twice), date("2026-12-08"));
     assert_eq!(next(&once), date("2026-12-01"));
+}
+
+fn wanted(from: Option<&str>, to: Option<&str>) -> Wanted {
+    Wanted {
+        from: from.map(date),
+        to: to.map(date),
+        except: vec![],
+        now: "2026-03-10T09:30:00".parse().unwrap(),
+        zone: BERLIN.parse().unwrap(),
+    }
+}
+
+fn closest(schedule: &Schedule, wanted: &Wanted) -> Option<String> {
+    let seen = schedule.closest(wanted, &BTreeMap::new())?;
+    Some(seen.date.to_string())
+}
+
+#[test]
+fn the_closest_occurrence_is_the_next_or_else_the_last_one() {
+    let endless = weekly("2026-03-03", &never());
+    let over = weekly("2026-01-06", &json!({ "kind": "count", "count": 3 }));
+    let any_time = wanted(None, None);
+    assert_eq!(closest(&endless, &any_time).unwrap(), "2026-03-10");
+    let after_it_ended = Wanted {
+        now: "2026-03-10T10:00:00".parse().unwrap(),
+        ..any_time.clone()
+    };
+    assert_eq!(closest(&endless, &after_it_ended).unwrap(), "2026-03-17");
+    assert_eq!(closest(&over, &any_time).unwrap(), "2026-01-20");
+}
+
+#[test]
+fn the_closest_occurrence_stays_inside_the_wanted_days() {
+    let series = weekly("2026-02-03", &never());
+    let find = |from, to| closest(&series, &wanted(from, to));
+    assert_eq!(find(Some("2026-02-05"), None).unwrap(), "2026-02-10");
+    assert_eq!(
+        find(Some("2026-02-10"), Some("2026-02-10")).unwrap(),
+        "2026-02-10"
+    );
+    assert_eq!(find(None, Some("2026-02-20")).unwrap(), "2026-02-17");
+    assert_eq!(find(None, Some("2026-05-01")).unwrap(), "2026-03-10");
+    assert_eq!(find(Some("2026-02-11"), Some("2026-02-16")), None);
+    assert_eq!(find(None, Some("2026-02-02")), None);
+}
+
+#[test]
+fn the_closest_occurrence_respects_exceptions() {
+    let series = weekly("2026-03-03", &never());
+    let exceptions = BTreeMap::from([
+        (date("2026-03-10"), Exception::Cancelled),
+        (
+            date("2026-03-31"),
+            Exception::Moved(timed("2026-03-12", "15:00", "16:00")),
+        ),
+    ]);
+    let any_time = wanted(None, None);
+    let moved = series.closest(&any_time, &exceptions).unwrap();
+    assert_eq!(moved.date, date("2026-03-31"));
+    assert_eq!(moved.first_day, date("2026-03-12"));
+    let without_it = Wanted {
+        except: vec![date("2026-03-31"), date("2026-03-17")],
+        ..any_time
+    };
+    let regular = series.closest(&without_it, &exceptions).unwrap();
+    assert_eq!(regular.date, date("2026-03-24"));
 }
