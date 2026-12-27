@@ -7,8 +7,13 @@ export type Schemas = components["schemas"];
 const TIMEOUT = 30_000;
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  readonly status: number;
+  readonly retryAfterSeconds: number;
+
+  constructor({ status, headers }: Response) {
     super(`The server answered with status ${status}`);
+    this.status = status;
+    this.retryAfterSeconds = Number(headers.get("retry-after"));
   }
 }
 
@@ -38,6 +43,6 @@ export async function required<T>(request: Promise<{ data?: T }>): Promise<T> {
 
 api.use({
   onResponse({ response }) {
-    if (!response.ok) throw new ApiError(response.status);
+    if (!response.ok) throw new ApiError(response);
   },
 });

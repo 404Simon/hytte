@@ -29,7 +29,7 @@ test("too many wrong passwords block for a minute", async ({ page }) => {
     await page.getByLabel("Password").clear();
   }
   await logIn(page, ADMIN);
-  await expect(alert).toContainText("Too many attempts");
+  await expect(alert).toHaveText("Too many attempts. Try again in 1 min.");
 });
 
 test.describe("in a German browser", () => {

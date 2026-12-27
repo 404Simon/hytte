@@ -74,7 +74,7 @@
     "title": "Das hat nicht geklappt",
     "retry": "Noch einmal versuchen",
     "offline": "Hytte erreicht den Server nicht. Prüfe deine Verbindung und versuche es noch einmal.",
-    "tooManyAttempts": "Zu viele Versuche. Warte eine Minute und versuche es noch einmal.",
+    "tooManyAttempts": "Zu viele Versuche. Versuche es in {minutes} Min. noch einmal.",
     "unexpected": "Das hat nicht geklappt. Bitte versuche es noch einmal."
   },
   "projects": {

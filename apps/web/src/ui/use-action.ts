@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { ApiError, OfflineError } from "../api/client";
-import { type Texts, useTexts } from "../texts";
+import { fill, type Texts, useTexts } from "../texts";
 
 export type Messages = Partial<Record<number, string>>;
 
@@ -24,6 +24,9 @@ export function useAction(messages: Messages = {}) {
 export function explain(failure: unknown, messages: Messages, texts: Texts): string {
   if (failure instanceof OfflineError) return texts.errors.offline;
   if (!(failure instanceof ApiError)) return texts.errors.unexpected;
-  if (failure.status === 429) return texts.errors.tooManyAttempts;
+  if (failure.status === 429) {
+    const minutes = Math.max(1, Math.ceil(failure.retryAfterSeconds / 60));
+    return fill(texts.errors.tooManyAttempts, { minutes: String(minutes) });
+  }
   return messages[failure.status] ?? texts.errors.unexpected;
 }
