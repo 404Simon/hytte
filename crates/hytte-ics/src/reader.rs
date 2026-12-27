@@ -4,7 +4,8 @@ use calcard::common::PartialDateTime;
 use calcard::icalendar::timezone::TzResolver;
 use calcard::icalendar::{
     ICalendar, ICalendarComponent, ICalendarComponentType, ICalendarDuration, ICalendarEntry,
-    ICalendarProperty, ICalendarRecurrenceRule, ICalendarStatus, ICalendarValue,
+    ICalendarProperty, ICalendarRecurrenceRule, ICalendarStatus, ICalendarTransparency,
+    ICalendarValue,
 };
 use hytte_core::{Date, Moment, Repeat, RepeatEnd, Schedule, Shape, Span, YEARS, Zone};
 use jiff::SignedDuration;
@@ -97,6 +98,7 @@ impl<'a> Reader<'a> {
                             occurrence: Some(date),
                         },
                         details,
+                        busy: is_busy(component),
                         schedule: span.into(),
                         exceptions: BTreeMap::new(),
                     };
@@ -135,6 +137,7 @@ impl<'a> Reader<'a> {
                 occurrence: None,
             },
             details: details(component),
+            busy: is_busy(component),
             schedule,
             exceptions,
         })
@@ -357,6 +360,10 @@ fn is_after_supported_years(value: &PartialDateTime) -> bool {
 
 fn is_cancelled(component: &ICalendarComponent) -> bool {
     component.status() == Some(&ICalendarStatus::Cancelled)
+}
+
+fn is_busy(component: &ICalendarComponent) -> bool {
+    component.transparency() != Some(&ICalendarTransparency::Transparent)
 }
 
 fn sequence(component: &ICalendarComponent) -> i64 {
