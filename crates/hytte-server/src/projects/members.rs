@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool, SqliteTransaction};
 
-use super::{ProjectId, ProjectRole, find_visible, require_manager};
+use super::{ProjectId, ProjectRole, find_visible, invites, require_manager};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -80,7 +80,14 @@ async fn change_role(
     if changed.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    let uninvited = match role {
+        ProjectRole::Owner => Vec::new(),
+        ProjectRole::Editor | ProjectRole::Viewer => {
+            invites::withdraw(&mut *tx, user_id, Some(project_id)).await?
+        }
+    };
     commit_with_owner(tx, project_id).await?;
+    live.inboxes_changed(uninvited);
     live.projects_changed([user_id]);
     live.project_changed(project_id);
     Ok(StatusCode::NO_CONTENT)
@@ -107,7 +114,9 @@ async fn remove(
     if removed.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    let uninvited = invites::withdraw(&mut *tx, user_id, Some(project_id)).await?;
     commit_with_owner(tx, project_id).await?;
+    live.inboxes_changed(uninvited);
     live.projects_changed([user_id]);
     live.project_changed(project_id);
     Ok(StatusCode::NO_CONTENT)

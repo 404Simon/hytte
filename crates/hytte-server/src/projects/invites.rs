@@ -216,6 +216,23 @@ async fn revoke(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn withdraw(
+    db: impl SqliteExecutor<'_>,
+    invited_by: UserId,
+    project_id: Option<ProjectId>,
+) -> sqlx::Result<Vec<UserId>> {
+    let recipients = sqlx::query_scalar!(
+        r#"DELETE FROM project_invites
+           WHERE invited_by = ?1 AND (?2 IS NULL OR project_id = ?2)
+           RETURNING user_id AS "user_id: UserId""#,
+        invited_by,
+        project_id
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(recipients.into_iter().flatten().collect())
+}
+
 pub async fn received_by(
     db: impl SqliteExecutor<'_>,
     user_id: UserId,

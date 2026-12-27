@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::app::AppState;
 use crate::auth::password::NewPassword;
 use crate::auth::session::AdminSession;
+use crate::changes::Live;
 use crate::error::ApiError;
 use crate::language::Language;
 use crate::projects;
@@ -286,14 +287,16 @@ async fn change_role(
 async fn remove(
     _: AdminSession,
     State(db): State<SqlitePool>,
+    State(live): State<Live>,
     Path(id): Path<UserId>,
 ) -> Result<StatusCode, ApiError> {
-    delete(&db, id).await?;
+    live.inboxes_changed(delete(&db, id).await?);
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn delete(db: &SqlitePool, id: UserId) -> Result<(), ApiError> {
+async fn delete(db: &SqlitePool, id: UserId) -> Result<Vec<UserId>, ApiError> {
     let mut tx = db.begin().await?;
+    let uninvited = projects::invites::withdraw(&mut *tx, id, None).await?;
     let removed = sqlx::query!("DELETE FROM users WHERE id = ?", id)
         .execute(&mut *tx)
         .await?;
@@ -301,7 +304,8 @@ async fn delete(db: &SqlitePool, id: UserId) -> Result<(), ApiError> {
         return Err(ApiError::NotFound);
     }
     projects::repair_ownership(&mut tx).await?;
-    commit_with_admin(tx).await
+    commit_with_admin(tx).await?;
+    Ok(uninvited)
 }
 
 async fn commit_with_admin(mut tx: SqliteTransaction<'_>) -> Result<(), ApiError> {

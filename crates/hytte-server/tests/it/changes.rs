@@ -230,6 +230,42 @@ fn members_hear_when_the_admin_takes_back_an_invite() {
 }
 
 #[test]
+fn invited_people_hear_when_the_inviter_loses_the_project() {
+    for (method, in_project, body) in [
+        (Method::PATCH, true, json!({ "role": "editor" })),
+        (Method::DELETE, true, Value::Null),
+        (Method::DELETE, false, Value::Null),
+    ] {
+        let band = Band::new();
+        let members = format!("{}/members", band.path);
+        let id_of = |token: &str| {
+            let user: Value = band.server.me(token).json().unwrap();
+            user["id"].as_str().unwrap().to_owned()
+        };
+        let second = format!("{members}/{}", id_of(&band.member("editor")));
+        band.change(&band.owner, &second, &json!({ "role": "owner" }));
+        let outsider = band.outsider();
+        let mut inbox = band.listen(&outsider);
+        let invite = json!({ "email": "outsider@example.org", "role": "viewer" });
+        let invites = format!("{}/invites", band.path);
+        band.send(Method::POST, &invites, &band.owner, &invite)
+            .error_for_status()
+            .unwrap();
+        assert_eq!(inbox.next().unwrap(), "inbox");
+
+        let parent = if in_project { &members } else { "/users" };
+        let owner = format!("{parent}/{}", id_of(&band.owner));
+        band.send(method, &owner, &band.admin, &body)
+            .error_for_status()
+            .unwrap();
+
+        assert_eq!(inbox.next().unwrap(), "inbox");
+        let received: Value = band.get("/inbox", &outsider);
+        assert_eq!(received["projectInvites"], json!([]));
+    }
+}
+
+#[test]
 fn a_live_connection_ends_with_the_session() {
     let band = Band::new();
     let viewer = band.member("viewer");
