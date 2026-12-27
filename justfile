@@ -3,14 +3,24 @@ export SQLX_OFFLINE := "true"
 default:
     @just --list
 
-dev:
-    HYTTE_DATA_DIR=dev-data HYTTE_WEB_DIR=apps/web/dist HYTTE_ADMIN_EMAIL=dev@example.org HYTTE_ADMIN_PASSWORD=development cargo run
+[parallel]
+dev: dev-server dev-web
 
-dev-web:
-    pnpm --dir apps/web install
-    pnpm --dir apps/web generate
-    pnpm --dir apps/web wasm
-    pnpm --dir apps/web dev
+[private]
+dev-server $HYTTE_DATA_DIR="dev-data" $HYTTE_ADMIN_EMAIL="dev@example.org" $HYTTE_ADMIN_PASSWORD="development":
+    cargo run --package hytte-server
+
+[private]
+[working-directory: "apps/web"]
+dev-web: prepare-web
+    pnpm dev
+
+[private]
+[working-directory: "apps/web"]
+prepare-web:
+    pnpm install --frozen-lockfile
+    pnpm generate
+    pnpm wasm
 
 prepare-queries:
     mkdir -p target
@@ -31,17 +41,17 @@ check:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo test --workspace --locked
 
-check-web:
-    pnpm --dir apps/web install --frozen-lockfile
-    pnpm --dir apps/web generate
-    pnpm --dir apps/web wasm
-    pnpm --dir apps/web typecheck
-    pnpm --dir apps/web lint
-    pnpm --dir apps/web build
+[working-directory: "apps/web"]
+check-web: prepare-web
+    pnpm typecheck
+    pnpm lint
+    pnpm build
 
+[working-directory: "apps/web"]
 e2e: check-web
     cargo build --package hytte-server --package fake-google --locked
-    pnpm --dir apps/web e2e --project instance
+    pnpm e2e --project instance
 
+[working-directory: "apps/web"]
 e2e-webkit:
-    pnpm --dir apps/web e2e --project webkit
+    pnpm e2e --project webkit
