@@ -4,6 +4,7 @@ use uuid::Uuid;
 use super::EventId;
 use super::answers::Answer;
 use super::exceptions::{Changes, EventException};
+use super::extras::Extras;
 use super::import::ImportedEvent;
 use super::text::{Description, Location, Title};
 use crate::calendars::{CalendarId, SubscriptionId};
@@ -99,7 +100,9 @@ pub async fn unsent_events(
         } else {
             let answered = before.as_ref().is_some_and(|event| event.answers.is_some());
             let owner = answered.then_some(owner);
-            Some(load(&mut *db, row.id, row.source.clone(), owner).await?)
+            let extras = before.as_ref().map(|event| event.extras.clone());
+            let extras = extras.unwrap_or_default();
+            Some(load(&mut *db, row.id, row.source.clone(), owner, extras).await?)
         };
         events.push(Unsent {
             id: row.id,
@@ -117,6 +120,7 @@ async fn load(
     id: EventId,
     source: String,
     invited: Option<UserId>,
+    extras: Vec<Extras>,
 ) -> anyhow::Result<ImportedEvent> {
     let event = sqlx::query!(
         r#"SELECT title AS "title: Title", description AS "description: Description",
@@ -167,6 +171,7 @@ async fn load(
         schedule: event.schedule.0,
         exceptions,
         answers,
+        extras,
         locked: false,
     })
 }

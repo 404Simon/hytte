@@ -632,7 +632,15 @@
           "required": true
         },
         "responses": {
-          "204": {}
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedCalendar"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1626,6 +1634,17 @@
           }
         }
       },
+      "AddedCalendar": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/SubscriptionId"
+          }
+        }
+      },
       "Address": {
         "type": "string"
       },
@@ -1636,6 +1655,21 @@
           "no",
           "maybe"
         ]
+      },
+      "Attachment": {
+        "type": "object",
+        "required": [
+          "url",
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
       },
       "Audience": {
         "oneOf": [
@@ -1753,6 +1787,41 @@
               }
             }
           }
+        ]
+      },
+      "Call": {
+        "type": "object",
+        "required": [
+          "kind",
+          "url"
+        ],
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CallKind"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "CallKind": {
+        "type": "string",
+        "enum": [
+          "video",
+          "phone",
+          "more"
         ]
       },
       "ChangeEvent": {
@@ -2305,6 +2374,74 @@
           }
         }
       },
+      "Extras": {
+        "type": "object",
+        "required": [
+          "guests",
+          "rooms",
+          "calls",
+          "attachments",
+          "private",
+          "free"
+        ],
+        "properties": {
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
+          },
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Call"
+            }
+          },
+          "creator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "free": {
+            "type": "boolean"
+          },
+          "guests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Guest"
+            }
+          },
+          "organizer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "FinishLogin": {
         "type": "object",
         "required": [
@@ -2441,6 +2578,47 @@
             }
           },
           "configured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Guest": {
+        "type": "object",
+        "required": [
+          "email",
+          "optional",
+          "companions",
+          "comment"
+        ],
+        "properties": {
+          "answer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comment": {
+            "type": "string"
+          },
+          "companions": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "optional": {
             "type": "boolean"
           }
         }
@@ -3291,6 +3469,7 @@
           "exceptions",
           "audience",
           "answers",
+          "extras",
           "locked"
         ],
         "properties": {
@@ -3313,6 +3492,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EventException"
+            }
+          },
+          "extras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Extras"
             }
           },
           "id": {

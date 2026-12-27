@@ -6,6 +6,7 @@ import { useRemote } from "../copy/use-remote";
 import { RETURN_PATH } from "../google/connect";
 import { fill, useTexts } from "../texts";
 import { ErrorText } from "../ui/error-text";
+import { ExternalLink } from "../ui/external-link";
 import { Field } from "../ui/field";
 import { Form, text } from "../ui/form";
 import { LinkField } from "../ui/link-field";
@@ -72,14 +73,12 @@ function Guide({ open }: { open: boolean }) {
 function Step({ path, children }: { path: string; children: ReactNode }) {
   return (
     <li>
-      <a
+      <ExternalLink
         href={`${CONSOLE}${path}`}
-        target="_blank"
-        rel="noreferrer"
         className="font-semibold text-accent-text hover:underline"
       >
         {children}
-      </a>
+      </ExternalLink>
     </li>
   );
 }

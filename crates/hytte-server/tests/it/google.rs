@@ -73,7 +73,7 @@ fn lecture() -> Value {
     json!({
         "id": "lecture",
         "summary": "Statistics",
-        "description": "Bring <b>paper</b><br>and pens &amp; ink",
+        "description": "Bring <b>paper</b><br>and pens &amp; ink, see <a href=\"https://example.org/?a=1&amp;b=2\">list</a>",
         "location": "Room 204",
         "start": { "dateTime": "2030-01-07T10:00:00", "timeZone": "Europe/Berlin" },
         "end": { "dateTime": "2030-01-07T12:00:00", "timeZone": "Europe/Berlin" },
@@ -140,16 +140,9 @@ impl Band {
         let path = format!("{}/calendars", self.account());
         let body = json!({ "calendarId": calendar });
         let added = self.send(Method::POST, &path, &self.owner, &body);
-        assert_eq!(added.status(), StatusCode::NO_CONTENT);
-        let listed: Vec<Value> = self.get(&path, &self.owner);
-        let found = listed
-            .iter()
-            .find(|listed| listed["id"] == calendar)
-            .unwrap();
-        format!(
-            "/subscriptions/{}",
-            found["subscriptionId"].as_str().unwrap()
-        )
+        assert_eq!(added.status(), StatusCode::OK);
+        let added: Value = added.json().unwrap();
+        format!("/subscriptions/{}", added["id"].as_str().unwrap())
     }
 
     fn calendar_of(&self, project: &str) -> String {
@@ -286,7 +279,7 @@ fn a_calendar_shows_its_events_with_changed_dates() {
     assert_eq!(calendar["subscription"]["access"], "edit");
     assert_eq!(
         band.shown(&personal, "Statistics")["description"],
-        "Bring paper\nand pens & ink"
+        "Bring paper\nand pens & ink, see list (https://example.org/?a=1&b=2)"
     );
     let occurrences: Vec<Value> = band.get(
         "/occurrences?from=2030-01-01&to=2030-03-01&zone=Europe/Berlin",
@@ -512,6 +505,83 @@ fn an_invitation_is_answered_from_the_inbox() {
     google.patch("dinner", &json!({ "attendees": changed }));
     band.restart();
     eventually(|| band.shown(&personal, "Party")["answers"][0]["answer"] == "no");
+}
+
+#[test]
+fn everything_google_knows_is_shown_only_to_the_owner() {
+    let google = Google::open();
+    let mut meeting = lecture();
+    let more = json!({
+        "htmlLink": "https://calendar.google.com/event?eid=1",
+        "transparency": "transparent",
+        "organizer": { "email": "team@group.google.com", "displayName": "Team" },
+        "creator": { "email": "oskar@gmail.com" },
+        "attendees": [
+            { "email": NINA, "self": true, "responseStatus": "accepted" },
+            { "email": "mira@gmail.com", "displayName": "Mira", "responseStatus": "tentative",
+              "optional": true, "additionalGuests": 2, "comment": "Maybe late" },
+            { "email": "oskar@gmail.com", "responseStatus": "needsAction" },
+            { "email": "room@google.com", "displayName": "Room 7", "resource": true },
+        ],
+        "conferenceData": { "entryPoints": [
+            { "entryPointType": "video", "uri": "https://meet.google.com/abc", "label": "meet.google.com/abc" },
+            { "entryPointType": "phone", "uri": "tel:+49-30-1", "label": "+49 30 1", "pin": "123" },
+            { "entryPointType": "video", "uri": "javascript:alert(1)" },
+        ] },
+        "attachments": [
+            { "fileUrl": "https://drive.google.com/1", "title": "Agenda" },
+            { "fileUrl": "javascript:alert(1)", "title": "Trap" },
+        ],
+    });
+    for (name, value) in more.as_object().unwrap() {
+        meeting[name] = value.clone();
+    }
+    google.add(NINA, &meeting);
+    let mut attendees = meeting["attendees"].clone();
+    attendees[1]["responseStatus"] = "declined".into();
+    google.patch(
+        "lecture_20300114T090000Z",
+        &json!({ "attendees": attendees }),
+    );
+    let mut band = Band::connected(&google);
+    let subscription = band.add_google(NINA);
+    let personal = band.personal(&band.owner);
+    let extras = band.shown(&personal, "Statistics")["extras"].clone();
+    assert_eq!(
+        extras[0],
+        json!({
+            "date": null,
+            "url": "https://calendar.google.com/event?eid=1",
+            "organizer": "Team",
+            "creator": "oskar@gmail.com",
+            "guests": [
+                { "email": "mira@gmail.com", "name": "Mira", "answer": "maybe",
+                  "optional": true, "companions": 2, "comment": "Maybe late" },
+                { "email": "oskar@gmail.com", "name": null, "answer": null,
+                  "optional": false, "companions": 0, "comment": "" },
+            ],
+            "rooms": ["Room 7"],
+            "calls": [
+                { "kind": "video", "url": "https://meet.google.com/abc",
+                  "label": "meet.google.com/abc", "code": null },
+                { "kind": "phone", "url": "tel:+49-30-1", "label": "+49 30 1", "code": "123" },
+            ],
+            "attachments": [{ "url": "https://drive.google.com/1", "title": "Agenda" }],
+            "private": false,
+            "free": true,
+        })
+    );
+    assert_eq!(extras[1]["date"], "2030-01-14");
+    assert_eq!(extras[1]["guests"][0]["answer"], "no");
+    band.link(&band.owner, &subscription, "busy");
+    band.link(&band.owner, &subscription, "details");
+    let shared = band.copy_of(&band.path, &band.owner).to_string();
+    assert!(!shared.contains("mira@gmail.com") && !shared.contains("meet.google.com"));
+
+    attendees[1]["responseStatus"] = "accepted".into();
+    google.patch("lecture", &json!({ "attendees": attendees }));
+    band.restart();
+    eventually(|| band.shown(&personal, "Statistics")["extras"][0]["guests"][0]["answer"] == "yes");
 }
 
 #[test]

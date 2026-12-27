@@ -151,6 +151,16 @@
   },
   "event": {
     "guests": "Wer kommt",
+    "join": "Videoanruf beitreten",
+    "moreCalls": "Weitere Einwahlmöglichkeiten",
+    "code": "Code {code}",
+    "organizer": "Organisiert von {name}",
+    "creator": "Erstellt von {name}",
+    "optional": "Optional",
+    "companions": "Bringt {count} mit",
+    "private": "Privat",
+    "free": "Als verfügbar angezeigt",
+    "openInGoogle": "In Google Kalender öffnen",
     "answers": {
       "yes": "Bin dabei",
       "maybe": "Vielleicht",

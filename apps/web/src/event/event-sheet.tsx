@@ -1,17 +1,21 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { CalendarDays, MapPin, Pencil, Repeat, Text, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { isEditable, type Occurrence } from "../calendar/occurrences";
 import { tones } from "../calendar/tones";
 import type { Place } from "../calendar/use-calendar";
 import { useProjectName } from "../project/use-project-name";
 import { useTexts } from "../texts";
+import { LinkedText } from "../ui/linked-text";
 import { ROUND_BUTTON, Sheet } from "../ui/sheet";
 import { DeleteDialog } from "./delete-dialog";
 import { useOccurrence } from "./find-occurrence";
+import { ExtraRows, JoinButton } from "./extra-rows";
 import { Guests } from "./guests";
+import { extrasOf } from "./people";
 import { useRepeatText } from "./repeat";
+import { Row } from "./row";
 import { startChanging } from "./use-editor";
 import { When } from "./when";
 
@@ -80,28 +84,30 @@ function Details({ occurrence }: { occurrence: Occurrence }) {
   const repeatText = useRepeatText();
   const { location, description, calendar, project, event } = occurrence;
   const { repeat } = event.schedule;
+  const extras = extrasOf(occurrence);
   return (
     <>
       <When occurrence={occurrence} />
+      {extras && <JoinButton calls={extras.calls} />}
       <Guests occurrence={occurrence} />
       <ul className="mt-7 grid gap-4">
-        {location !== "" && <Row icon={<MapPin size={20} />}>{location}</Row>}
+        {location !== "" && (
+          <Row icon={<MapPin size={20} />}>
+            <LinkedText>{location}</LinkedText>
+          </Row>
+        )}
         {repeat && <Row icon={<Repeat size={20} />}>{repeatText(repeat)}</Row>}
         <Row icon={<CalendarDays size={20} />}>
           {calendar.name}
           <span className="block text-sm text-soft">{projectName(project)}</span>
         </Row>
-        {description !== "" && <Row icon={<Text size={20} />}>{description}</Row>}
+        {description !== "" && (
+          <Row icon={<Text size={20} />}>
+            <LinkedText>{description}</LinkedText>
+          </Row>
+        )}
+        {extras && <ExtraRows extras={extras} />}
       </ul>
     </>
-  );
-}
-
-function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <li className="flex gap-3.5 whitespace-pre-line">
-      <span className="mt-0.5 text-soft">{icon}</span>
-      <div className="min-w-0 wrap-break-word">{children}</div>
-    </li>
   );
 }

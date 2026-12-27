@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 use super::answers::Answer;
 use super::exceptions::{self, EventException};
+use super::extras::Extras;
 use super::text::{Description, Location, Title};
 use super::{EventContent, EventId, insert, set_schedule};
 use crate::calendars::CalendarId;
@@ -23,6 +24,7 @@ pub struct ImportedEvent {
     pub schedule: Schedule,
     pub exceptions: Vec<EventException>,
     pub answers: Option<BTreeMap<String, Answer>>,
+    pub extras: Vec<Extras>,
     pub locked: bool,
 }
 
