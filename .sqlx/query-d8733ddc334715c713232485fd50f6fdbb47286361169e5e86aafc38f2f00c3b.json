@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT project_id AS \"project_id: ProjectId\", role AS \"role: ProjectRole\"\n           FROM live_calendars JOIN project_members USING (project_id)\n           WHERE id = ? AND user_id = ?",
+  "query": "SELECT project_id AS \"project_id: ProjectId\", role AS \"role: ProjectRole\",\n                  subscription_id IS NOT NULL AS \"subscribed!: bool\"\n           FROM live_events JOIN project_members USING (project_id)\n           WHERE id = ? AND user_id = ?",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,12 @@
             "name": "role"
           }
         }
+      },
+      {
+        "name": "subscribed!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -31,8 +37,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "dcc38ad35bae166ca7b2b7eae6bde70f13c482d6c3e83db783887d0d2a60e259"
+  "hash": "d8733ddc334715c713232485fd50f6fdbb47286361169e5e86aafc38f2f00c3b"
 }

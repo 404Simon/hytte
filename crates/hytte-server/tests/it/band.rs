@@ -10,7 +10,7 @@ pub struct Band {
     pub admin: String,
     pub owner: String,
     pub path: String,
-    _dir: TempDir,
+    dir: TempDir,
 }
 
 impl Band {
@@ -25,8 +25,12 @@ impl Band {
             admin,
             owner,
             path,
-            _dir: dir,
+            dir,
         }
+    }
+
+    pub fn restart(&mut self) {
+        self.server = Server::start(&mut command_with_admin(self.dir.path()));
     }
 
     pub fn member(&self, role: &str) -> String {

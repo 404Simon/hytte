@@ -1,49 +1,26 @@
 use std::net::{IpAddr, SocketAddr};
-use std::str::FromStr;
 
 use axum::extract::{ConnectInfo, FromRequestParts};
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
-use ipnet::{AddrParseError, IpNet};
 
 use crate::app::AppState;
 use crate::error::ApiError;
+use crate::networks::Networks;
 
-pub struct TrustedProxies(Vec<IpNet>);
-
-impl FromStr for TrustedProxies {
-    type Err = AddrParseError;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        value
-            .split(',')
-            .map(str::trim)
-            .filter(|network| !network.is_empty())
-            .map(str::parse)
-            .collect::<Result<_, _>>()
-            .map(Self)
+fn client(proxies: &Networks, peer: IpAddr, headers: &HeaderMap) -> IpAddr {
+    if !proxies.contains(peer) {
+        return peer;
     }
-}
-
-impl TrustedProxies {
-    fn contains(&self, ip: IpAddr) -> bool {
-        self.0.iter().any(|network| network.contains(&ip))
-    }
-
-    fn client(&self, peer: IpAddr, headers: &HeaderMap) -> IpAddr {
-        if !self.contains(peer) {
-            return peer;
-        }
-        headers
-            .get_all("x-forwarded-for")
-            .iter()
-            .rev()
-            .flat_map(|value| value.to_str().unwrap_or_default().rsplit(','))
-            .map_while(|ip| ip.trim().parse().ok())
-            .map(|ip: IpAddr| ip.to_canonical())
-            .find(|ip| !self.contains(*ip))
-            .unwrap_or(peer)
-    }
+    headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .rev()
+        .flat_map(|value| value.to_str().unwrap_or_default().rsplit(','))
+        .map_while(|ip| ip.trim().parse().ok())
+        .map(|ip: IpAddr| ip.to_canonical())
+        .find(|ip| !proxies.contains(*ip))
+        .unwrap_or(peer)
 }
 
 pub struct ClientIp(pub IpAddr);
@@ -55,9 +32,7 @@ impl FromRequestParts<AppState> for ClientIp {
         let ConnectInfo(peer) = ConnectInfo::<SocketAddr>::from_request_parts(parts, state)
             .await
             .map_err(anyhow::Error::from)?;
-        let client = state
-            .trusted_proxies
-            .client(peer.ip().to_canonical(), &parts.headers);
-        Ok(Self(client))
+        let peer = peer.ip().to_canonical();
+        Ok(Self(client(&state.trusted_proxies, peer, &parts.headers)))
     }
 }

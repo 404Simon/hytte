@@ -16,6 +16,12 @@ pub struct TooLong {
     max: usize,
 }
 
+impl<const MAX: usize> Text<MAX> {
+    pub fn shortened(value: &str) -> Self {
+        Self(value.chars().take(MAX).collect())
+    }
+}
+
 impl<const MAX: usize> TryFrom<String> for Text<MAX> {
     type Error = TooLong;
 

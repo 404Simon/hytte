@@ -6,8 +6,8 @@ use std::str::FromStr;
 use anyhow::{Context, bail};
 use tracing_subscriber::EnvFilter;
 
-use crate::client_ip::TrustedProxies;
 use crate::mail::MailSettings;
+use crate::networks::Networks;
 use crate::users::FirstAdmin;
 
 pub struct Config {
@@ -15,7 +15,8 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub web_dir: PathBuf,
     pub log: EnvFilter,
-    pub trusted_proxies: TrustedProxies,
+    pub trusted_proxies: Networks,
+    pub calendar_networks: Networks,
     pub first_admin: Option<FirstAdmin>,
     pub mail: Option<MailSettings>,
 }
@@ -31,6 +32,7 @@ impl Config {
                 Some(proxies) => proxies,
                 None => "172.16.0.0/12".parse()?,
             },
+            calendar_networks: parse("HYTTE_CALENDAR_NETWORKS")?.unwrap_or_default(),
             first_admin: match (parse("HYTTE_ADMIN_EMAIL")?, parse("HYTTE_ADMIN_PASSWORD")?) {
                 (Some(email), Some(password)) => Some(FirstAdmin { email, password }),
                 (None, None) => None,

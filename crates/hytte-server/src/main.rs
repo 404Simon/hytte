@@ -12,12 +12,14 @@ mod inbox;
 mod invites;
 mod language;
 mod mail;
+mod networks;
 mod news;
 mod projects;
 mod public_url;
 mod reminders;
 mod settings;
 mod shutdown;
+mod subscriptions;
 mod trash;
 mod users;
 mod web;
@@ -33,6 +35,7 @@ use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
 use crate::config::Config;
 use crate::mail::Mailer;
+use crate::subscriptions::Downloader;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -51,12 +54,19 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("bind {}", config.bind))?;
     tracing::info!("listening on http://{}", listener.local_addr()?);
     let live = Live::new();
+    let downloader = Downloader::new(config.calendar_networks)?;
+    tokio::spawn(subscriptions::refresh_hourly(
+        db.clone(),
+        live.clone(),
+        downloader.clone(),
+    ));
     let state = AppState {
         db,
         live: live.clone(),
         login_limit: Arc::new(LoginLimit::default()),
         mailer: config.mail.map(Mailer::new).map(Arc::new),
         trusted_proxies: Arc::new(config.trusted_proxies),
+        downloader,
     };
     let service =
         app::router(state, &config.web_dir).into_make_service_with_connect_info::<SocketAddr>();

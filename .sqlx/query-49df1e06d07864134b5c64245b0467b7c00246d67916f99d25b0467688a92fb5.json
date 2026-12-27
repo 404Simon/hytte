@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE subscriptions SET content = ?, loaded_at = unixepoch(), failed = 0 WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "49df1e06d07864134b5c64245b0467b7c00246d67916f99d25b0467688a92fb5"
+}

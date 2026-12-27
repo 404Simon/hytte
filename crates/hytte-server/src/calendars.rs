@@ -31,7 +31,7 @@ pub fn router() -> OpenApiRouter<AppState> {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]
-pub struct CalendarId(Uuid);
+pub struct CalendarId(pub Uuid);
 
 impl From<CalendarId> for Uuid {
     fn from(CalendarId(id): CalendarId) -> Self {
@@ -69,11 +69,32 @@ impl TryFrom<String> for Color {
     }
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct SubscriptionId(pub Uuid);
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
+pub enum Access {
+    Busy,
+    Details,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+struct Subscribed {
+    id: SubscriptionId,
+    access: Access,
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct Calendar {
     id: CalendarId,
     name: Name,
     color: Color,
+    #[schema(value_type = Option<Subscribed>)]
+    subscription: Option<types::Json<Subscribed>>,
     #[schema(value_type = Preferences)]
     preferences: types::Json<Preferences>,
 }
@@ -145,6 +166,7 @@ async fn create(
             id,
             name,
             color,
+            subscription: None,
             preferences: types::Json::default(),
         }),
     ))
@@ -167,7 +189,7 @@ async fn replace(
     require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
     let replaced = sqlx::query!(
         "UPDATE calendars SET name = ?, color = ?
-         WHERE id = ? AND project_id = ? AND deleted_at IS NULL",
+         WHERE id = ? AND project_id = ? AND deleted_at IS NULL AND subscription_id IS NULL",
         name,
         color,
         id,
@@ -325,6 +347,9 @@ pub async fn changed_since(
     sqlx::query_as!(
         Calendar,
         r#"SELECT id AS "id: CalendarId", name AS "name: Name", color AS "color: Color",
+                  iif(subscription_id IS NULL, NULL, json_object(
+                    'id', lower(hex(subscription_id)), 'access', access
+                  )) AS "subscription: types::Json<Subscribed>",
                   coalesce(preferences, ?) AS "preferences!: types::Json<Preferences>"
            FROM live_calendars
            JOIN item_revisions ON item_id = id AND item_revisions.project_id = live_calendars.project_id
@@ -347,7 +372,8 @@ pub async fn require_calendar(
     minimum: ProjectRole,
 ) -> Result<ProjectId, ApiError> {
     let calendar = sqlx::query!(
-        r#"SELECT project_id AS "project_id: ProjectId", role AS "role: ProjectRole"
+        r#"SELECT project_id AS "project_id: ProjectId", role AS "role: ProjectRole",
+                  subscription_id IS NOT NULL AS "subscribed!: bool"
            FROM live_calendars JOIN project_members USING (project_id)
            WHERE id = ? AND user_id = ?"#,
         id,
@@ -356,7 +382,7 @@ pub async fn require_calendar(
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    if calendar.role < minimum {
+    if calendar.role < minimum || (calendar.subscribed && minimum > ProjectRole::Viewer) {
         return Err(ApiError::Forbidden);
     }
     Ok(calendar.project_id)

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE calendars SET name = ?, color = ?\n         WHERE id = ? AND project_id = ? AND deleted_at IS NULL AND subscription_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "5ee25a54a3d87be8a205eeb952ce0f00a35e5679d9a16bbfa9d7682fd0d75c1c"
+}

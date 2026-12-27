@@ -1,0 +1,64 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: CalendarId\", name AS \"name: Name\", color AS \"color: Color\",\n                  iif(subscription_id IS NULL, NULL, json_object(\n                    'id', lower(hex(subscription_id)), 'access', access\n                  )) AS \"subscription: types::Json<Subscribed>\",\n                  coalesce(preferences, ?) AS \"preferences!: types::Json<Preferences>\"\n           FROM live_calendars\n           JOIN item_revisions ON item_id = id AND item_revisions.project_id = live_calendars.project_id\n           LEFT JOIN calendar_preferences ON calendar_id = id AND user_id = ?\n           WHERE live_calendars.project_id = ? AND revision > ?\n           ORDER BY name COLLATE NOCASE, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: CalendarId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name: Name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "color: Color",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "color"
+          }
+        }
+      },
+      {
+        "name": "subscription: types::Json<Subscribed>",
+        "ordinal": 3,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "preferences!: types::Json<Preferences>",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "db10b60cf20bedbb7907e1bc8e95207a768f972b5d7fbccd1ec284dc8d0644bb"
+}

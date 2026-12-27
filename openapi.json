@@ -1215,6 +1215,111 @@
         }
       }
     },
+    "/subscriptions": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Subscription"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSubscription"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/subscriptions/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      },
+      "delete": {
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/subscriptions/{id}/projects/{project_id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "project_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      },
+      "delete": {
+        "responses": {
+          "204": {}
+        }
+      }
+    },
     "/users": {
       "get": {
         "responses": {
@@ -1343,6 +1448,16 @@
           }
         }
       },
+      "Access": {
+        "type": "string",
+        "enum": [
+          "busy",
+          "details"
+        ]
+      },
+      "Address": {
+        "type": "string"
+      },
       "Answer": {
         "type": "string",
         "enum": [
@@ -1411,6 +1526,16 @@
           },
           "preferences": {
             "$ref": "#/components/schemas/Preferences"
+          },
+          "subscription": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Subscribed"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1704,6 +1829,29 @@
           },
           "role": {
             "$ref": "#/components/schemas/ProjectRole"
+          }
+        }
+      },
+      "CreateSubscription": {
+        "type": "object",
+        "required": [
+          "name",
+          "color",
+          "address",
+          "zone"
+        ],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "zone": {
+            "$ref": "#/components/schemas/Zone"
           }
         }
       },
@@ -2129,6 +2277,32 @@
           "de",
           "en"
         ]
+      },
+      "LinkDetails": {
+        "type": "object",
+        "required": [
+          "access"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          }
+        }
+      },
+      "LinkedProject": {
+        "type": "object",
+        "required": [
+          "projectId",
+          "access"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/ProjectId"
+          }
+        }
       },
       "LoginRequest": {
         "type": "object",
@@ -2676,6 +2850,79 @@
       },
       "Span": {
         "$ref": "#/components/schemas/Shape"
+      },
+      "Subscribed": {
+        "type": "object",
+        "required": [
+          "id",
+          "access"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "id": {
+            "$ref": "#/components/schemas/SubscriptionId"
+          }
+        }
+      },
+      "Subscription": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "color",
+          "address",
+          "loadedAt",
+          "failed",
+          "links"
+        ],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "failed": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/SubscriptionId"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedProject"
+            }
+          },
+          "loadedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          }
+        }
+      },
+      "SubscriptionDetails": {
+        "type": "object",
+        "required": [
+          "name",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          }
+        }
+      },
+      "SubscriptionId": {
+        "type": "string",
+        "format": "uuid"
       },
       "SyncedEvent": {
         "type": "object",

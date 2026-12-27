@@ -16,9 +16,12 @@ use utoipa_axum::routes;
 use crate::auth;
 use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
-use crate::client_ip::TrustedProxies;
 use crate::mail::Mailer;
-use crate::{calendars, events, feed, inbox, invites, projects, settings, trash, users, web};
+use crate::networks::Networks;
+use crate::subscriptions::Downloader;
+use crate::{
+    calendars, events, feed, inbox, invites, projects, settings, subscriptions, trash, users, web,
+};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
@@ -26,7 +29,8 @@ pub struct AppState {
     pub live: Live,
     pub login_limit: Arc<LoginLimit>,
     pub mailer: Option<Arc<Mailer>>,
-    pub trusted_proxies: Arc<TrustedProxies>,
+    pub trusted_proxies: Arc<Networks>,
+    pub downloader: Downloader,
 }
 
 pub fn router(state: AppState, web_dir: &Path) -> Router {
@@ -85,6 +89,7 @@ fn api() -> OpenApiRouter<AppState> {
         .merge(invites::router())
         .merge(projects::router())
         .merge(settings::router())
+        .merge(subscriptions::router())
         .merge(trash::router())
         .merge(users::router())
 }

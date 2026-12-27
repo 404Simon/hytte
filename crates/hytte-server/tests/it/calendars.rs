@@ -55,7 +55,7 @@ fn owners_and_editors_manage_calendars() {
         assert_eq!(
             gigs,
             json!({
-                "id": gigs["id"], "name": "Gigs", "color": "#d50000",
+                "id": gigs["id"], "name": "Gigs", "color": "#d50000", "subscription": null,
                 "preferences": no_preferences()
             })
         );
@@ -69,7 +69,7 @@ fn owners_and_editors_manage_calendars() {
         assert_eq!(
             band.calendars(),
             json!([{
-                "id": gigs["id"], "name": "Concerts", "color": "#33b679",
+                "id": gigs["id"], "name": "Concerts", "color": "#33b679", "subscription": null,
                 "preferences": no_preferences()
             }])
         );

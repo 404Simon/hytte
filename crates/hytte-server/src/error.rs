@@ -16,6 +16,8 @@ pub enum ApiError {
     TooManyRequests { retry_after: Duration },
     MailDisabled,
     MailFailed(anyhow::Error),
+    AddressUnreachable,
+    NotACalendar,
     Internal(anyhow::Error),
 }
 
@@ -53,7 +55,10 @@ impl IntoResponse for ApiError {
             Self::Forbidden => StatusCode::FORBIDDEN.into_response(),
             Self::NotFound => StatusCode::NOT_FOUND.into_response(),
             Self::Conflict => StatusCode::CONFLICT.into_response(),
-            Self::NotAMember => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
+            Self::NotAMember | Self::NotACalendar => {
+                StatusCode::UNPROCESSABLE_ENTITY.into_response()
+            }
+            Self::AddressUnreachable => StatusCode::BAD_GATEWAY.into_response(),
             Self::TooManyRequests { retry_after } => {
                 let seconds = retry_after.as_secs() + 1;
                 (StatusCode::TOO_MANY_REQUESTS, [(RETRY_AFTER, seconds)]).into_response()
