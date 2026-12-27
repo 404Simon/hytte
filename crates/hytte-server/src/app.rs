@@ -2,8 +2,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::FromRef;
+use axum::extract::{FromRef, Request};
 use axum::http::StatusCode;
+use axum::middleware::{Next, from_fn};
+use axum::response::{IntoResponse, Response};
 use sqlx::SqlitePool;
 use tower_http::compression::CompressionLayer;
 use tower_http::trace::TraceLayer;
@@ -16,6 +18,7 @@ use utoipa_axum::routes;
 use crate::auth;
 use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
+use crate::error::ApiError;
 use crate::mail::Mailer;
 use crate::networks::Networks;
 use crate::push::{self, Push};
@@ -39,12 +42,25 @@ pub struct AppState {
 }
 
 pub fn router(state: AppState, web_dir: &Path) -> Router {
-    let api = Router::from(api()).fallback(async || StatusCode::NOT_FOUND);
+    let api = Router::from(api())
+        .fallback(async || StatusCode::NOT_FOUND)
+        .layer(from_fn(refuse_cross_site_writes));
     web::router(web_dir)
         .nest("/api/v1", api)
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
+}
+
+async fn refuse_cross_site_writes(request: Request, next: Next) -> Response {
+    let elsewhere = request
+        .headers()
+        .get("sec-fetch-site")
+        .is_some_and(|site| site != "same-origin" && site != "none");
+    if elsewhere && !request.method().is_safe() {
+        return ApiError::Forbidden.into_response();
+    }
+    next.run(request).await
 }
 
 pub fn openapi() -> OpenApi {
