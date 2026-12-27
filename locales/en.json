@@ -338,19 +338,19 @@
     "ownersInvite": "Project owners may invite new people to Hytte",
     "google": {
       "title": "Google",
-      "text": "Members can connect their Google calendars once this server has its own Google client. It is free.",
+      "text": "Create a free Google client so that members can connect their Google calendars.",
       "configured": "Set up with the client {client}",
       "guide": "How to create a client",
       "steps": {
         "project": "Create a project",
-        "api": "Turn on the Google Calendar API",
-        "consent": "Describe the app: any name, your email address and the audience “External”",
-        "testers": "Under Audience, add everyone who will connect as a test user, including yourself",
-        "client": "Create a client of the type “Web application” with this redirect address:"
+        "api": "Enable the Google Calendar API",
+        "consent": "Enter an app name and your email address, and choose “External”",
+        "testers": "Add the Google address of each member as a test user",
+        "client": "Create a “Web application” client with this redirect address:"
       },
       "redirect": "Redirect address",
-      "warning": "Google warns people that it has not checked the app. They can continue anyway.",
-      "publish": "Google ends each login of a test user after 7 days. They then connect again. To avoid this, choose “Publish app” under Audience. Google first asks for a public home page and a privacy policy.",
+      "warning": "When you connect, Google warns that it has not verified the app. Continue anyway.",
+      "publish": "Test users have to connect again every 7 days. Publishing the app removes this limit, but Google requires a public home page and a privacy policy.",
       "clientId": "Client ID",
       "clientSecret": "Client secret",
       "saved": "Google is set up"
