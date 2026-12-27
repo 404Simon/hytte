@@ -3,11 +3,13 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{FromRef, Request};
-use axum::http::StatusCode;
-use axum::middleware::{Next, from_fn};
+use axum::http::header::CACHE_CONTROL;
+use axum::http::{HeaderValue, StatusCode};
+use axum::middleware::{Next, from_fn, map_response};
 use axum::response::{IntoResponse, Response};
 use sqlx::SqlitePool;
 use tower_http::compression::CompressionLayer;
+use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
 use utoipa::openapi::path::{ParameterBuilder, ParameterIn};
 use utoipa::openapi::schema::Type;
@@ -44,10 +46,14 @@ pub struct AppState {
 pub fn router(state: AppState, web_dir: &Path) -> Router {
     let api = Router::from(api())
         .fallback(async || StatusCode::NOT_FOUND)
-        .layer(from_fn(refuse_cross_site_writes));
+        .layer(from_fn(refuse_cross_site_writes))
+        .layer(SetResponseHeaderLayer::overriding(
+            CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        ));
     web::router(web_dir)
         .nest("/api/v1", api)
-        .layer(axum::middleware::map_response(web::set_headers))
+        .layer(map_response(web::secure))
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
         .with_state(state)

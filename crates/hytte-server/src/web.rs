@@ -6,6 +6,7 @@ use axum::http::header::{
     X_CONTENT_TYPE_OPTIONS,
 };
 use axum::http::{HeaderName, HeaderValue, Uri};
+use axum::middleware::map_response;
 use axum::response::Response;
 use tower_http::services::{ServeDir, ServeFile};
 
@@ -29,19 +30,23 @@ pub fn router<S: Clone + Send + Sync + 'static>(dir: &Path) -> Router<S> {
     Router::new()
         .nest_service("/assets", ServeDir::new(dir.join("assets")))
         .fallback_service(pages)
+        .layer(map_response(set_cache))
 }
 
-pub async fn set_headers(uri: Uri, mut response: Response) -> Response {
+async fn set_cache(uri: Uri, mut response: Response) -> Response {
     let hashed = uri.path().starts_with("/assets/") && response.status().is_success();
-    let cache = if uri.path().starts_with("/api/") {
-        "no-store"
-    } else if hashed {
+    let cache = if hashed {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"
     };
-    let headers = response.headers_mut();
-    headers.insert(CACHE_CONTROL, HeaderValue::from_static(cache));
-    headers.extend(SECURITY);
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static(cache));
+    response
+}
+
+pub async fn secure(mut response: Response) -> Response {
+    response.headers_mut().extend(SECURITY);
     response
 }
