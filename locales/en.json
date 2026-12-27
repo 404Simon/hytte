@@ -148,7 +148,22 @@
     "count": "Events found: {count}",
     "upcoming": "Upcoming",
     "past": "Past",
-    "more": "Show more"
+    "more": "Show more",
+    "filters": "Filters",
+    "clear": "Clear filters",
+    "calendars": "Calendars",
+    "from": "From",
+    "to": "To",
+    "person": "Person",
+    "anyone": "Anyone",
+    "answer": "My answer",
+    "anyAnswer": "Any answer",
+    "repetition": "Repetition",
+    "repetitions": {
+      "any": "All events",
+      "repeating": "Repeating only",
+      "single": "Single only"
+    }
   },
   "common": {
     "close": "Close",

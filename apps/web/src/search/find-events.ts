@@ -7,11 +7,15 @@ import {
   type Source,
   wordingOf,
 } from "../calendar/occurrences";
+import type { ProjectId } from "../api/schema";
 import type { CalendarEvent, Project } from "../copy/copy";
+import { answersByEmail } from "../event/people";
+import type { Member } from "../project/members";
 import type { Texts } from "../texts";
-import type { Day } from "../time/days";
+import { type Day, isDay } from "../time/days";
 import type { Moment } from "../time/moments";
 import { TextIndex } from "../wasm/hytte_wasm";
+import type { Filters } from "./filters";
 
 type WantedDate = Parameters<typeof closestOccurrence>[1];
 
@@ -22,6 +26,9 @@ interface Entry {
 
 interface Search {
   text: string;
+  filters: Filters;
+  ownEmail: string | undefined;
+  members: ReadonlyMap<ProjectId, Member[]>;
   now: Moment;
 }
 
@@ -47,8 +54,6 @@ export function createSearch(
       return [title, location, description, calendar.name, nameOf(project)].join("\n");
     }),
   );
-  const shown = shownCalendars(projects, () => true);
-
   const known = new Map<string, Occurrence | undefined>();
 
   function closestOf(source: Source, wanted: WantedDate): Occurrence | undefined {
@@ -57,31 +62,36 @@ export function createSearch(
     return known.get(key);
   }
 
-  function occurrencesOf(matches: Entry[], now: Moment): Occurrence[] {
+  function occurrencesOf(matches: Entry[], { filters: { from, to }, now }: Search): Occurrence[] {
     const series = matches.find(({ date }) => date === null);
-    const occurrences =
-      series === undefined
-        ? matches.map(({ source, date }) =>
-            date === null ? null : occurrenceOn(source, date, texts),
-          )
-        : [
-            closestOf(series.source, {
-              from: null,
-              to: null,
-              except: otherDates(series.source, matches),
-              now,
-            }),
-          ];
-    return occurrences.filter((occurrence) => occurrence != null);
+    if (series !== undefined) {
+      const except = otherDates(series.source, matches);
+      const closest = closestOf(series.source, { from, to, except, now });
+      return closest === undefined ? [] : [closest];
+    }
+    return matches
+      .map(({ source, date }) => (date === null ? undefined : occurrenceOn(source, date, texts)))
+      .filter((occurrence) => occurrence !== undefined)
+      .filter(
+        ({ firstDay, lastDay }) =>
+          (from === null || lastDay >= from) && (to === null || firstDay <= to),
+      );
   }
 
-  return ({ text, now }) => {
+  return (search) => {
+    const { text, filters, now } = search;
+    const { calendars } = filters;
     const matching = new Set(index.find(text));
+    const shown = shownCalendars(
+      projects,
+      ({ id }) => calendars.length === 0 || calendars.includes(id),
+    );
     const found = entries.filter(
-      ({ source }, position) => matching.has(position) && shown.has(source.calendar.id),
+      (entry, position) =>
+        matching.has(position) && shown.has(entry.source.calendar.id) && passes(entry, search),
     );
     const byStart = [...Map.groupBy(found, ({ source }) => source).values()]
-      .flatMap((matches) => occurrencesOf(matches, now))
+      .flatMap((matches) => occurrencesOf(matches, search))
       .toSorted((a, b) => a.start.localeCompare(b.start));
     const { upcoming = [], past = [] } = Object.groupBy(byStart, ({ end }) =>
       end > now ? "upcoming" : "past",
@@ -95,6 +105,19 @@ function otherDates({ event }: Source, matches: Entry[]): Day[] {
   return ownDates(event).filter((date) => !matching.has(date));
 }
 
-function ownDates({ exceptions }: CalendarEvent): Day[] {
-  return exceptions.map(({ date }) => date);
+function ownDates({ exceptions, answers, extras }: CalendarEvent): Day[] {
+  const dates = [...exceptions, ...answers, ...extras].map(({ date }) => date);
+  return [...new Set(dates.filter(isDay))];
+}
+
+function passes({ source, date }: Entry, { filters, ownEmail, members }: Search): boolean {
+  const { email, answer, repetition } = filters;
+  const repeating = source.event.schedule.repeat != null;
+  if (repetition !== "any" && repeating !== (repetition === "repeating")) return false;
+  if (email === null && answer === "any") return true;
+  const answers = answersByEmail(members.get(source.project.id) ?? [], { ...source, date });
+  return (
+    (email === null || answers.has(email)) &&
+    (answer === "any" || (ownEmail !== undefined && answers.get(ownEmail) === answer))
+  );
 }
