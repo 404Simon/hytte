@@ -24,6 +24,7 @@ struct Sidebar {
     project_order: Vec<ProjectId>,
     calendar_order: Vec<CalendarId>,
     hidden_projects: Vec<ProjectId>,
+    hidden_calendars: Vec<CalendarId>,
 }
 
 #[utoipa::path(get, path = "/sidebar", responses((status = 200, body = Sidebar)))]

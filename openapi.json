@@ -3477,10 +3477,17 @@
         "required": [
           "projectOrder",
           "calendarOrder",
-          "hiddenProjects"
+          "hiddenProjects",
+          "hiddenCalendars"
         ],
         "properties": {
           "calendarOrder": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarId"
+            }
+          },
+          "hiddenCalendars": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CalendarId"
