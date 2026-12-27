@@ -39,7 +39,7 @@ function MiniWeek({ week, shown }: { week: Day; shown: boolean }) {
   const { day, show } = useCalendar();
   const today = useToday();
   return (
-    <div className={clsx("grid grid-cols-7 rounded-full", shown && "bg-hover")}>
+    <div className={clsx("grid grid-cols-7 rounded-full", shown && "bg-ink/15")}>
       {weekFrom(week).map((date) => (
         <button
           key={date}
@@ -50,7 +50,7 @@ function MiniWeek({ week, shown }: { week: Day; shown: boolean }) {
           className={clsx(
             "aspect-square rounded-full tabular-nums",
             date === today && "bg-accent text-on-accent",
-            date !== today && (shown ? "text-ink hover:bg-lifted" : "hover:bg-hover"),
+            date !== today && (shown ? "text-ink hover:bg-ink/15" : "hover:bg-hover"),
             date !== today && !shown && (isSameMonth(date, day) ? "text-soft" : "text-faint"),
           )}
         >
