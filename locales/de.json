@@ -137,7 +137,18 @@
     },
     "weekNumber": "Woche {number}",
     "busy": "Beschäftigt",
-    "untitled": "Ohne Titel"
+    "untitled": "Ohne Titel",
+    "repeating": "Wiederholt sich"
+  },
+  "search": {
+    "title": "Suchen",
+    "field": "Termine suchen",
+    "hint": "Findet Titel, Orte, Notizen, Kalender und Projekte.",
+    "nothing": "Keine Termine gefunden",
+    "count": "Gefundene Termine: {count}",
+    "upcoming": "Kommende",
+    "past": "Vergangene",
+    "more": "Mehr anzeigen"
   },
   "common": {
     "close": "Schließen",

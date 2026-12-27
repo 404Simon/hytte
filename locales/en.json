@@ -137,7 +137,18 @@
     },
     "weekNumber": "Week {number}",
     "busy": "Busy",
-    "untitled": "Untitled"
+    "untitled": "Untitled",
+    "repeating": "Repeats"
+  },
+  "search": {
+    "title": "Search",
+    "field": "Search events",
+    "hint": "Finds titles, places, notes, calendars and projects.",
+    "nothing": "No events found",
+    "count": "Events found: {count}",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "more": "Show more"
   },
   "common": {
     "close": "Close",

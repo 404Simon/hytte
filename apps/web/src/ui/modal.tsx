@@ -33,6 +33,7 @@ export function Modal({ open, onClose, dock, className, style, children }: Props
         )}
         <Base.Popup
           ref={popup}
+          data-docked={docked || undefined}
           initialFocus={() => popup.current?.querySelector<HTMLElement>(FIRST) ?? popup.current}
           style={style}
           className={`overflow-auto outline-none ${className}`}

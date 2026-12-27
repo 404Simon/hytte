@@ -9,6 +9,7 @@ import { InboxLink } from "../inbox/inbox-link";
 import { CreateProject } from "../project/create-project";
 import { useProjectName } from "../project/use-project-name";
 import { useSortedProjects } from "../project/use-sorted-projects";
+import { SearchButton } from "../search/search-button";
 import { useTexts } from "../texts";
 import { Logo } from "../ui/logo";
 
@@ -21,9 +22,12 @@ export function Sidebar() {
   const name = useProjectName();
   return (
     <aside className="flex min-h-0 flex-col gap-6 px-4 py-4 max-desktop:hidden">
-      <Link to="/" className="self-start transition ease-out hover:brightness-110 active:scale-97">
-        <Logo />
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link to="/" className="transition ease-out hover:brightness-110 active:scale-97">
+          <Logo />
+        </Link>
+        <SearchButton className="grid size-10 place-items-center rounded-full text-soft hover:bg-hover" />
+      </div>
       <MiniMonth />
       <nav className="min-h-0 flex-1 space-y-4 overflow-auto">
         {projects.map((project) => (

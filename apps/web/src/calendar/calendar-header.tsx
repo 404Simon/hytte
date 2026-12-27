@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
 
 import { CreateButton } from "../event/create-button";
 import { Landscape } from "../landscape/landscape";
+import { SearchButton } from "../search/search-button";
 import { fill, useTexts } from "../texts";
 import { monthOf, weekNumber, yearOf } from "../time/days";
 import { useFormat } from "../time/format";
@@ -46,9 +47,12 @@ export function CalendarHeader() {
             <ChevronRight size={20} />
           </button>
         </div>
-        <Link to="/settings" aria-label={settings.title} className={`${PILL} ${ROUND} fold:hidden`}>
-          <UserRound size={20} />
-        </Link>
+        <div className="flex gap-2 fold:hidden">
+          <SearchButton className={`${PILL} ${ROUND}`} />
+          <Link to="/settings" aria-label={settings.title} className={`${PILL} ${ROUND}`}>
+            <UserRound size={20} />
+          </Link>
+        </div>
         <div className="flex gap-2 max-desktop:hidden">
           <nav className={`${PILL} p-[3px]`}>
             <ViewLinks
