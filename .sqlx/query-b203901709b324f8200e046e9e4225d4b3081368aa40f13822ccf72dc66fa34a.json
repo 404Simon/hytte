@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM sessions WHERE token_hash NOT IN (SELECT token_hash FROM active_sessions)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "b203901709b324f8200e046e9e4225d4b3081368aa40f13822ccf72dc66fa34a"
+}

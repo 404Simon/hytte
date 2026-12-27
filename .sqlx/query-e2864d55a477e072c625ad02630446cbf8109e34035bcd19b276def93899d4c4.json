@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT EXISTS(\n                 SELECT 1 FROM sessions\n                 WHERE token_hash = ? AND last_used_at > unixepoch('now', '-90 days')\n               ) AS \"exists: bool\"",
+  "query": "SELECT EXISTS(SELECT 1 FROM active_sessions WHERE token_hash = ?) AS \"exists: bool\"",
   "describe": {
     "columns": [
       {
@@ -17,5 +17,5 @@
       false
     ]
   },
-  "hash": "4ed350ec166aab605aabbe0f9543078515f334f857798b993ee8afb245509ba8"
+  "hash": "e2864d55a477e072c625ad02630446cbf8109e34035bcd19b276def93899d4c4"
 }

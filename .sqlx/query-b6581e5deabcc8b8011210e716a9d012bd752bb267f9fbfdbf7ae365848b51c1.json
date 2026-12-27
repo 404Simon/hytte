@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\", language AS \"language: Language\",\n                      last_used_at <= unixepoch('now', '-1 day') AS \"stale!: bool\"\n               FROM sessions JOIN users ON users.id = user_id\n               WHERE token_hash = ? AND last_used_at > unixepoch('now', '-90 days')",
+  "query": "SELECT id AS \"id: UserId\", email AS \"email: Email\", name AS \"name: Name\", role AS \"role: Role\", language AS \"language: Language\",\n                      last_used_at <= unixepoch('now', '-1 day') AS \"stale!: bool\"\n               FROM active_sessions JOIN users ON users.id = user_id WHERE token_hash = ?",
   "describe": {
     "columns": [
       {
@@ -77,5 +77,5 @@
       false
     ]
   },
-  "hash": "e6f4f918e69019477a70b04f1de4b6ba9226e260307d80dbfbd0e5a22dd36802"
+  "hash": "b6581e5deabcc8b8011210e716a9d012bd752bb267f9fbfdbf7ae365848b51c1"
 }

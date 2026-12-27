@@ -25,6 +25,9 @@ CREATE TABLE sessions (
 
 CREATE INDEX sessions_user_id ON sessions(user_id);
 
+CREATE VIEW active_sessions AS
+SELECT * FROM sessions WHERE last_used_at > unixepoch('now', '-90 days');
+
 CREATE TABLE push_devices (
   token_hash BLOB PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
   endpoint TEXT NOT NULL UNIQUE,

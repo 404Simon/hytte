@@ -43,10 +43,7 @@ impl Session {
 
     pub async fn is_active(&self, db: &SqlitePool) -> sqlx::Result<bool> {
         sqlx::query_scalar!(
-            r#"SELECT EXISTS(
-                 SELECT 1 FROM sessions
-                 WHERE token_hash = ? AND last_used_at > unixepoch('now', '-90 days')
-               ) AS "exists: bool""#,
+            r#"SELECT EXISTS(SELECT 1 FROM active_sessions WHERE token_hash = ?) AS "exists: bool""#,
             self.token_hash
         )
         .fetch_one(db)
@@ -65,8 +62,7 @@ impl FromRequestParts<AppState> for Session {
         let session = sqlx::query!(
             r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language",
                       last_used_at <= unixepoch('now', '-1 day') AS "stale!: bool"
-               FROM sessions JOIN users ON users.id = user_id
-               WHERE token_hash = ? AND last_used_at > unixepoch('now', '-90 days')"#,
+               FROM active_sessions JOIN users ON users.id = user_id WHERE token_hash = ?"#,
             token_hash
         )
         .fetch_optional(&state.db)
@@ -173,8 +169,44 @@ pub async fn create(db: &SqlitePool, user_id: UserId) -> anyhow::Result<String> 
 }
 
 pub async fn delete_expired(db: &SqlitePool) -> sqlx::Result<()> {
-    sqlx::query!("DELETE FROM sessions WHERE last_used_at <= unixepoch('now', '-90 days')")
-        .execute(db)
-        .await?;
+    sqlx::query!(
+        "DELETE FROM sessions WHERE token_hash NOT IN (SELECT token_hash FROM active_sessions)"
+    )
+    .execute(db)
+    .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn expired_sessions_are_deleted_with_their_push_devices() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::db::open(dir.path()).await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO users (id, email, name, password_hash, role, language)
+             VALUES (x'01', 'ada@example.org', 'Ada', '', 'admin', 'en');
+             INSERT INTO sessions (token_hash, user_id, last_used_at) VALUES
+               (x'02', x'01', unixepoch('now', '-89 days')),
+               (x'03', x'01', unixepoch('now', '-90 days'));
+             INSERT INTO push_devices (token_hash, endpoint, public_key, secret, zone) VALUES
+               (x'02', 'https://push.example/kept', x'', x'', 'UTC'),
+               (x'03', 'https://push.example/expired', x'', x'', 'UTC');",
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+
+        delete_expired(&db).await.unwrap();
+
+        let left: Vec<Vec<u8>> = sqlx::query_scalar(
+            "SELECT token_hash FROM sessions UNION ALL SELECT token_hash FROM push_devices",
+        )
+        .fetch_all(&db)
+        .await
+        .unwrap();
+        assert_eq!(left, [[2], [2]]);
+    }
 }
