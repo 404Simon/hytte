@@ -6,6 +6,7 @@ use super::EventId;
 use super::answers::GivenAnswer;
 use super::audience::Audience;
 use super::exceptions::EventException;
+use super::extras::Extras;
 use super::text::{Description, Location, Title};
 use utoipa::ToSchema;
 
@@ -30,6 +31,8 @@ pub struct SyncedEvent {
     audience: types::Json<Audience>,
     #[schema(value_type = Vec<GivenAnswer>)]
     answers: types::Json<Vec<GivenAnswer>>,
+    #[schema(value_type = Vec<Extras>)]
+    extras: types::Json<Vec<Extras>>,
     #[schema(value_type = Option<Reminders>)]
     reminders: Option<types::Json<Reminders>>,
     locked: bool,
@@ -57,6 +60,10 @@ pub async fn changed_since(
                     FROM event_answers JOIN project_members USING (user_id)
                     WHERE event_id = live_events.id AND project_id = live_events.project_id
                   ) AS "answers!: types::Json<Vec<GivenAnswer>>",
+                  coalesce((
+                    SELECT content -> '$.extras' FROM imported_events
+                    WHERE event_id = live_events.id
+                  ), '[]') AS "extras!: types::Json<Vec<Extras>>",
                   (
                     SELECT reminders FROM event_reminders
                     WHERE event_id = live_events.id AND user_id = ?

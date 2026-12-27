@@ -7,7 +7,7 @@ use sqlx::SqliteConnection;
 use crate::calendars::{Access, CalendarId, SubscriptionId};
 use crate::changes::Change;
 use crate::events::{
-    Answer, Changes, Description, EventException, ImportedEvent, Location, Title, import,
+    Answer, Changes, Description, EventException, Extras, ImportedEvent, Location, Title, import,
 };
 use crate::projects::ProjectId;
 use crate::users::UserId;
@@ -21,6 +21,7 @@ pub struct SourceEvent {
     pub private: bool,
     pub locked: bool,
     pub answers: Option<BTreeMap<String, Answer>>,
+    pub extras: Vec<Extras>,
 }
 
 pub struct Link {
@@ -95,6 +96,11 @@ impl Link {
             schedule: event.schedule.clone(),
             exceptions: exceptions.collect(),
             answers: event.answers.clone().filter(|_| !hidden),
+            extras: if self.personal && !hidden {
+                event.extras.clone()
+            } else {
+                Vec::new()
+            },
             locked: hidden || event.locked,
         })
     }

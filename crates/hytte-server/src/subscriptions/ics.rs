@@ -221,6 +221,7 @@ impl From<Event> for SourceEvent {
             private: false,
             locked: false,
             answers: None,
+            extras: Vec::new(),
         }
     }
 }

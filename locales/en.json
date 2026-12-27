@@ -151,6 +151,16 @@
   },
   "event": {
     "guests": "Who’s coming",
+    "join": "Join video call",
+    "moreCalls": "More ways to join",
+    "code": "Code {code}",
+    "organizer": "Organized by {name}",
+    "creator": "Created by {name}",
+    "optional": "Optional",
+    "companions": "Brings {count} more",
+    "private": "Private",
+    "free": "Shown as free",
+    "openInGoogle": "Open in Google Calendar",
     "answers": {
       "yes": "I’m in",
       "maybe": "Maybe",

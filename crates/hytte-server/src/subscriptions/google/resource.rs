@@ -5,9 +5,10 @@ use hytte_ics::{Details, Exception, read_recurrence};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use url::Url;
 
 use super::super::source::SourceEvent;
-use crate::events::{Answer, Changes, ImportedEvent};
+use crate::events::{Answer, Attachment, Call, CallKind, Changes, Extras, Guest, ImportedEvent};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -25,7 +26,12 @@ pub struct Resource {
     transparency: String,
     visibility: String,
     attendees: Vec<Attendee>,
-    organizer: Organizer,
+    organizer: Person,
+    creator: Person,
+    html_link: String,
+    hangout_link: String,
+    conference_data: Conference,
+    attachments: Vec<File>,
     guests_can_modify: bool,
     locked: bool,
     event_type: String,
@@ -50,14 +56,48 @@ struct Attendee {
     #[serde(rename = "self")]
     is_self: bool,
     email: String,
+    display_name: Option<String>,
+    resource: bool,
+    optional: bool,
+    additional_guests: u32,
+    comment: String,
     response_status: String,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Organizer {
+#[serde(rename_all = "camelCase", default)]
+struct Person {
     #[serde(rename = "self")]
     is_self: bool,
+    email: String,
+    display_name: Option<String>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Conference {
+    entry_points: Vec<EntryPoint>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct EntryPoint {
+    #[serde(rename = "entryPointType")]
+    kind: String,
+    uri: String,
+    label: Option<String>,
+    pin: Option<String>,
+    passcode: Option<String>,
+    password: Option<String>,
+    access_code: Option<String>,
+    meeting_code: Option<String>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct File {
+    file_url: String,
+    title: String,
 }
 
 struct Invitation {
@@ -126,6 +166,7 @@ fn read(event: Resource, changed: &[Resource], zone: &Zone) -> Result<SourceEven
             .map(|answer| (String::new(), answer))
             .collect::<BTreeMap<_, _>>()
     });
+    let mut extras = vec![event.extras(None)];
     for occurrence in changed {
         let Some(date) = occurrence.original_day(schedule.span(), zone) else {
             continue;
@@ -145,6 +186,7 @@ fn read(event: Resource, changed: &[Resource], zone: &Zone) -> Result<SourceEven
         {
             answers.insert(date.to_string(), answer);
         }
+        extras.push(occurrence.extras(Some(date)));
         let details = occurrence.details();
         let Ok(span) = occurrence.span(zone) else {
             continue;
@@ -160,9 +202,9 @@ fn read(event: Resource, changed: &[Resource], zone: &Zone) -> Result<SourceEven
     let is_invitation = answers.is_some();
     Ok(SourceEvent {
         details: event.details(),
-        busy: event.transparency != "transparent"
+        busy: !event.is_free()
             && answers.as_ref().and_then(|answers| answers.get("")) != Some(&Answer::No),
-        private: ["private", "confidential"].contains(&event.visibility.as_str()),
+        private: event.is_private(),
         locked: event.locked
             || has_other_dates
             || !["", "default"].contains(&event.event_type.as_str())
@@ -171,6 +213,7 @@ fn read(event: Resource, changed: &[Resource], zone: &Zone) -> Result<SourceEven
         schedule,
         exceptions,
         answers,
+        extras,
     })
 }
 
@@ -200,13 +243,55 @@ impl Resource {
         if self.organizer.is_self {
             return None;
         }
-        let answer = match me.response_status.as_str() {
-            "accepted" => Some(Answer::Yes),
-            "declined" => Some(Answer::No),
-            "tentative" => Some(Answer::Maybe),
-            _ => None,
-        };
-        Some(Invitation { answer })
+        Some(Invitation {
+            answer: me.answer(),
+        })
+    }
+
+    fn is_private(&self) -> bool {
+        ["private", "confidential"].contains(&self.visibility.as_str())
+    }
+
+    fn is_free(&self) -> bool {
+        self.transparency == "transparent"
+    }
+
+    fn extras(&self, date: Option<Date>) -> Extras {
+        let (rooms, people): (Vec<_>, Vec<_>) = self
+            .attendees
+            .iter()
+            .filter(|attendee| !attendee.is_self)
+            .partition(|attendee| attendee.resource);
+        let creator = Some(&self.creator).filter(|person| person.email != self.organizer.email);
+        Extras {
+            date,
+            url: web_link(&self.html_link),
+            organizer: self.organizer.other_name(),
+            creator: creator.and_then(Person::other_name),
+            guests: people.into_iter().map(Attendee::guest).collect(),
+            rooms: rooms.into_iter().map(Attendee::name_or_email).collect(),
+            calls: self.calls(),
+            attachments: self.attachments.iter().filter_map(File::read).collect(),
+            private: self.is_private(),
+            free: self.is_free(),
+        }
+    }
+
+    fn calls(&self) -> Vec<Call> {
+        let entry_points = &self.conference_data.entry_points;
+        let calls: Vec<_> = entry_points.iter().filter_map(EntryPoint::read).collect();
+        if !calls.is_empty() {
+            return calls;
+        }
+        web_link(&self.hangout_link)
+            .map(|url| Call {
+                kind: CallKind::Video,
+                url,
+                label: None,
+                code: None,
+            })
+            .into_iter()
+            .collect()
     }
 
     fn span(&self, zone: &Zone) -> Result<Span, Unreadable> {
@@ -238,6 +323,85 @@ impl Resource {
     }
 }
 
+fn web_link(text: &str) -> Option<Url> {
+    let url: Url = text.parse().ok()?;
+    ["http", "https"].contains(&url.scheme()).then_some(url)
+}
+
+impl Person {
+    fn other_name(&self) -> Option<String> {
+        if self.is_self || self.email.is_empty() {
+            return None;
+        }
+        Some(self.display_name.as_ref().unwrap_or(&self.email).clone())
+    }
+}
+
+impl EntryPoint {
+    fn read(&self) -> Option<Call> {
+        let (kind, url) = match self.kind.as_str() {
+            "video" => (CallKind::Video, web_link(&self.uri)?),
+            "more" => (CallKind::More, web_link(&self.uri)?),
+            "phone" => {
+                let url: Url = self.uri.parse().ok()?;
+                (
+                    CallKind::Phone,
+                    Some(url).filter(|url| url.scheme() == "tel")?,
+                )
+            }
+            _ => return None,
+        };
+        let code = [
+            &self.pin,
+            &self.passcode,
+            &self.password,
+            &self.access_code,
+            &self.meeting_code,
+        ];
+        Some(Call {
+            kind,
+            url,
+            label: self.label.clone(),
+            code: code.into_iter().flatten().next().cloned(),
+        })
+    }
+}
+
+impl File {
+    fn read(&self) -> Option<Attachment> {
+        Some(Attachment {
+            url: web_link(&self.file_url)?,
+            title: self.title.clone(),
+        })
+    }
+}
+
+impl Attendee {
+    fn guest(&self) -> Guest {
+        Guest {
+            email: self.email.clone(),
+            name: self.display_name.clone(),
+            answer: self.answer(),
+            optional: self.optional,
+            companions: self.additional_guests,
+            comment: self.comment.clone(),
+        }
+    }
+
+    fn name_or_email(&self) -> String {
+        self.display_name.as_ref().unwrap_or(&self.email).clone()
+    }
+
+    fn answer(&self) -> Option<Answer> {
+        match self.response_status.as_str() {
+            "accepted" => Some(Answer::Yes),
+            "declined" => Some(Answer::No),
+            "tentative" => Some(Answer::Maybe),
+            _ => None,
+        }
+    }
+}
+
 impl Point {
     fn moment(&self, calendar_zone: &Zone) -> Option<Moment> {
         match self {
@@ -265,10 +429,17 @@ fn utc() -> Zone {
     "UTC".parse().expect("UTC is a time zone")
 }
 
+fn target(tag: &str) -> Option<&str> {
+    let (_, after) = tag.split_once("href=\"")?;
+    let (url, _) = after.split_once('"')?;
+    url.starts_with("http").then_some(url)
+}
+
 fn plain_text(html: &str) -> String {
     let mut text = String::new();
     let mut rest = html;
     let mut has_tags = false;
+    let mut link = None;
     while let Some(start) = rest.find('<') {
         let (before, tag) = rest.split_at(start);
         text.push_str(before);
@@ -282,6 +453,15 @@ fn plain_text(html: &str) -> String {
                     .any(|line_end| name.starts_with(line_end))
                 {
                     text.push('\n');
+                }
+                if name.starts_with("<a ") {
+                    link = target(tag.get(..end).unwrap_or_default()).map(|url| (url, text.len()));
+                }
+                if name.starts_with("</a")
+                    && let Some((url, start)) = link.take()
+                    && !text.get(start..).unwrap_or_default().contains(url)
+                {
+                    text = format!("{text} ({url})");
                 }
                 rest = tag.get(end + 1..).unwrap_or_default();
             }

@@ -57,8 +57,15 @@ test("an invitation from Google is answered in the inbox", async ({ page }) => {
     summary: "Dinner",
     start: at("19:00"),
     end: at("22:00"),
-    organizer: { email: "oskar@example.org" },
-    attendees: [{ email, self: true, responseStatus: "needsAction" }],
+    organizer: { email: "oskar@example.org", displayName: "Oskar" },
+    description: "See https://example.org/menu.",
+    htmlLink: "https://calendar.google.com/event?eid=1",
+    hangoutLink: "https://meet.google.com/abc",
+    attendees: [
+      { email, self: true, responseStatus: "needsAction" },
+      { email: "oskar@example.org", displayName: "Oskar", responseStatus: "accepted" },
+      { email: "mira@example.org", responseStatus: "declined" },
+    ],
   });
   await openBand(page);
   await showPrivateCalendar(page, email);
@@ -72,6 +79,20 @@ test("an invitation from Google is answered in the inbox", async ({ page }) => {
   await page.goto("/?view=agenda");
   await eventOn(page, TUESDAY, "Dinner").click();
   const event = page.getByRole("dialog", { name: "Dinner" });
+  await expect(event.getByRole("listitem").filter({ hasText: "Oskar" })).toContainText([
+    "Coming",
+    "Organized by Oskar",
+  ]);
+  for (const [name, url] of [
+    ["Join video call", "https://meet.google.com/abc"],
+    ["https://example.org/menu", "https://example.org/menu"],
+    ["Open in Google Calendar", "https://calendar.google.com/event?eid=1"],
+  ] as const) {
+    await expect(event.getByRole("link", { name })).toHaveAttribute("href", url);
+  }
+  await expect(event.getByRole("listitem").filter({ hasText: "mira@example.org" })).toContainText(
+    "Not coming",
+  );
   await expect(event.getByRole("button", { name: "I’m in", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -123,4 +144,28 @@ test("disconnecting an account removes its calendars", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Subscribed calendars" })).not.toContainText(
     "Private",
   );
+});
+
+test("calendars switch at once while Google is slow", async ({ page }) => {
+  await openBand(page);
+  await connect(page, uniqueEmail("nina"));
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/google/accounts/*/calendars", async (route) => {
+    if (route.request().method() === "POST") await answer.promise;
+    await route.continue();
+  });
+  const calendars = ["Private", "Team", "Holidays"].map((name) =>
+    page.getByRole("checkbox", { name }),
+  );
+  for (const calendar of calendars) {
+    await calendar.press("Space");
+    await expect(calendar).toBeChecked();
+  }
+  const [first, ...others] = calendars;
+  await first?.press("Space");
+  answer.resolve();
+  const subscriptions = page.getByRole("region", { name: "Subscribed calendars" });
+  await page.keyboard.press("Escape");
+  await expect(subscriptions.getByRole("listitem")).toHaveCount(others.length);
+  await expect(subscriptions.getByRole("button", { name: "Private" })).toBeHidden();
 });
