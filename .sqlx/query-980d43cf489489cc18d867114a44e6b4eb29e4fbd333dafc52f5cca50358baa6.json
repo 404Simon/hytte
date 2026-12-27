@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM subscriptions WHERE user_id = ?\n           AND id IN (SELECT subscription_id FROM google_calendars WHERE account_id = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "980d43cf489489cc18d867114a44e6b4eb29e4fbd333dafc52f5cca50358baa6"
+}

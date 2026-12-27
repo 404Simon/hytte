@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM google_logins WHERE expires_at <= unixepoch()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "bf43b3ac9c4cc667d7c7c37dcb839e8487a3b09896e7897b57d4a819cdaddbf1"
+}

@@ -80,14 +80,67 @@ CREATE TABLE subscriptions (
   user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   color TEXT NOT NULL,
-  address TEXT NOT NULL,
-  zone TEXT NOT NULL,
-  content TEXT NOT NULL,
   loaded_at INTEGER NOT NULL DEFAULT (unixepoch()),
   failed INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1))
 ) STRICT;
 
 CREATE INDEX subscriptions_user_id ON subscriptions(user_id);
+
+CREATE TABLE ics_files (
+  subscription_id BLOB PRIMARY KEY REFERENCES subscriptions(id) ON DELETE CASCADE,
+  address TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  content TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE google_client (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  client_id TEXT NOT NULL,
+  client_secret BLOB NOT NULL
+) STRICT;
+
+CREATE TABLE google_logins (
+  state_hash BLOB PRIMARY KEY,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  redirect_uri TEXT NOT NULL,
+  verifier TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX google_logins_user_id ON google_logins(user_id);
+
+CREATE TABLE google_accounts (
+  id BLOB PRIMARY KEY,
+  user_id BLOB NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  google_id TEXT NOT NULL,
+  email TEXT NOT NULL,
+  refresh_token BLOB NOT NULL,
+  expired INTEGER NOT NULL DEFAULT 0 CHECK (expired IN (0, 1)),
+  UNIQUE (user_id, google_id)
+) STRICT;
+
+CREATE TABLE google_calendars (
+  subscription_id BLOB PRIMARY KEY REFERENCES subscriptions(id) ON DELETE CASCADE,
+  account_id BLOB NOT NULL REFERENCES google_accounts(id) ON DELETE CASCADE,
+  calendar_id TEXT NOT NULL,
+  editable INTEGER NOT NULL CHECK (editable IN (0, 1)),
+  zone TEXT NOT NULL,
+  sync_token TEXT NOT NULL,
+  UNIQUE (account_id, calendar_id)
+) STRICT;
+
+CREATE TABLE google_events (
+  subscription_id BLOB NOT NULL REFERENCES google_calendars(subscription_id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  resource TEXT NOT NULL,
+  PRIMARY KEY (subscription_id, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE unsent_removals (
+  subscription_id BLOB NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  PRIMARY KEY (subscription_id, source)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE calendars (
   id BLOB PRIMARY KEY,
@@ -95,7 +148,7 @@ CREATE TABLE calendars (
   name TEXT NOT NULL,
   color TEXT NOT NULL,
   subscription_id BLOB REFERENCES subscriptions(id) ON DELETE CASCADE,
-  access TEXT CHECK (access IN ('busy', 'details')),
+  access TEXT CHECK (access IN ('busy', 'details', 'edit')),
   deleted_at INTEGER,
   UNIQUE (project_id, subscription_id),
   CHECK ((subscription_id IS NULL) = (access IS NULL))
@@ -147,8 +200,12 @@ CREATE INDEX events_created_by ON events(created_by);
 CREATE TABLE imported_events (
   event_id BLOB PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
   source TEXT NOT NULL,
-  digest BLOB NOT NULL
+  content TEXT,
+  locked INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1)),
+  unsent INTEGER NOT NULL DEFAULT 0
 ) STRICT;
+
+CREATE INDEX imported_events_unsent ON imported_events(event_id) WHERE unsent > 0;
 
 CREATE TABLE event_exceptions (
   event_id BLOB NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -209,7 +266,10 @@ CREATE INDEX news_caused_by ON news(caused_by);
 CREATE VIEW live_calendars AS SELECT * FROM calendars WHERE deleted_at IS NULL;
 
 CREATE VIEW live_events AS
-SELECT events.*, project_id, subscription_id FROM events JOIN live_calendars ON live_calendars.id = calendar_id
+SELECT events.*, project_id, access, coalesce(locked, 0) AS locked
+FROM events
+JOIN live_calendars ON live_calendars.id = calendar_id
+LEFT JOIN imported_events ON event_id = events.id
 WHERE events.deleted_at IS NULL;
 
 CREATE VIEW audiences AS

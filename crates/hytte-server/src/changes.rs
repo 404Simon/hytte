@@ -31,6 +31,10 @@ impl Change {
         }
     }
 
+    pub const fn item_id(self) -> Uuid {
+        self.item_id
+    }
+
     async fn record(self, db: &mut SqliteConnection) -> sqlx::Result<()> {
         let revision = sqlx::query_scalar!(
             "UPDATE projects SET revision = revision + 1 WHERE id = ? RETURNING revision",

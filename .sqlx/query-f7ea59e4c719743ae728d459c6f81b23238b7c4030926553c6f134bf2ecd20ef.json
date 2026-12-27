@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT project_id AS \"project_id: ProjectId\"\n           FROM calendars JOIN google_calendars USING (subscription_id)\n           JOIN google_accounts ON google_accounts.id = account_id\n           WHERE account_id = ? AND user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "project_id: ProjectId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "project_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f7ea59e4c719743ae728d459c6f81b23238b7c4030926553c6f134bf2ecd20ef"
+}

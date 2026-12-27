@@ -32,6 +32,7 @@ pub struct SyncedEvent {
     answers: types::Json<Vec<GivenAnswer>>,
     #[schema(value_type = Option<Reminders>)]
     reminders: Option<types::Json<Reminders>>,
+    locked: bool,
 }
 
 pub async fn changed_since(
@@ -59,7 +60,8 @@ pub async fn changed_since(
                   (
                     SELECT reminders FROM event_reminders
                     WHERE event_id = live_events.id AND user_id = ?
-                  ) AS "reminders: types::Json<Reminders>"
+                  ) AS "reminders: types::Json<Reminders>",
+                  locked AS "locked!: bool"
            FROM live_events
            JOIN item_revisions ON item_id = id AND item_revisions.project_id = live_events.project_id
            JOIN exceptions_by_event ON event_id = id

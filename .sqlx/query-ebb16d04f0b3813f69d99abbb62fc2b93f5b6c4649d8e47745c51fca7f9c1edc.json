@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO event_participants (event_id, date, user_id) VALUES (?, '', ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ebb16d04f0b3813f69d99abbb62fc2b93f5b6c4649d8e47745c51fca7f9c1edc"
+}

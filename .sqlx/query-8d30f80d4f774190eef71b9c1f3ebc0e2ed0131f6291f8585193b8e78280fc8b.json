@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO ics_files (subscription_id, address, zone, content) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "8d30f80d4f774190eef71b9c1f3ebc0e2ed0131f6291f8585193b8e78280fc8b"
+}

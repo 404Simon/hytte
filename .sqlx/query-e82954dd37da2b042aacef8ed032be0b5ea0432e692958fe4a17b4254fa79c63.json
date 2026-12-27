@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT zone FROM google_calendars WHERE subscription_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "zone",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "google_calendars",
+            "name": "zone"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e82954dd37da2b042aacef8ed032be0b5ea0432e692958fe4a17b4254fa79c63"
+}

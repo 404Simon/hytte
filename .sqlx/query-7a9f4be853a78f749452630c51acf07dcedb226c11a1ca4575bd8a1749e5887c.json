@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT date, answer AS \"answer: Answer\" FROM event_answers\n                   WHERE event_id = ? AND user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "date",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_answers",
+            "name": "date"
+          }
+        }
+      },
+      {
+        "name": "answer: Answer",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_answers",
+            "name": "answer"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "7a9f4be853a78f749452630c51acf07dcedb226c11a1ca4575bd8a1749e5887c"
+}

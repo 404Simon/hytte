@@ -1,10 +1,11 @@
 mod download;
-mod refresh;
+mod google;
+mod ics;
+mod source;
 
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use hytte_core::Zone;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool, types};
 use utoipa::ToSchema;
@@ -14,8 +15,9 @@ use uuid::Uuid;
 
 use self::download::Address;
 pub use self::download::Downloader;
-pub use self::refresh::refresh_hourly;
-use self::refresh::{Link, LoadError, fill, parse};
+pub use self::google::{Endpoints, Google, sync as sync_google};
+pub use self::ics::refresh_hourly;
+use self::source::{Link, SourceEvent, fill};
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::calendars::{Access, CalendarId, Color, SubscriptionId};
@@ -23,13 +25,15 @@ use crate::changes::{Change, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::{ProjectId, ProjectRole, require_role};
-use crate::users::{Name, UserId};
+use crate::users::{Email, Name, User, UserId};
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
-        .routes(routes!(list, create))
+        .routes(routes!(list))
         .routes(routes!(replace, remove))
         .routes(routes!(link, unlink))
+        .merge(ics::router())
+        .merge(google::router())
 }
 
 #[derive(Serialize, ToSchema)]
@@ -38,7 +42,8 @@ struct Subscription {
     id: SubscriptionId,
     name: Name,
     color: Color,
-    address: Address,
+    #[schema(value_type = Source)]
+    source: types::Json<Source>,
     loaded_at: i64,
     failed: bool,
     #[schema(value_type = Vec<LinkedProject>)]
@@ -53,12 +58,11 @@ struct LinkedProject {
     access: Access,
 }
 
-#[derive(Deserialize, ToSchema)]
-struct CreateSubscription {
-    name: Name,
-    color: Color,
-    address: Address,
-    zone: Zone,
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum Source {
+    Address { address: Address },
+    Google { email: Email, editable: bool },
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -72,19 +76,6 @@ struct LinkDetails {
     access: Access,
 }
 
-impl From<LoadError> for ApiError {
-    fn from(error: LoadError) -> Self {
-        match error {
-            LoadError::Download(error) => {
-                tracing::warn!("load a calendar address: {error}");
-                Self::AddressUnreachable
-            }
-            LoadError::NotACalendar(_) => Self::NotACalendar,
-            LoadError::Internal(error) => Self::Internal(error),
-        }
-    }
-}
-
 #[utoipa::path(get, path = "/subscriptions", responses((status = 200, body = Vec<Subscription>)))]
 async fn list(
     session: Session,
@@ -93,7 +84,21 @@ async fn list(
     let subscriptions = sqlx::query_as!(
         Subscription,
         r#"SELECT id AS "id: SubscriptionId", name AS "name: Name", color AS "color: Color",
-                  address AS "address: Address", loaded_at, failed AS "failed: bool",
+                  loaded_at, failed AS "failed: bool",
+                  coalesce(
+                    (
+                      SELECT json_object('kind', 'address', 'address', address)
+                      FROM ics_files WHERE subscription_id = subscriptions.id
+                    ),
+                    (
+                      SELECT json_object(
+                        'kind', 'google', 'email', email,
+                        'editable', json(iif(editable, 'true', 'false'))
+                      )
+                      FROM google_calendars JOIN google_accounts ON google_accounts.id = account_id
+                      WHERE subscription_id = subscriptions.id
+                    )
+                  ) AS "source!: types::Json<Source>",
                   (
                     SELECT json_group_array(json_object(
                       'project_id', lower(hex(project_id)), 'access', access
@@ -106,59 +111,6 @@ async fn list(
     .fetch_all(&db)
     .await?;
     Ok(Json(subscriptions))
-}
-
-#[utoipa::path(
-    post,
-    path = "/subscriptions",
-    request_body = CreateSubscription,
-    responses((status = 204)),
-)]
-async fn create(
-    session: Session,
-    State(db): State<SqlitePool>,
-    State(live): State<Live>,
-    State(downloader): State<Downloader>,
-    Json(details): Json<CreateSubscription>,
-) -> Result<StatusCode, ApiError> {
-    let CreateSubscription {
-        name,
-        color,
-        address,
-        zone,
-    } = details;
-    let zone = String::from(zone);
-    let content = downloader
-        .download(&address)
-        .await
-        .map_err(LoadError::from)?;
-    let events = parse(content.clone(), &zone).await?;
-    let id = SubscriptionId(Uuid::now_v7());
-    let mut tx = begin_write(&db).await?;
-    sqlx::query!(
-        "INSERT INTO subscriptions (id, user_id, name, color, address, zone, content)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
-        id,
-        session.user.id,
-        name,
-        color,
-        address,
-        zone,
-        content
-    )
-    .execute(&mut *tx)
-    .await?;
-    let project_id = sqlx::query_scalar!(
-        r#"SELECT id AS "id: ProjectId" FROM projects WHERE personal_of = ?"#,
-        session.user.id
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    let link = save_link(&mut tx, id, project_id, Access::Details).await?;
-    let mut changes = fill(&mut tx, &link, &events).await?;
-    changes.push(Change::updated(project_id, link.calendar_id));
-    live.commit(tx, &changes).await?;
-    Ok(StatusCode::NO_CONTENT)
 }
 
 #[utoipa::path(
@@ -240,19 +192,17 @@ async fn link(
     Path((id, project_id)): Path<(SubscriptionId, ProjectId)>,
     Json(LinkDetails { access }): Json<LinkDetails>,
 ) -> Result<StatusCode, ApiError> {
-    let subscription = sqlx::query!(
-        "SELECT content, zone FROM subscriptions WHERE id = ? AND user_id = ?",
-        id,
-        session.user.id
-    )
-    .fetch_optional(&db)
-    .await?
-    .ok_or(ApiError::NotFound)?;
-    let events = parse(subscription.content, &subscription.zone).await?;
     let mut tx = begin_write(&db).await?;
     require_subscription(&mut tx, id, session.user.id).await?;
     require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
+    if access == Access::Edit && !google::is_editable(&mut tx, id).await? {
+        return Err(ApiError::Forbidden);
+    }
     let link = save_link(&mut tx, id, project_id, access).await?;
+    let events = match ics::events(&mut tx, id).await? {
+        Some(events) => events,
+        None => google::events(&mut tx, id).await?,
+    };
     let mut changes = fill(&mut tx, &link, &events).await?;
     changes.push(Change::updated(project_id, link.calendar_id));
     live.commit(tx, &changes).await?;
@@ -328,11 +278,45 @@ async fn save_link(
         access,
         id
     )
-    .fetch_one(db)
+    .fetch_one(&mut *db)
     .await?;
-    Ok(Link {
-        project_id,
-        calendar_id,
-        access,
-    })
+    Link::load(db, calendar_id).await
+}
+
+async fn create(
+    db: &mut SqliteConnection,
+    user: &User,
+    name: &Name,
+    color: &Color,
+) -> sqlx::Result<SubscriptionId> {
+    let id = SubscriptionId(Uuid::now_v7());
+    sqlx::query!(
+        "INSERT INTO subscriptions (id, user_id, name, color) VALUES (?, ?, ?, ?)",
+        id,
+        user.id,
+        name,
+        color
+    )
+    .execute(db)
+    .await?;
+    Ok(id)
+}
+
+async fn show_in_personal_project(
+    db: &mut SqliteConnection,
+    id: SubscriptionId,
+    user: &User,
+    access: Access,
+    events: &[SourceEvent],
+) -> anyhow::Result<Vec<Change>> {
+    let project_id = sqlx::query_scalar!(
+        r#"SELECT id AS "id: ProjectId" FROM projects WHERE personal_of = ?"#,
+        user.id
+    )
+    .fetch_one(&mut *db)
+    .await?;
+    let link = save_link(db, id, project_id, access).await?;
+    let mut changes = fill(db, &link, events).await?;
+    changes.push(Change::updated(project_id, link.calendar_id));
+    Ok(changes)
 }

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT resource AS \"resource: types::Json<Resource>\" FROM google_events\n               WHERE subscription_id = ? AND id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "resource: types::Json<Resource>",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "google_events",
+            "name": "resource"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e3533b66158316d49e8babbad92a8eded78a7ac2a6dbce3c4c0aa4a96de0466a"
+}

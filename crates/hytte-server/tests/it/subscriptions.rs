@@ -1,10 +1,10 @@
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::band::Band;
+use crate::band::{Band, eventually};
 use crate::feed::Feed;
 
 const LECTURE: &str = "BEGIN:VEVENT\r
@@ -44,25 +44,6 @@ impl Band {
             .status()
     }
 
-    fn subscriptions(&self, token: &str) -> Vec<Value> {
-        self.get("/subscriptions", token)
-    }
-
-    fn get<T: serde::de::DeserializeOwned>(&self, path: &str, token: &str) -> T {
-        self.send(Method::GET, path, token, &Value::Null)
-            .json()
-            .unwrap()
-    }
-
-    fn personal(&self, token: &str) -> String {
-        let projects: Vec<Value> = self.get("/projects", token);
-        let personal = projects
-            .iter()
-            .find(|project| project["kind"] == "personal")
-            .unwrap();
-        format!("/projects/{}", personal["id"].as_str().unwrap())
-    }
-
     fn subscribed(&self, address: &str) -> String {
         assert_eq!(self.subscribe(&self.owner, address), StatusCode::NO_CONTENT);
         let subscriptions = self.subscriptions(&self.owner);
@@ -70,38 +51,6 @@ impl Band {
             "/subscriptions/{}",
             subscriptions[0]["id"].as_str().unwrap()
         )
-    }
-
-    fn link(&self, token: &str, subscription: &str, access: &str) -> StatusCode {
-        let path = format!("{subscription}{}", self.path);
-        self.send(Method::PUT, &path, token, &json!({ "access": access }))
-            .status()
-    }
-
-    fn copy_of(&self, project: &str, token: &str) -> Value {
-        self.get(&format!("{project}/changes"), token)
-    }
-
-    fn titles(&self, project: &str, token: &str) -> Vec<String> {
-        let mut titles: Vec<_> = self.copy_of(project, token)["events"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|event| event["title"].as_str().unwrap().to_owned())
-            .collect();
-        titles.sort();
-        titles
-    }
-}
-
-fn eventually(mut check: impl FnMut() -> bool) {
-    let start = Instant::now();
-    while !check() {
-        assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "it never happens"
-        );
-        sleep(Duration::from_millis(20));
     }
 }
 
@@ -116,7 +65,10 @@ fn a_subscription_appears_in_the_personal_project() {
     let [subscription] = subscriptions.as_slice() else {
         panic!("{subscriptions:?}")
     };
-    assert_eq!(subscription["address"], feed.address());
+    assert_eq!(
+        subscription["source"],
+        json!({ "kind": "address", "address": feed.address() })
+    );
     assert_eq!(subscription["failed"], false);
     assert_eq!(
         subscription["links"],

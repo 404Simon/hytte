@@ -11,7 +11,7 @@ use crate::error::ApiError;
 use crate::projects::ProjectId;
 use crate::users::UserId;
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Audience {
     #[default]

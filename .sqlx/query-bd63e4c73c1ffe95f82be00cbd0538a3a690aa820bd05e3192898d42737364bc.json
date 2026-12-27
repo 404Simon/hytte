@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO event_answers (event_id, user_id, date, answer) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "bd63e4c73c1ffe95f82be00cbd0538a3a690aa820bd05e3192898d42737364bc"
+}

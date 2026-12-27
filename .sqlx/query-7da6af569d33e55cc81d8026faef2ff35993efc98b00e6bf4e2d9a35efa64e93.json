@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE google_accounts SET expired = 1 WHERE id = ? AND refresh_token = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7da6af569d33e55cc81d8026faef2ff35993efc98b00e6bf4e2d9a35efa64e93"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE google_calendars SET sync_token = ?, zone = ?, editable = ?\n             WHERE subscription_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6a850acd233651a592f4a562713bc7dffb27ff02fcb4c9ffc9fd1c59250c8a09"
+}

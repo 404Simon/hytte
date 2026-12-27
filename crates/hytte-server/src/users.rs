@@ -74,6 +74,15 @@ impl Name {
         &self.0
     }
 
+    pub fn shortened(text: &str) -> Result<Self, InvalidName> {
+        let name: String = text
+            .chars()
+            .filter(|letter| !letter.is_control())
+            .take(Self::MAX_LENGTH)
+            .collect();
+        name.parse()
+    }
+
     const MAX_LENGTH: usize = 100;
 }
 

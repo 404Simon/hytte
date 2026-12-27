@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM imported_events WHERE event_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "17f3d7c4d53be9b7a3935e9bc20a9888fa93195c7dd6ac2906ce8b28b9d14eb9"
+}

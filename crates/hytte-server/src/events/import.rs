@@ -1,19 +1,20 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use hytte_core::Schedule;
-use serde::Serialize;
-use sha2::{Digest, Sha256};
+use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 use uuid::Uuid;
 
+use super::answers::Answer;
 use super::exceptions::{self, EventException};
 use super::text::{Description, Location, Title};
 use super::{EventContent, EventId, insert, set_schedule};
 use crate::calendars::CalendarId;
 use crate::changes::Change;
 use crate::projects::ProjectId;
+use crate::users::UserId;
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct ImportedEvent {
     pub source: String,
     pub title: Title,
@@ -21,40 +22,71 @@ pub struct ImportedEvent {
     pub location: Location,
     pub schedule: Schedule,
     pub exceptions: Vec<EventException>,
+    pub answers: Option<BTreeMap<String, Answer>>,
+    pub locked: bool,
+}
+
+struct Known {
+    id: EventId,
+    content: Option<String>,
+    unsent: bool,
+    trashed: bool,
 }
 
 pub async fn import(
     db: &mut SqliteConnection,
     project_id: ProjectId,
     calendar_id: CalendarId,
+    owner: UserId,
     events: Vec<ImportedEvent>,
 ) -> anyhow::Result<Vec<Change>> {
     let mut known: HashMap<_, _> = sqlx::query!(
-        r#"SELECT event_id AS "id: EventId", source, digest
+        r#"SELECT event_id AS "id: EventId", source, content, unsent > 0 AS "unsent!: bool",
+                  deleted_at IS NOT NULL AS "trashed!: bool"
            FROM imported_events JOIN events ON id = event_id WHERE calendar_id = ?"#,
         calendar_id
     )
     .fetch_all(&mut *db)
     .await?
     .into_iter()
-    .map(|event| (event.source, (event.id, event.digest)))
+    .map(|event| {
+        let known = Known {
+            id: event.id,
+            content: event.content,
+            unsent: event.unsent,
+            trashed: event.trashed,
+        };
+        (event.source, known)
+    })
+    .collect();
+    let leaving: HashSet<_> = sqlx::query_scalar!(
+        "SELECT source FROM unsent_removals JOIN calendars USING (subscription_id)
+         WHERE calendars.id = ?",
+        calendar_id
+    )
+    .fetch_all(&mut *db)
+    .await?
+    .into_iter()
     .collect();
     let mut changes = Vec::new();
     for event in events {
-        let digest = Sha256::digest(serde_json::to_vec(&event)?).to_vec();
+        let content = serde_json::to_string(&event)?;
         let id = match known.remove(&event.source) {
-            Some((_, earlier)) if earlier == digest => continue,
-            Some((id, _)) => {
-                update(db, id, &event).await?;
-                id
+            Some(known) if known.unsent || known.content.as_ref() == Some(&content) => continue,
+            Some(known) => {
+                update(db, known.id, &event).await?;
+                known.id
             }
+            None if leaving.contains(&event.source) => continue,
             None => create(db, calendar_id, &event).await?,
         };
         sqlx::query!(
-            "INSERT OR REPLACE INTO imported_events (event_id, source, digest) VALUES (?, ?, ?)",
+            "INSERT OR REPLACE INTO imported_events (event_id, source, content, locked)
+             VALUES (?, ?, ?, ?)",
             id,
             event.source,
-            digest
+            content,
+            event.locked
         )
         .execute(&mut *db)
         .await?;
@@ -66,13 +98,18 @@ pub async fn import(
         {
             exceptions::save(db, id, date, cancelled, changes).await?;
         }
+        if let Some(answers) = event.answers {
+            invite(db, id, owner, answers).await?;
+        }
         changes.push(Change::updated(project_id, id));
     }
-    for (id, _) in known.into_values() {
-        sqlx::query!("DELETE FROM events WHERE id = ?", id)
-            .execute(&mut *db)
-            .await?;
-        changes.push(Change::removed(project_id, id));
+    for known in known.into_values() {
+        if !known.unsent && !known.trashed {
+            sqlx::query!("DELETE FROM events WHERE id = ?", known.id)
+                .execute(&mut *db)
+                .await?;
+            changes.push(Change::removed(project_id, known.id));
+        }
     }
     Ok(changes)
 }
@@ -99,7 +136,8 @@ async fn update(
     event: &ImportedEvent,
 ) -> anyhow::Result<()> {
     sqlx::query!(
-        "UPDATE events SET title = ?, description = ?, location = ? WHERE id = ?",
+        "UPDATE events SET title = ?, description = ?, location = ?, deleted_at = NULL
+         WHERE id = ?",
         event.title,
         event.description,
         event.location,
@@ -109,8 +147,54 @@ async fn update(
     .await?;
     exceptions::prune(db, id, &event.schedule).await?;
     set_schedule(db, id, event.schedule.clone()).await?;
-    sqlx::query!("DELETE FROM event_exceptions WHERE event_id = ?", id)
-        .execute(db)
+    sqlx::query!(
+        "UPDATE event_exceptions SET cancelled_at = NULL, changes = '{}' WHERE event_id = ?",
+        id
+    )
+    .execute(&mut *db)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM event_exceptions WHERE event_id = ? AND for_everyone IS NULL",
+        id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+async fn invite(
+    db: &mut SqliteConnection,
+    id: EventId,
+    user_id: UserId,
+    answers: BTreeMap<String, Answer>,
+) -> sqlx::Result<()> {
+    sqlx::query!("UPDATE events SET for_everyone = 0 WHERE id = ?", id)
+        .execute(&mut *db)
         .await?;
+    sqlx::query!(
+        "INSERT OR IGNORE INTO event_participants (event_id, date, user_id) VALUES (?, '', ?)",
+        id,
+        user_id
+    )
+    .execute(&mut *db)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM event_answers WHERE event_id = ? AND user_id = ?",
+        id,
+        user_id
+    )
+    .execute(&mut *db)
+    .await?;
+    for (date, answer) in answers {
+        sqlx::query!(
+            "INSERT INTO event_answers (event_id, user_id, date, answer) VALUES (?, ?, ?, ?)",
+            id,
+            user_id,
+            date,
+            answer
+        )
+        .execute(&mut *db)
+        .await?;
+    }
     Ok(())
 }

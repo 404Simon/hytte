@@ -1,0 +1,64 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT event_id AS \"id: EventId\", source, content, unsent > 0 AS \"unsent!: bool\",\n                  deleted_at IS NOT NULL AS \"trashed!: bool\"\n           FROM imported_events JOIN events ON id = event_id WHERE calendar_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: EventId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "event_id"
+          }
+        }
+      },
+      {
+        "name": "source",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "content",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "name": "unsent!: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "trashed!: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "c746c25f91adf73cd2c426d0f9da6dbe977b037f708c0a56e19bbd4fb8f16b3d"
+}

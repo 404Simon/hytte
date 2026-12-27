@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT subscription_id AS \"id: SubscriptionId\", address AS \"address: Address\", zone\n           FROM ics_files",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: SubscriptionId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "ics_files",
+            "name": "subscription_id"
+          }
+        }
+      },
+      {
+        "name": "address: Address",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ics_files",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "name": "zone",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ics_files",
+            "name": "zone"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "36483c65902a89bc36269cd57b7211b439e9ebc657776d4ff5657105639cb11d"
+}

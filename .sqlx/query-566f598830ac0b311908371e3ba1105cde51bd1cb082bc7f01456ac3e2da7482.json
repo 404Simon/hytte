@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE event_exceptions SET cancelled_at = NULL, changes = '{}' WHERE event_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "566f598830ac0b311908371e3ba1105cde51bd1cb082bc7f01456ac3e2da7482"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM unsent_removals WHERE subscription_id = ? AND source = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7b9d529fbe167fd8b9c470cf8f5b1dcfa146859f2f2eb52b6902f07ff5ef6160"
+}

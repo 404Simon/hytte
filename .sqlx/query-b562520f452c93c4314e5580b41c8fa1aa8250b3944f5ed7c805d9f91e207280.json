@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE imported_events SET content = ?, unsent = iif(unsent = ?, 0, unsent)\n         WHERE event_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "b562520f452c93c4314e5580b41c8fa1aa8250b3944f5ed7c805d9f91e207280"
+}

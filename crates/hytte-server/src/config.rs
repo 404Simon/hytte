@@ -8,6 +8,7 @@ use tracing_subscriber::EnvFilter;
 
 use crate::mail::MailSettings;
 use crate::networks::Networks;
+use crate::subscriptions::Endpoints;
 use crate::users::FirstAdmin;
 
 pub struct Config {
@@ -17,6 +18,7 @@ pub struct Config {
     pub log: EnvFilter,
     pub trusted_proxies: Networks,
     pub calendar_networks: Networks,
+    pub google: Endpoints,
     pub first_admin: Option<FirstAdmin>,
     pub mail: Option<MailSettings>,
 }
@@ -33,6 +35,7 @@ impl Config {
                 None => "172.16.0.0/12".parse()?,
             },
             calendar_networks: parse("HYTTE_CALENDAR_NETWORKS")?.unwrap_or_default(),
+            google: parse("HYTTE_GOOGLE_URL")?.unwrap_or_default(),
             first_admin: match (parse("HYTTE_ADMIN_EMAIL")?, parse("HYTTE_ADMIN_PASSWORD")?) {
                 (Some(email), Some(password)) => Some(FirstAdmin { email, password }),
                 (None, None) => None,

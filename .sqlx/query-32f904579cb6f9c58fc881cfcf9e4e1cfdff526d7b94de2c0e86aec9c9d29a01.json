@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO google_accounts (id, user_id, google_id, email, refresh_token)\n           VALUES (?, ?, ?, ?, ?)\n           ON CONFLICT (user_id, google_id) DO UPDATE\n             SET email = excluded.email, refresh_token = excluded.refresh_token, expired = 0\n           RETURNING id AS \"id: AccountId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: AccountId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "google_accounts",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "32f904579cb6f9c58fc881cfcf9e4e1cfdff526d7b94de2c0e86aec9c9d29a01"
+}
