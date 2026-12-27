@@ -21,6 +21,7 @@ rrule = { version = "0.14.0", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.24"
 tsify = { version = "0.5.8", optional = true }
+unicode-normalization = "0.1"
 utoipa = { version = "6.0.0", features = ["jiff_0_2"] }
 wasm-bindgen = { version = "0.2", optional = true }
 

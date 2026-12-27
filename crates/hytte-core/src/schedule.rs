@@ -2,13 +2,15 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use jiff::ToSpan;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 #[cfg(feature = "typescript")]
 use wasm_bindgen::prelude::*;
 
-use crate::{Range, Repeat, RepeatEnd, Span};
+use crate::{Range, Repeat, RepeatEnd, SeenOccurrence, Span, Zone};
+
+const ZONE_MARGIN_DAYS: i32 = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(try_from = "Parts")]
@@ -43,6 +45,21 @@ pub enum Exception {
 pub struct Occurrence {
     pub date: Date,
     pub span: Span,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub struct Wanted {
+    #[cfg_attr(feature = "typescript", tsify(type = "Day | null"))]
+    pub from: Option<Date>,
+    #[cfg_attr(feature = "typescript", tsify(type = "Day | null"))]
+    pub to: Option<Date>,
+    #[cfg_attr(feature = "typescript", tsify(type = "Day[]"))]
+    pub except: Vec<Date>,
+    #[cfg_attr(feature = "typescript", tsify(type = "Moment"))]
+    pub now: DateTime,
+    #[cfg_attr(feature = "typescript", tsify(type = "string"))]
+    pub zone: Zone,
 }
 
 impl Schedule {
@@ -123,10 +140,8 @@ impl Schedule {
         range: &Range,
         exceptions: &BTreeMap<Date, Exception>,
     ) -> Vec<Occurrence> {
-        let margin = 2.days();
-        let length = self.span.last_day() - self.span.first_day();
-        let earliest = range.from() - length - margin;
-        let latest = range.to() + margin;
+        let earliest = self.earliest(range.from());
+        let latest = range.to() + ZONE_MARGIN_DAYS.days();
         let regular = self
             .dates()
             .skip_while(|date| *date < earliest)
@@ -136,19 +151,56 @@ impl Schedule {
                 date,
                 span: self.span.starting_on(date),
             });
-        let moved = exceptions
-            .iter()
-            .filter_map(|(date, exception)| match exception {
-                Exception::Cancelled => None,
-                Exception::Moved(span) => Some(Occurrence {
-                    date: *date,
-                    span: span.clone(),
-                }),
-            });
         regular
-            .chain(moved)
+            .chain(moved(exceptions))
             .filter(|occurrence| occurrence.span.overlaps(range))
             .collect()
+    }
+
+    #[must_use]
+    pub fn closest(
+        &self,
+        wanted: &Wanted,
+        exceptions: &BTreeMap<Date, Exception>,
+    ) -> Option<SeenOccurrence> {
+        let Wanted {
+            from,
+            to,
+            except,
+            now,
+            zone,
+        } = wanted;
+        let is_wanted = |date: &Date| !exceptions.contains_key(date) && !except.contains(date);
+        let early_enough = |seen: &SeenOccurrence| to.is_none_or(|to| seen.first_day <= to);
+        let late_enough = |seen: &SeenOccurrence| from.is_none_or(|from| seen.last_day >= from);
+        let is_next = |seen: &SeenOccurrence| from.is_some() || seen.end > *now;
+        let regular = |dates: Box<dyn Iterator<Item = Date>>| {
+            dates
+                .filter(is_wanted)
+                .map(|date| {
+                    let span = self.span.starting_on(date);
+                    Occurrence { date, span }.seen_from(zone)
+                })
+                .take_while(early_enough)
+                .filter(late_enough)
+        };
+        let moved: Vec<_> = moved(exceptions)
+            .filter(|occurrence| !except.contains(&occurrence.date))
+            .map(|occurrence| occurrence.seen_from(zone))
+            .filter(|seen| early_enough(seen) && late_enough(seen))
+            .collect();
+        let earliest = self.earliest(from.unwrap_or_else(|| now.date()));
+        let near = self.dates().skip_while(move |date| *date < earliest);
+        regular(Box::new(near))
+            .find(is_next)
+            .into_iter()
+            .chain(moved.iter().filter(|seen| is_next(seen)).cloned())
+            .min_by_key(|seen| seen.start)
+            .or_else(|| {
+                regular(self.dates())
+                    .chain(moved.iter().cloned())
+                    .max_by_key(|seen| seen.start)
+            })
     }
 
     #[must_use]
@@ -191,6 +243,11 @@ impl Schedule {
         Self::new(span.starting_on(first_day), self.repeat.clone())
     }
 
+    fn earliest(&self, day: Date) -> Date {
+        let length = self.span.last_day() - self.span.first_day();
+        day - length - ZONE_MARGIN_DAYS.days()
+    }
+
     fn includes(&self, date: Date) -> bool {
         self.dates().find(|other| *other >= date) == Some(date)
     }
@@ -206,6 +263,18 @@ impl Schedule {
             ),
         }
     }
+}
+
+fn moved(exceptions: &BTreeMap<Date, Exception>) -> impl Iterator<Item = Occurrence> {
+    exceptions
+        .iter()
+        .filter_map(|(date, exception)| match exception {
+            Exception::Cancelled => None,
+            Exception::Moved(span) => Some(Occurrence {
+                date: *date,
+                span: span.clone(),
+            }),
+        })
 }
 
 impl From<Span> for Schedule {
