@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { api, required } from "../api/client";
 import type { CalendarId } from "../api/schema";
 import type { Calendar, Project } from "../copy/copy";
@@ -6,6 +8,7 @@ import { DeviceHint } from "../reminder/device-hint";
 import { chosenReminders, ReminderField } from "../reminder/reminder-field";
 import { fill, useTexts } from "../texts";
 import { Button } from "../ui/button";
+import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Dialog } from "../ui/dialog";
 import { ErrorText } from "../ui/error-text";
 import { Field } from "../ui/field";
@@ -24,9 +27,11 @@ interface Props {
 export function CalendarDialog({ project, editing, onClose }: Props) {
   const { calendars: texts, common, reminders: reminderTexts, subscriptions } = useTexts();
   const { run, pending, error } = useAction();
+  const [removing, setRemoving] = useState(false);
   const calendar = editing === "new" ? null : editing;
   const manages = project.role !== "viewer";
-  const editable = manages && calendar?.subscription == null;
+  const subscribed = calendar?.subscription != null;
+  const editable = manages && !subscribed;
   const { color = null, reminders } = calendar?.preferences ?? {};
 
   function title() {
@@ -62,10 +67,15 @@ export function CalendarDialog({ project, editing, onClose }: Props) {
     return calendar.id;
   }
 
-  async function remove({ id, name }: Calendar) {
+  async function remove(id: CalendarId) {
     const params = { path: { id: project.id, calendar_id: id } };
     await change(api.DELETE("/projects/{id}/calendars/{calendar_id}", { params }));
     onClose();
+    return params;
+  }
+
+  async function moveToTrash({ id, name }: Calendar) {
+    const params = await remove(id);
     toast({
       text: fill(texts.deleted, { calendar: name }),
       undo: () => change(api.POST("/projects/{id}/calendars/{calendar_id}/restore", { params })),
@@ -74,7 +84,7 @@ export function CalendarDialog({ project, editing, onClose }: Props) {
 
   return (
     <Dialog open={editing !== null} onClose={onClose} title={title()}>
-      {calendar?.subscription != null && <p className="mb-5 text-soft">{subscriptions.readOnly}</p>}
+      {subscribed && <p className="mb-5 text-soft">{subscriptions.readOnly}</p>}
       <Form submit={save} label={common.save}>
         {editable && (
           <>
@@ -101,11 +111,35 @@ export function CalendarDialog({ project, editing, onClose }: Props) {
           <TextLink to="/settings">{subscriptions.open}</TextLink>
         </p>
       )}
-      {manages && calendar !== null && (
+      {subscribed && project.kind === "personal" && (
+        <p className="mt-3 text-center">
+          <TextLink to="/settings">{reminderTexts.openSettings}</TextLink>
+        </p>
+      )}
+      {subscribed && manages && project.kind !== "personal" && (
+        <>
+          <Button
+            look="quiet"
+            onClick={() => setRemoving(true)}
+            className="mt-3 h-12 w-full text-danger"
+          >
+            {subscriptions.remove}
+          </Button>
+          <ConfirmDialog
+            open={removing}
+            onClose={() => setRemoving(false)}
+            title={fill(subscriptions.removeTitle, { calendar: calendar.name })}
+            text={subscriptions.removeText}
+            confirm={subscriptions.remove}
+            onConfirm={() => remove(calendar.id)}
+          />
+        </>
+      )}
+      {editable && calendar !== null && (
         <Button
           look="quiet"
           disabled={pending}
-          onClick={() => run(() => remove(calendar))}
+          onClick={() => run(() => moveToTrash(calendar))}
           className="mt-3 h-12 w-full text-danger"
         >
           {texts.delete}

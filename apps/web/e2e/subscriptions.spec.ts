@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
+import { required } from "../src/api/client";
 import { eventOn, openBand } from "./band";
 import { openFeed } from "./feed";
 import { logIn } from "./people";
@@ -93,4 +94,35 @@ test("a subscription is renamed and deleted", async ({ page }) => {
   await page.goto("/?view=agenda");
   await expect(eventOn(page, TUESDAY, "Rehearsal")).toBeVisible();
   await expect(page.getByText("Statistics")).toHaveCount(0);
+});
+
+test("a subscribed calendar is managed in the settings and removed from projects", async ({
+  page,
+}) => {
+  using feed = await openFeed();
+  const { api, project } = await openBand(page);
+  const settings = await subscribeAndOpen(page, `${feed.address}/timetable.ics`);
+  const band = settings.getByRole("combobox", { name: "Band" });
+  await band.selectOption("Details");
+  await expect(band).toHaveValue("details");
+
+  const projects = await required(api.GET("/projects"));
+  const personal = projects.find(({ kind }) => kind === "personal");
+  await page.goto(`/projects/${personal?.id}`);
+  const university = page.getByRole("button", { name: "University" });
+  await university.click();
+  const calendar = page.getByRole("dialog", { name: "Edit University" });
+  await expect(calendar.getByRole("link", { name: "Open settings" })).toBeVisible();
+  await expect(calendar.getByRole("button", { name: "Delete calendar" })).toBeHidden();
+  await expect(calendar.getByRole("button", { name: "Remove from project" })).toBeHidden();
+
+  await page.goto(`/projects/${project.id}`);
+  await university.click();
+  await calendar.getByRole("button", { name: "Remove from project" }).click();
+  await page
+    .getByRole("dialog", { name: "Remove University from the project?" })
+    .getByRole("button", { name: "Remove from project" })
+    .click();
+  await expect(university).toBeHidden();
+  await expect(page.getByText("The trash is empty.")).toBeVisible();
 });

@@ -253,6 +253,9 @@
     "delete": "Abo löschen",
     "deleteTitle": "{calendar} löschen?",
     "deleteText": "Der Kalender verschwindet aus allen Projekten.",
+    "remove": "Aus Projekt entfernen",
+    "removeTitle": "{calendar} aus dem Projekt entfernen?",
+    "removeText": "Wer ihn hinzugefügt hat, kann ihn in den Einstellungen wieder hier zeigen.",
     "readOnly": "Dieser Kalender ist abonniert. Wer ihn hinzugefügt hat, kann ihn in den Einstellungen ändern."
   },
   "google": {
