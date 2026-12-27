@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
 
-import type { Occurrence } from "../calendar/occurrences";
+import { isEditable, type Occurrence } from "../calendar/occurrences";
 import { startChanging } from "./use-editor";
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
 export function EventLink({ occurrence, onOpen, ...props }: Props) {
   function open() {
     onOpen?.();
-    if (occurrence.project.role !== "viewer") changeOnSecondClick(occurrence);
+    if (isEditable(occurrence)) changeOnSecondClick(occurrence);
   }
 
   return (

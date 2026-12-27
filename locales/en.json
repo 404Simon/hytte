@@ -135,7 +135,8 @@
       "week": "Week",
       "agenda": "Agenda"
     },
-    "weekNumber": "Week {number}"
+    "weekNumber": "Week {number}",
+    "busy": "Busy"
   },
   "common": {
     "close": "Close",
@@ -194,6 +195,31 @@
     "color": "Color",
     "delete": "Delete calendar",
     "deleted": "{calendar} moved to the trash"
+  },
+  "subscriptions": {
+    "title": "Subscribed calendars",
+    "text": "Hytte loads these calendars again every hour. You cannot edit their events here.",
+    "create": "Subscribe to a calendar",
+    "open": "Subscribe to a calendar from another app",
+    "address": "Address",
+    "addressHint": "Paste the iCal address of the calendar. It often ends in .ics.",
+    "subscribe": "Subscribe",
+    "created": "{calendar} is now in your personal project",
+    "notACalendar": "There is no calendar at this address.",
+    "unreachable": "Hytte cannot load this address. Check that it is complete.",
+    "loaded": "Loaded {day}, {time}",
+    "failed": "Cannot be loaded. Last loaded {day}, {time}",
+    "projects": "Where to show it",
+    "access": {
+      "none": "Hidden",
+      "busy": "Busy times",
+      "details": "Details"
+    },
+    "accessHint": "With busy times, others see when you are busy, but no titles, places or notes.",
+    "delete": "Delete subscription",
+    "deleteTitle": "Delete {calendar}?",
+    "deleteText": "The calendar disappears from all projects.",
+    "readOnly": "This calendar is a subscription. The person who added it can change it in their settings."
   },
   "editor": {
     "create": "New event",
