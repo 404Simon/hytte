@@ -70,6 +70,11 @@ impl Schedule {
     }
 
     #[must_use]
+    pub const fn repeat(&self) -> Option<&Repeat> {
+        self.repeat.as_ref()
+    }
+
+    #[must_use]
     pub const fn repeats(&self) -> bool {
         self.repeat.is_some()
     }

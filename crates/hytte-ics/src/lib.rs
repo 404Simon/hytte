@@ -1,9 +1,9 @@
 mod reader;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use calcard::icalendar::{ICalendar, ICalendarProperty};
-use hytte_core::{Date, Schedule, Span, Zone};
+use hytte_core::{Date, Schedule, Shape, Span, Zone};
 
 use self::reader::Reader;
 
@@ -64,6 +64,37 @@ impl Calendar {
             unreadable,
         })
     }
+}
+
+pub fn read_recurrence(
+    span: &Span,
+    lines: &[String],
+) -> Result<(Schedule, BTreeSet<Date>), NotACalendar> {
+    let (start, end, zone) = match span.shape() {
+        Shape::AllDay { start, end } => (
+            format!("VALUE=DATE:{}", start.strftime("%Y%m%d")),
+            format!("VALUE=DATE:{}", end.strftime("%Y%m%d")),
+            String::from("UTC"),
+        ),
+        Shape::Timed { start, end } => {
+            let [start_text, end_text] = [start, end].map(|moment| {
+                let zone = String::from(moment.zone.clone());
+                format!("TZID={zone}:{}", moment.local.strftime("%Y%m%dT%H%M%S"))
+            });
+            (start_text, end_text, start.zone.clone().into())
+        }
+    };
+    let text = format!(
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:event\r\nDTSTART;{start}\r\nDTEND;{end}\r\n{}\r\n\
+         END:VEVENT\r\nEND:VCALENDAR\r\n",
+        lines.join("\r\n")
+    );
+    let zone = zone.parse().map_err(|_| NotACalendar)?;
+    let event = Calendar::parse(&text, &zone)?
+        .events
+        .pop()
+        .ok_or(NotACalendar)?;
+    Ok((event.schedule, event.exceptions.into_keys().collect()))
 }
 
 fn name(file: &ICalendar) -> Option<String> {
