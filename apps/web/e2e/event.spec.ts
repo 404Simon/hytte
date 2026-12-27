@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { asDay } from "../src/time/days";
 import { eventOn, openAgenda, openBand } from "./band";
-import { logIn } from "./people";
+import { switchTo } from "./people";
 import { expect, test } from "./test";
 
 const FIRST = "Tuesday 29 December";
@@ -118,9 +118,7 @@ test("an answer given elsewhere appears", async ({ page }) => {
 test("viewers can answer but not delete", async ({ page }) => {
   const { addMember } = await openBand(page);
   const oskar = await addMember("Oskar", "viewer");
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await logIn(page, oskar);
+  await switchTo(page, oskar);
   await page.getByRole("link", { name: "Agenda" }).click();
   await eventOn(page, FIRST, "Rehearsal").click();
   const sheet = page.getByRole("dialog", { name: "Rehearsal" });

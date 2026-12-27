@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { required } from "../src/api/client";
 import { openBand } from "./band";
 import { deleteProject, invite } from "./pages";
-import { createPerson, logIn, uniqueEmail } from "./people";
+import { createPerson, logIn, uniqueEmail, switchTo } from "./people";
 import { expect, test } from "./test";
 
 async function openProject(page: Page) {
@@ -114,12 +114,9 @@ test("a person without an account is invited with a link", async ({ page }) => {
 test("viewers see a project but cannot change it", async ({ page }) => {
   const { addMember, project, calendars, members, trash } = await openProject(page);
   const oskar = await addMember("Oskar", "viewer");
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await logIn(page, oskar);
+  await switchTo(page, oskar);
   await expect(page.getByRole("link", { name: "Rehearsal" }).first()).toBeVisible();
   await page.goto(`/projects/${project.id}`);
-  await expect(calendars.getByRole("button", { name: "Rehearsals" })).toBeDisabled();
   await expect(calendars.getByRole("button", { name: "New calendar" })).toBeHidden();
   await expect(members.getByRole("listitem")).toHaveCount(2);
   await expect(members.getByRole("combobox")).toBeHidden();

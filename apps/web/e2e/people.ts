@@ -19,6 +19,12 @@ export async function logIn(page: Page, { email, password }: Credentials) {
   await page.getByRole("button", { name: "Log in" }).click();
 }
 
+export async function switchTo(page: Page, person: Credentials) {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await logIn(page, person);
+}
+
 export function newClient() {
   const [first, second] = crypto.randomUUID().split("-", 2);
   return { "x-forwarded-for": `fd00:${first?.slice(0, 4)}:${first?.slice(4)}:${second}::1` };

@@ -31,7 +31,7 @@ async function showPrivateCalendar(page: Page, email: string) {
   await expect(dialog).toBeHidden();
 }
 
-test("a Google event is shown and edited", async ({ page }) => {
+async function editLecture(page: Page) {
   const email = uniqueEmail("nina");
   const google = googleOf(email);
   await google.add({ id: "lecture", summary: "Statistics", start: at("10:00"), end: at("12:00") });
@@ -43,6 +43,11 @@ test("a Google event is shown and edited", async ({ page }) => {
   const event = page.getByRole("dialog", { name: "Statistics" });
   await event.getByRole("button", { name: "Edit" }).click();
   const editor = page.getByRole("dialog", { name: "Edit event" });
+  return { google, event, editor };
+}
+
+test("a Google event is shown and edited", async ({ page }) => {
+  const { google, editor } = await editLecture(page);
   await editor.getByLabel("Title").fill("Algebra");
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("dialog", { name: "Algebra" })).toBeVisible();
@@ -193,17 +198,7 @@ test("an event with guests only moves within its Google account", async ({ page 
 });
 
 test("guests and a video call are added to a Google event", async ({ page }) => {
-  const email = uniqueEmail("nina");
-  const google = googleOf(email);
-  await google.add({ id: "lecture", summary: "Statistics", start: at("10:00"), end: at("12:00") });
-  await openBand(page);
-  await showPrivateCalendar(page, email);
-
-  await page.goto("/?view=agenda");
-  await eventOn(page, TUESDAY, "Statistics").click();
-  const event = page.getByRole("dialog", { name: "Statistics" });
-  await event.getByRole("button", { name: "Edit" }).click();
-  const editor = page.getByRole("dialog", { name: "Edit event" });
+  const { google, event, editor } = await editLecture(page);
   const guest = editor.getByRole("combobox", { name: "Guests" });
   await guest.fill("mira@example.org");
   await guest.press("Enter");

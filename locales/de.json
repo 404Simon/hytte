@@ -208,6 +208,25 @@
     "delete": "Kalender löschen",
     "deleted": "{calendar} in den Papierkorb verschoben"
   },
+  "reminders": {
+    "title": "Erinnerungen",
+    "onThisDevice": "Erinnerungen auf diesem Gerät anzeigen",
+    "where": "Die Zeiten wählst du in einem Kalender oder in einem Termin.",
+    "unsupported": "Dieser Browser kann keine Erinnerungen anzeigen. Auf einem iPhone oder iPad musst du Hytte zuerst zum Home-Bildschirm hinzufügen.",
+    "blocked": "Dein Browser blockiert Mitteilungen von Hytte. Erlaube sie in seinen Einstellungen.",
+    "deviceOff": "Erinnerungen sind auf diesem Gerät aus.",
+    "openSettings": "Einstellungen öffnen",
+    "timed": "An Termine erinnern",
+    "allDay": "An ganztägige Termine erinnern",
+    "when": "Erinnern",
+    "none": "Keine Erinnerung",
+    "useDefaults": "Wie in {calendar}",
+    "atStart": "Zum Beginn",
+    "before": "{length} vorher",
+    "sameDay": "Am selben Tag um {time}",
+    "dayBefore": "Am Tag davor um {time}",
+    "daysBefore": "{length} vorher um {time}"
+  },
   "subscriptions": {
     "title": "Abonnierte Kalender",
     "text": "Kalender aus anderen Apps. Klicke auf einen, um zu wählen, wo er zu sehen ist.",

@@ -10,7 +10,7 @@ import { router } from "./router";
 const container = document.getElementById("root");
 if (container === null) throw new Error("index.html has no #root");
 
-if (import.meta.env.PROD) void navigator.serviceWorker.register("/service-worker.js");
+void navigator.serviceWorker.register("/service-worker.js");
 
 createRoot(container).render(
   <StrictMode>

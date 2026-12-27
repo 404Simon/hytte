@@ -29,10 +29,9 @@ export function CalendarList({ project }: { project: Project }) {
           <li key={calendar.id}>
             <button
               type="button"
-              disabled={!editable}
               onClick={() => setEditing(calendar)}
               style={tones(calendar)}
-              className="calendar-color poster w-full rounded-[17px] bg-(--slab) px-4 py-3.5 text-left text-3xl text-(--slab-ink) transition ease-out enabled:hover:brightness-105 enabled:active:scale-98"
+              className="calendar-color poster w-full rounded-[17px] bg-(--slab) px-4 py-3.5 text-left text-3xl text-(--slab-ink) transition ease-out hover:brightness-105 active:scale-98"
             >
               {calendar.name}
             </button>
@@ -41,7 +40,7 @@ export function CalendarList({ project }: { project: Project }) {
       </ul>
       <CalendarDialog
         key={editing === null || editing === "new" ? editing : editing.id}
-        projectId={project.id}
+        project={project}
         editing={editing}
         onClose={() => setEditing(null)}
       />
