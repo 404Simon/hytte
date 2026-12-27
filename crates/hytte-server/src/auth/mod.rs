@@ -21,7 +21,7 @@ use crate::client_ip::ClientIp;
 use crate::error::ApiError;
 use crate::language::Language;
 use crate::users::{Email, Name, Role, User, UserId};
-use limit::LoginLimit;
+use limit::{Guess, LoginLimit};
 use password::NewPassword;
 use session::{Delivery, Session, SetCookie};
 
@@ -60,7 +60,8 @@ async fn login(
     delivery: Delivery,
     Json(request): Json<LoginRequest>,
 ) -> Result<StartedSession, ApiError> {
-    limit.count_failure(client, &request.email, Instant::now())?;
+    let guess = Guess::Login(request.email.clone());
+    limit.count_failure(client, &guess, Instant::now())?;
     let account = sqlx::query!(
         r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language", password_hash
            FROM users WHERE email = ?"#,
@@ -75,7 +76,7 @@ async fn login(
     if !password::verify(request.password, account.password_hash).await? {
         return Err(ApiError::Unauthorized);
     }
-    limit.forgive_failure(client, &request.email);
+    limit.forgive_failure(client, &guess);
     let user = User {
         id: account.id,
         email: account.email,
@@ -121,7 +122,8 @@ async fn change_password(
     ClientIp(client): ClientIp,
     Json(request): Json<ChangePassword>,
 ) -> Result<StatusCode, ApiError> {
-    limit.count_failure(client, &session.user.email, Instant::now())?;
+    let guess = Guess::PasswordChange(session.user.id);
+    limit.count_failure(client, &guess, Instant::now())?;
     let current_hash = sqlx::query_scalar!(
         "SELECT password_hash FROM users WHERE id = ?",
         session.user.id
@@ -131,7 +133,7 @@ async fn change_password(
     if !password::verify(request.current_password, current_hash).await? {
         return Err(ApiError::Forbidden);
     }
-    limit.forgive_failure(client, &session.user.email);
+    limit.forgive_failure(client, &guess);
     let new_hash = request.new_password.hash().await?;
     let mut tx = db.begin().await?;
     password::store(&mut *tx, session.user.id, new_hash).await?;

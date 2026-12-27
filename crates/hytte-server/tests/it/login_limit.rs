@@ -91,7 +91,7 @@ fn blocks_an_account_that_many_clients_guess() {
     let (server, _dir) = start("127.0.0.1/32");
     let admin = server.token(EMAIL, PASSWORD);
     server.add_member(&admin, "bob@example.org", PASSWORD);
-    for client in 1..=20 {
+    for client in 1..=100 {
         fail(&server, &format!("192.0.2.{client}"));
     }
 
@@ -102,4 +102,11 @@ fn blocks_an_account_that_many_clients_guess() {
         server.login("bob@example.org", PASSWORD).status(),
         StatusCode::OK
     );
+    let changed = server
+        .request(Method::POST, "/auth/password")
+        .bearer_auth(&admin)
+        .json(&json!({ "currentPassword": PASSWORD, "newPassword": "a new password" }))
+        .send()
+        .unwrap();
+    assert_eq!(changed.status(), StatusCode::NO_CONTENT);
 }
