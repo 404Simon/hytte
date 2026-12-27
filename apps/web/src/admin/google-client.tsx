@@ -59,11 +59,12 @@ function Guide({ open }: { open: boolean }) {
         <Step path="/projectcreate">{steps.project}</Step>
         <Step path="/apis/library/calendar-json.googleapis.com">{steps.api}</Step>
         <Step path="/auth/overview">{steps.consent}</Step>
-        <Step path="/auth/audience">{steps.publish}</Step>
+        <Step path="/auth/audience">{steps.testers}</Step>
         <Step path="/auth/clients/create">{steps.client}</Step>
       </ol>
       <LinkField path={RETURN_PATH} label={texts.redirect} />
       <p className="mt-4 text-soft">{texts.warning}</p>
+      <p className="mt-2 text-soft">{texts.publish}</p>
     </details>
   );
 }

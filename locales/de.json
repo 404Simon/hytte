@@ -345,11 +345,12 @@
         "project": "Lege ein Projekt an",
         "api": "Schalte die Google Calendar API ein",
         "consent": "Beschreibe die App: ein beliebiger Name, deine E-Mail-Adresse und die Zielgruppe „Extern“",
-        "publish": "Wähle unter Zielgruppe „App veröffentlichen“. Sonst endet jede Anmeldung nach 7 Tagen",
+        "testers": "Trage unter Zielgruppe alle als Testnutzer ein, die sich verbinden wollen, auch dich selbst",
         "client": "Lege einen Client vom Typ „Webanwendung“ mit dieser Weiterleitungsadresse an:"
       },
       "redirect": "Weiterleitungsadresse",
-      "warning": "Beim Verbinden warnt Google, dass es die App nicht geprüft hat. Weiter geht es über „Erweitert“.",
+      "warning": "Google warnt beim Verbinden, dass es die App nicht geprüft hat. Man kann trotzdem fortfahren.",
+      "publish": "Google beendet jede Anmeldung von Testnutzern nach 7 Tagen. Danach verbinden sie sich neu. Um das zu vermeiden, wähle unter Zielgruppe „App veröffentlichen“. Google verlangt dafür zuerst eine öffentliche Startseite und eine Datenschutzerklärung.",
       "clientId": "Client-ID",
       "clientSecret": "Clientschlüssel",
       "saved": "Google ist eingerichtet"
