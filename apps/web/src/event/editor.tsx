@@ -73,7 +73,14 @@ function CreateEvent({ day, start }: { day: Day; start: Moment | undefined }) {
 function ChangeEvent({ occurrence }: { occurrence: Occurrence }) {
   const { editor } = useTexts();
   const navigate = useNavigate();
-  const projects = useEditableProjects();
+  const { calendar } = occurrence;
+  const projects = useEditableProjects().map((project) => ({
+    ...project,
+    calendars: project.calendars.filter(
+      ({ id, subscription }) =>
+        id === calendar.id || subscription == null || subscription.id !== calendar.subscription?.id,
+    ),
+  }));
   const before = draftOf(occurrence);
 
   async function save(after: Draft, scope: Scope) {

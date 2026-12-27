@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO imported_events (event_id, source, content, extras, locked)\n             VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "88bb6ac8b63335d8f79bc624b1236fa46f363cf9f46d9a6687754650355a8764"
+}

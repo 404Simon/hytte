@@ -31,7 +31,7 @@ interface Props {
 
 export function EventForm({ initial, projects, occurrence, onSave }: Props) {
   const { common, editor } = useTexts();
-  const { run, pending, error } = useAction({ 422: editor.invalid });
+  const { run, pending, error } = useAction({ 409: editor.cannotMove, 422: editor.invalid });
   const [draft, setDraft] = useState(initial);
   const [choosing, setChoosing] = useState(false);
   const change = (part: Partial<Draft>) => setDraft((current) => ({ ...current, ...part }));

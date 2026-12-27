@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO unsent_removals (subscription_id, source)\n         SELECT coalesce(moved_from, ?), source FROM imported_events WHERE event_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9c107e5d52da9e84f50e656c43b1f371fc557c2f394b5e1b5d9a7a80f18d991e"
+}

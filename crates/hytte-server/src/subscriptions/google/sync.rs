@@ -11,11 +11,13 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::time::MissedTickBehavior;
 
 use super::client::{AccountId, Google, GoogleError};
-use super::resource::{self, Resource, original_start, write_answer, write_changes, write_event};
+use super::resource::{
+    self, Resource, original_start, write_answer, write_changes, write_event, write_extras,
+};
 use crate::calendars::{CalendarId, SubscriptionId};
 use crate::changes::{Change, Live, Signal};
 use crate::db::begin_write;
-use crate::events::{Answer, ImportedEvent, Unsent, reject, sent, unsent_events};
+use crate::events::{Answer, Extras, ImportedEvent, Unsent, arrived, reject, sent, unsent_events};
 use crate::projects::ProjectId;
 use crate::subscriptions::source::{SourceEvent, fill_all};
 use crate::users::UserId;
@@ -137,7 +139,9 @@ impl Synced {
         let mut snapshot = db.begin().await?;
         let events = unsent_events(&mut snapshot, self.subscription_id, self.owner).await?;
         snapshot.commit().await?;
+        let mut touched = vec![self.subscription_id];
         for event in events {
+            touched.extend(event.moved_from);
             match self.send_event(db, google, &event).await {
                 Ok(resources) => {
                     let mut tx = begin_write(db).await?;
@@ -170,8 +174,11 @@ impl Synced {
             }
         }
         let mut tx = begin_write(db).await?;
-        let events = events_of(&mut tx, self.subscription_id).await?;
-        let changes = fill_all(&mut tx, self.subscription_id, &events).await?;
+        let mut changes = Vec::new();
+        for subscription_id in touched {
+            let events = events_of(&mut tx, subscription_id).await?;
+            changes.extend(fill_all(&mut tx, subscription_id, &events).await?);
+        }
         live.commit(tx, &changes).await?;
         Ok(())
     }
@@ -182,6 +189,9 @@ impl Synced {
         google: &Google,
         event: &Unsent,
     ) -> Result<Vec<Resource>, GoogleError> {
+        if let Some(old) = event.moved_from {
+            self.fetch_from(db, google, old, event).await?;
+        }
         let before = event.before.as_ref();
         let Some(after) = &event.after else {
             if before.is_some() {
@@ -196,6 +206,7 @@ impl Synced {
             Some(_) if fields.is_empty() => {}
             Some(_) => stored.push(self.patch(google, &event.source, fields).await?),
         }
+        stored.extend(self.send_extras(google, after, before).await?);
         let kept = before.filter(|before| before.schedule == after.schedule);
         for (date, fields) in changed_dates(after, kept) {
             let instance = self.instance(google, event, after, date).await?;
@@ -212,6 +223,70 @@ impl Synced {
             stored.push(self.patch(google, &id, fields).await?);
         }
         Ok(stored)
+    }
+
+    async fn fetch_from(
+        &self,
+        db: &SqlitePool,
+        google: &Google,
+        old: SubscriptionId,
+        event: &Unsent,
+    ) -> Result<(), GoogleError> {
+        let calendar_id = sqlx::query_scalar!(
+            "SELECT calendar_id FROM google_calendars WHERE subscription_id = ?",
+            old
+        )
+        .fetch_one(db)
+        .await?;
+        let moved = google
+            .move_event(
+                self.account_id,
+                &calendar_id,
+                &event.source,
+                &self.calendar_id,
+            )
+            .await;
+        if !is_gone(&moved) {
+            moved?;
+        }
+        let mut tx = begin_write(db).await?;
+        sqlx::query!(
+            "UPDATE OR REPLACE google_events SET subscription_id = ?1
+             WHERE subscription_id = ?2
+               AND (id = ?3 OR resource ->> '$.recurringEventId' = ?3)",
+            self.subscription_id,
+            old,
+            event.source
+        )
+        .execute(&mut *tx)
+        .await?;
+        arrived(&mut tx, event.id, self.subscription_id).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn send_extras(
+        &self,
+        google: &Google,
+        after: &ImportedEvent,
+        before: Option<&ImportedEvent>,
+    ) -> Result<Option<Resource>, GoogleError> {
+        let after_extras = Extras::of_series(&after.extras);
+        let before_extras = before.map(|event| Extras::of_series(&event.extras));
+        let before_extras = before_extras.unwrap_or_default();
+        if after_extras == before_extras {
+            return Ok(None);
+        }
+        let path = ["calendars", &self.calendar_id, "events", &after.source];
+        let current = google
+            .send(self.account_id, Method::GET, &path, None)
+            .await?;
+        let current = serde_json::from_slice(&current).context("read an event from Google")?;
+        let fields = write_extras(&after_extras, &before_extras, &current);
+        if fields.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(self.patch(google, &after.source, fields).await?))
     }
 
     async fn invited_as(&self, db: &SqlitePool, source: &str) -> Result<String, GoogleError> {
@@ -288,16 +363,13 @@ impl Synced {
 
     async fn delete(&self, google: &Google, id: &str) -> Result<(), GoogleError> {
         let path = ["calendars", &self.calendar_id, "events", id];
-        match google
+        let deleted = google
             .send(self.account_id, Method::DELETE, &path, None)
-            .await
-        {
-            Err(GoogleError::Rejected {
-                status: StatusCode::NOT_FOUND | StatusCode::GONE,
-                ..
-            }) => Ok(()),
-            deleted => deleted.map(|_| ()),
+            .await;
+        if !is_gone(&deleted) {
+            deleted?;
         }
+        Ok(())
     }
 
     async fn load(&self, db: &SqlitePool, live: &Live, google: &Google) -> Result<(), GoogleError> {
@@ -366,6 +438,16 @@ impl Synced {
     async fn forget(&self, db: &mut SqliteConnection, id: &str) -> sqlx::Result<()> {
         forget(db, self.subscription_id, id).await
     }
+}
+
+fn is_gone<T>(answer: &Result<T, GoogleError>) -> bool {
+    matches!(
+        answer,
+        Err(GoogleError::Rejected {
+            status: StatusCode::NOT_FOUND | StatusCode::GONE,
+            ..
+        })
+    )
 }
 
 fn read(body: &[u8]) -> Result<Resource, GoogleError> {

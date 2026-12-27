@@ -31,7 +31,7 @@ pub use self::import::{ImportedEvent, import};
 pub use self::invites::{EventInvite, unanswered_invites};
 pub use self::news::EventNews;
 pub use self::text::{Description, Location, Title};
-pub use self::unsent::{Unsent, reject, sent, unsent_events};
+pub use self::unsent::{Unsent, arrived, reject, sent, unsent_events};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;

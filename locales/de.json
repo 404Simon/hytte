@@ -280,6 +280,7 @@
     "created": "Zu {calendar} hinzugefügt",
     "changed": "Gespeichert",
     "whichOnes": "Dieser Termin wiederholt sich. Welche möchtest du ändern?",
+    "cannotMove": "Termine mit Gästen, Videoanruf oder Anhängen lassen sich nur zwischen Kalendern desselben Google-Kontos verschieben.",
     "invalid": "Hytte kann das nicht speichern. Prüfe die Daten.",
     "noCalendar": "Ein Termin braucht einen Kalender, und du hast noch keinen.",
     "openProject": "{project} öffnen"

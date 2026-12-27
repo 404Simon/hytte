@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use hytte_core::Schedule;
 use serde::{Deserialize, Serialize};
-use sqlx::SqliteConnection;
+use sqlx::{SqliteConnection, types};
 use uuid::Uuid;
 
 use super::answers::Answer;
@@ -62,8 +62,12 @@ pub async fn import(
     })
     .collect();
     let leaving: HashSet<_> = sqlx::query_scalar!(
-        "SELECT source FROM unsent_removals JOIN calendars USING (subscription_id)
-         WHERE calendars.id = ?",
+        r#"SELECT source AS "source!: String" FROM (
+             SELECT source, subscription_id FROM unsent_removals
+             UNION ALL
+             SELECT source, moved_from FROM imported_events
+           ) JOIN calendars USING (subscription_id)
+           WHERE calendars.id = ?"#,
         calendar_id
     )
     .fetch_all(&mut *db)
@@ -82,12 +86,14 @@ pub async fn import(
             None if leaving.contains(&event.source) => continue,
             None => create(db, calendar_id, &event).await?,
         };
+        let extras = types::Json(event.extras);
         sqlx::query!(
-            "INSERT OR REPLACE INTO imported_events (event_id, source, content, locked)
-             VALUES (?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO imported_events (event_id, source, content, extras, locked)
+             VALUES (?, ?, ?, ?, ?)",
             id,
             event.source,
             content,
+            extras,
             event.locked
         )
         .execute(&mut *db)

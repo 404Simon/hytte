@@ -201,9 +201,13 @@ CREATE TABLE imported_events (
   event_id BLOB PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
   source TEXT NOT NULL,
   content TEXT,
+  extras TEXT NOT NULL DEFAULT '[]',
   locked INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1)),
-  unsent INTEGER NOT NULL DEFAULT 0
+  unsent INTEGER NOT NULL DEFAULT 0,
+  moved_from BLOB REFERENCES subscriptions(id) ON DELETE SET NULL
 ) STRICT;
+
+CREATE INDEX imported_events_moved_from ON imported_events(moved_from);
 
 CREATE INDEX imported_events_unsent ON imported_events(event_id) WHERE unsent > 0;
 

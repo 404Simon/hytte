@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use crate::band::{Band, eventually};
 
 const NINA: &str = "nina@gmail.com";
+const TEAM: &str = "team-nina@gmail.com";
 const RETURN: &str = "https://hytte.example.org/connect-google";
 const LESSON: &str = "0190b3f0e4b07cc3987ab8c5d6e7f801";
 const LESSON_ID: &str = "0190b3f0-e4b0-7cc3-987a-b8c5d6e7f801";
@@ -81,6 +82,42 @@ fn lecture() -> Value {
     })
 }
 
+fn meeting() -> Value {
+    let mut event = lecture();
+    let more = json!({
+        "htmlLink": "https://calendar.google.com/event?eid=1",
+        "transparency": "transparent",
+        "attendees": [
+            { "email": NINA, "self": true, "responseStatus": "accepted" },
+            { "email": "mira@gmail.com", "displayName": "Mira", "responseStatus": "tentative",
+              "optional": true, "additionalGuests": 2, "comment": "Maybe late" },
+            { "email": "oskar@gmail.com", "responseStatus": "needsAction" },
+            { "email": "room@google.com", "displayName": "Room 7", "resource": true },
+        ],
+        "conferenceData": { "entryPoints": [
+            { "entryPointType": "video", "uri": "https://meet.google.com/abc", "label": "meet.google.com/abc" },
+            { "entryPointType": "phone", "uri": "tel:+49-30-1", "label": "+49 30 1", "pin": "123" },
+            { "entryPointType": "video", "uri": "javascript:alert(1)" },
+        ] },
+        "attachments": [
+            { "fileUrl": "https://drive.google.com/1", "title": "Agenda" },
+            { "fileUrl": "javascript:alert(1)", "title": "Trap" },
+        ],
+    });
+    for (name, value) in more.as_object().unwrap() {
+        event[name] = value.clone();
+    }
+    event
+}
+
+fn invited_meeting() -> Value {
+    let mut event = meeting();
+    event["organizer"] = json!({ "email": "team@group.google.com", "displayName": "Team" });
+    event["creator"] = json!({ "email": "oskar@gmail.com" });
+    event["guestsCanModify"] = true.into();
+    event
+}
+
 fn invitation() -> Value {
     json!({
         "id": "dinner",
@@ -147,6 +184,18 @@ impl Band {
 
     fn calendar_of(&self, project: &str) -> String {
         self.copy_of(project, &self.owner)["calendars"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    fn calendar_named(&self, project: &str, name: &str) -> String {
+        self.copy_of(project, &self.owner)["calendars"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|calendar| calendar["name"] == name)
+            .unwrap()["id"]
             .as_str()
             .unwrap()
             .to_owned()
@@ -430,6 +479,91 @@ fn a_new_series_can_be_split_and_moved() {
 }
 
 #[test]
+fn an_event_keeps_everything_when_it_moves_within_google() {
+    let google = Google::open();
+    google.add(NINA, &meeting());
+    google.patch("lecture_20300114T090000Z", &json!({ "summary": "Exam" }));
+    let mut band = Band::connected(&google);
+    band.add_google(NINA);
+    band.add_google(TEAM);
+    let personal = band.personal(&band.owner);
+    let owner = &band.owner;
+    let path = band.event_path(&personal, "Statistics");
+    let move_to = |calendar: &str| {
+        let body = json!({ "calendarId": calendar, "title": "Algebra" });
+        band.send(Method::PATCH, &path, owner, &body).status()
+    };
+
+    let own = band.calendar(&band.path, "Rehearsals");
+    assert_eq!(move_to(&own), StatusCode::CONFLICT);
+    assert_eq!(
+        move_to(&band.calendar_named(&personal, "Team")),
+        StatusCode::NO_CONTENT
+    );
+    eventually(|| google.event(TEAM, "lecture")["summary"] == "Algebra");
+    let moved = google.event(TEAM, "lecture");
+    for kept in ["attendees", "conferenceData", "attachments"] {
+        assert_eq!(moved[kept], meeting()[kept]);
+    }
+    assert_eq!(
+        google.event(TEAM, "lecture_20300114T090000Z")["summary"],
+        "Exam"
+    );
+    assert_eq!(google.event(NINA, "lecture")["status"], "cancelled");
+    band.restart();
+    eventually(|| band.subscriptions(&band.owner)[0]["failed"] == false);
+    assert_eq!(band.titles(&personal, &band.owner), ["Algebra"]);
+}
+
+#[test]
+fn a_refused_move_puts_the_event_back() {
+    let google = Google::open();
+    google.add(NINA, &meeting());
+    let band = Band::connected(&google);
+    band.add_google(NINA);
+    band.add_google(TEAM);
+    let personal = band.personal(&band.owner);
+    let calendar = |name: &str| band.calendar_named(&personal, name);
+    google.control(&format!("lock/{TEAM}"));
+    band.do_it(
+        Method::PATCH,
+        &band.event_path(&personal, "Statistics"),
+        &band.owner,
+        &json!({ "calendarId": calendar("Team") }),
+    );
+    eventually(|| {
+        band.titles(&personal, &band.owner) == ["Statistics"]
+            && band.shown(&personal, "Statistics")["calendarId"] == calendar("Private")
+    });
+    assert_eq!(google.event(NINA, "lecture")["status"], "confirmed");
+}
+
+#[test]
+fn both_parts_of_a_split_series_keep_their_guests() {
+    let google = Google::open();
+    google.add(NINA, &meeting());
+    let band = Band::connected(&google);
+    band.add_google(NINA);
+    let personal = band.personal(&band.owner);
+    let path = band.event_path(&personal, "Statistics");
+    band.do_it(
+        Method::PATCH,
+        &format!("{path}/following/2030-01-21"),
+        &band.owner,
+        &json!({ "newId": REST_ID, "changes": { "title": "Algebra" } }),
+    );
+    let rest = REST_ID.replace('-', "");
+    eventually(|| !google.event(NINA, &rest)["attendees"].is_null());
+    let event = google.event(NINA, &rest);
+    let guests = event["attendees"].as_array().unwrap();
+    let emails: Vec<_> = guests.iter().map(|guest| &guest["email"]).collect();
+    assert_eq!(emails, ["mira@gmail.com", "oskar@gmail.com"]);
+    assert!(event["hangoutLink"].is_string());
+    assert_eq!(event["attachments"][0], meeting()["attachments"][0]);
+    assert_eq!(event["transparency"], "transparent");
+}
+
+#[test]
 fn a_shared_link_decides_what_members_can_do() {
     let google = Google::open();
     google.add(NINA, &lecture());
@@ -510,32 +644,7 @@ fn an_invitation_is_answered_from_the_inbox() {
 #[test]
 fn everything_google_knows_is_shown_only_to_the_owner() {
     let google = Google::open();
-    let mut meeting = lecture();
-    let more = json!({
-        "htmlLink": "https://calendar.google.com/event?eid=1",
-        "transparency": "transparent",
-        "organizer": { "email": "team@group.google.com", "displayName": "Team" },
-        "creator": { "email": "oskar@gmail.com" },
-        "attendees": [
-            { "email": NINA, "self": true, "responseStatus": "accepted" },
-            { "email": "mira@gmail.com", "displayName": "Mira", "responseStatus": "tentative",
-              "optional": true, "additionalGuests": 2, "comment": "Maybe late" },
-            { "email": "oskar@gmail.com", "responseStatus": "needsAction" },
-            { "email": "room@google.com", "displayName": "Room 7", "resource": true },
-        ],
-        "conferenceData": { "entryPoints": [
-            { "entryPointType": "video", "uri": "https://meet.google.com/abc", "label": "meet.google.com/abc" },
-            { "entryPointType": "phone", "uri": "tel:+49-30-1", "label": "+49 30 1", "pin": "123" },
-            { "entryPointType": "video", "uri": "javascript:alert(1)" },
-        ] },
-        "attachments": [
-            { "fileUrl": "https://drive.google.com/1", "title": "Agenda" },
-            { "fileUrl": "javascript:alert(1)", "title": "Trap" },
-        ],
-    });
-    for (name, value) in more.as_object().unwrap() {
-        meeting[name] = value.clone();
-    }
+    let meeting = invited_meeting();
     google.add(NINA, &meeting);
     let mut attendees = meeting["attendees"].clone();
     attendees[1]["responseStatus"] = "declined".into();
@@ -569,6 +678,7 @@ fn everything_google_knows_is_shown_only_to_the_owner() {
             "attachments": [{ "url": "https://drive.google.com/1", "title": "Agenda" }],
             "private": false,
             "free": true,
+            "callRequested": false,
         })
     );
     assert_eq!(extras[1]["date"], "2030-01-14");

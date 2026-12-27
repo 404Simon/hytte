@@ -9,6 +9,7 @@ use super::import::ImportedEvent;
 use super::text::{Description, Location, Title};
 use crate::calendars::{CalendarId, SubscriptionId};
 use crate::changes::Change;
+use crate::error::ApiError;
 use crate::projects::ProjectId;
 use crate::users::UserId;
 
@@ -17,6 +18,7 @@ pub struct Unsent {
     pub source: String,
     pub before: Option<ImportedEvent>,
     pub after: Option<ImportedEvent>,
+    pub moved_from: Option<SubscriptionId>,
     version: i64,
 }
 
@@ -50,29 +52,60 @@ pub async fn leave_calendar(
     db: &mut SqliteConnection,
     id: EventId,
     next: CalendarId,
-) -> sqlx::Result<()> {
-    let left = sqlx::query!(
-        r#"SELECT subscription_id AS "subscription_id!: SubscriptionId", source
+) -> Result<(), ApiError> {
+    let Some(left) = sqlx::query!(
+        r#"SELECT old.subscription_id AS "subscription_id!: SubscriptionId",
+                  extras AS "extras: types::Json<Vec<Extras>>",
+                  new.subscription_id IS old.subscription_id AS "same_source!: bool",
+                  EXISTS(
+                    SELECT 1 FROM google_calendars AS here
+                    JOIN google_calendars AS there USING (account_id)
+                    WHERE here.subscription_id = old.subscription_id
+                      AND there.subscription_id = new.subscription_id
+                  ) AS "same_account!: bool"
            FROM imported_events
-           JOIN events ON events.id = event_id JOIN calendars ON calendars.id = calendar_id
-           WHERE event_id = ? AND calendar_id <> ?"#,
-        id,
-        next
+           JOIN events ON events.id = event_id
+           JOIN calendars AS old ON old.id = calendar_id
+           JOIN calendars AS new ON new.id = ?
+           WHERE event_id = ? AND new.id <> old.id"#,
+        next,
+        id
     )
     .fetch_optional(&mut *db)
-    .await?;
-    if let Some(left) = left {
-        sqlx::query!(
-            "INSERT OR IGNORE INTO unsent_removals (subscription_id, source) VALUES (?, ?)",
-            left.subscription_id,
-            left.source
-        )
-        .execute(&mut *db)
-        .await?;
-        sqlx::query!("DELETE FROM imported_events WHERE event_id = ?", id)
-            .execute(db)
-            .await?;
+    .await?
+    else {
+        return Ok(());
+    };
+    if left.same_source {
+        return Err(ApiError::Conflict);
     }
+    if left.same_account {
+        sqlx::query!(
+            "UPDATE imported_events SET moved_from = nullif(
+               coalesce(moved_from, ?), (SELECT subscription_id FROM calendars WHERE id = ?)
+             ) WHERE event_id = ?",
+            left.subscription_id,
+            next,
+            id
+        )
+        .execute(db)
+        .await?;
+        return Ok(());
+    }
+    if Extras::of_series(&left.extras).needs_its_calendar() {
+        return Err(ApiError::Conflict);
+    }
+    sqlx::query!(
+        "INSERT OR IGNORE INTO unsent_removals (subscription_id, source)
+         SELECT coalesce(moved_from, ?), source FROM imported_events WHERE event_id = ?",
+        left.subscription_id,
+        id
+    )
+    .execute(&mut *db)
+    .await?;
+    sqlx::query!("DELETE FROM imported_events WHERE event_id = ?", id)
+        .execute(db)
+        .await?;
     Ok(())
 }
 
@@ -84,6 +117,8 @@ pub async fn unsent_events(
     let rows = sqlx::query!(
         r#"SELECT event_id AS "id: EventId", source,
                   content AS "before: types::Json<ImportedEvent>", unsent,
+                  extras AS "extras: types::Json<Vec<Extras>>",
+                  moved_from AS "moved_from: SubscriptionId",
                   events.deleted_at IS NOT NULL AS "deleted!: bool"
            FROM imported_events
            JOIN events ON events.id = event_id JOIN calendars ON calendars.id = calendar_id
@@ -100,15 +135,14 @@ pub async fn unsent_events(
         } else {
             let answered = before.as_ref().is_some_and(|event| event.answers.is_some());
             let owner = answered.then_some(owner);
-            let extras = before.as_ref().map(|event| event.extras.clone());
-            let extras = extras.unwrap_or_default();
-            Some(load(&mut *db, row.id, row.source.clone(), owner, extras).await?)
+            Some(load(&mut *db, row.id, row.source.clone(), owner, row.extras.0).await?)
         };
         events.push(Unsent {
             id: row.id,
             source: row.source,
             before,
             after,
+            moved_from: row.moved_from,
             version: row.unsent,
         });
     }
@@ -176,6 +210,24 @@ async fn load(
     })
 }
 
+pub async fn arrived(
+    db: &mut SqliteConnection,
+    id: EventId,
+    subscription_id: SubscriptionId,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE imported_events SET moved_from = (
+           SELECT nullif(?, subscription_id)
+           FROM events JOIN calendars ON calendars.id = calendar_id WHERE events.id = event_id
+         ) WHERE event_id = ?",
+        subscription_id,
+        id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn sent(db: &mut SqliteConnection, event: Unsent) -> sqlx::Result<()> {
     let content = event.after.map(types::Json);
     sqlx::query!(
@@ -195,7 +247,7 @@ pub async fn reject(
     project_id: ProjectId,
     event: &Unsent,
 ) -> sqlx::Result<Option<Change>> {
-    if event.before.is_none() {
+    if event.before.is_none() || event.moved_from.is_some() {
         sqlx::query!("DELETE FROM events WHERE id = ?", event.id)
             .execute(db)
             .await?;
