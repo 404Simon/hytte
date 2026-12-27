@@ -34,7 +34,7 @@ export function WeekView() {
 
   return (
     <div style={{ "--days": daysInWeek }} className="flex min-h-0 flex-1 flex-col pr-2 fold:pr-3.5">
-      <div className={`overflow-hidden [scrollbar-gutter:stable] ${COLUMNS}`}>
+      <div className={`overflow-x-hidden overflow-y-scroll ${COLUMNS}`}>
         {days.map((date, index) => (
           <h2
             key={date}
@@ -58,7 +58,7 @@ export function WeekView() {
         ref={scroller}
         aria-label={calendar.views.week}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-t-2xl [scrollbar-gutter:stable] max-fold:pb-24"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-scroll rounded-t-2xl max-fold:pb-24"
       >
         <div style={{ height: 24 * HOUR }} className={`relative ${COLUMNS}`}>
           {HOURS.map((hour) => (
@@ -90,7 +90,7 @@ function AllDay(props: { first: Day; count: number; occurrences: Occurrence[] })
   return (
     <div
       data-slides
-      className="ml-[2.6rem] grid max-h-29 shrink-0 auto-rows-[26px] grid-cols-[repeat(var(--days),minmax(0,1fr))] gap-y-[3px] overflow-x-hidden overflow-y-auto pb-2 [scrollbar-gutter:stable] fold:ml-13"
+      className="ml-[2.6rem] grid max-h-29 shrink-0 auto-rows-[26px] grid-cols-[repeat(var(--days),minmax(0,1fr))] gap-y-[3px] overflow-x-hidden overflow-y-scroll pb-2 fold:ml-13"
     >
       {placed.map((place) => (
         <EventChip
