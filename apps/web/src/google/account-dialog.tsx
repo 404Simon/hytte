@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { api, required, type Schemas } from "../api/client";
+import type { SubscriptionId } from "../api/schema";
 import { change } from "../copy/sync";
 import { useRemote } from "../copy/use-remote";
 import { fill, useTexts } from "../texts";
@@ -64,37 +65,78 @@ function Settings({ account: { id, email, expired } }: { account: Account }) {
 
 function Calendars({ accountId }: { accountId: Account["id"] }) {
   const { google: texts } = useTexts();
-  const { run, pending, error } = useAction({ 502: texts.failed });
   const load = useCallback(
     () =>
       required(api.GET("/google/accounts/{id}/calendars", { params: { path: { id: accountId } } })),
     [accountId],
   );
-  const { data: calendars, error: missing } = useRemote(load);
+  const { data: calendars, error } = useRemote(load);
 
-  function show({ id, subscriptionId }: Schemas["GoogleCalendar"]) {
-    return change<unknown>(
-      subscriptionId == null
-        ? api.POST("/google/accounts/{id}/calendars", {
-            params: { path: { id: accountId } },
-            body: { calendarId: id },
-          })
-        : api.DELETE("/subscriptions/{id}", { params: { path: { id: subscriptionId } } }),
-    );
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="mb-3 text-soft">{texts.choose}</legend>
+      {calendars?.map((calendar) => (
+        <CalendarToggle key={calendar.id} accountId={accountId} calendar={calendar} />
+      ))}
+      <ErrorText>{error}</ErrorText>
+    </fieldset>
+  );
+}
+
+interface CalendarToggleProps {
+  accountId: Account["id"];
+  calendar: Schemas["GoogleCalendar"];
+}
+
+function CalendarToggle({ accountId, calendar }: CalendarToggleProps) {
+  const { google: texts } = useTexts();
+  const { run, pending, error } = useAction({ 502: texts.failed });
+  const [shown, setShown] = useState<boolean>();
+  const wanted = useRef(false);
+  const subscriptionId = useRef(calendar.subscriptionId);
+
+  async function settle() {
+    try {
+      while (wanted.current !== (subscriptionId.current != null)) {
+        subscriptionId.current =
+          subscriptionId.current == null
+            ? await subscribe(accountId, calendar.id)
+            : await unsubscribe(subscriptionId.current);
+      }
+    } catch (failure) {
+      setShown(subscriptionId.current != null);
+      throw failure;
+    }
+  }
+
+  function show(next: boolean) {
+    wanted.current = next;
+    setShown(next);
+    if (!pending) run(settle);
   }
 
   return (
-    <fieldset disabled={pending} className="grid gap-3">
-      <legend className="mb-3 text-soft">{texts.choose}</legend>
-      {calendars?.map((calendar) => (
-        <Toggle
-          key={calendar.id}
-          label={calendar.name}
-          checked={calendar.subscriptionId != null}
-          onChange={() => run(() => show(calendar))}
-        />
-      ))}
-      <ErrorText>{missing ?? error}</ErrorText>
-    </fieldset>
+    <>
+      <Toggle
+        label={calendar.name}
+        checked={shown ?? calendar.subscriptionId != null}
+        onChange={show}
+      />
+      <ErrorText>{error}</ErrorText>
+    </>
   );
+}
+
+async function subscribe(accountId: Account["id"], calendarId: string) {
+  const request = api.POST("/google/accounts/{id}/calendars", {
+    params: { path: { id: accountId } },
+    body: { calendarId },
+  });
+  const { id } = await change(required(request));
+  return id;
+}
+
+async function unsubscribe(id: SubscriptionId) {
+  await change(api.DELETE("/subscriptions/{id}", { params: { path: { id } } }));
+  return null;
 }
