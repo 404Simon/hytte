@@ -49,6 +49,29 @@ test("reminders are turned on and off for a device", async ({ page }) => {
   await expect(device).not.toBeChecked();
 });
 
+for (const answer of ["refuses", "never answers"]) {
+  test(`the settings explain a push service that ${answer}`, async ({ page }) => {
+    await allowNotifications(page);
+    await page.addInitScript((refuses) => {
+      Object.assign(PushManager.prototype, {
+        getSubscription: () => Promise.resolve(null),
+        subscribe: () =>
+          new Promise((_, reject) => {
+            if (refuses) reject(new DOMException("Registration failed", "AbortError"));
+          }),
+      });
+    }, answer === "refuses");
+    await openAgenda(page);
+    await page.goto("/settings");
+    const device = page.getByRole("checkbox", { name: "Show reminders on this device" });
+    await device.press("Space");
+    await expect(page.getByText("This browser could not connect to a push service")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(device).not.toBeChecked();
+  });
+}
+
 test("an event follows its calendar until it gets its own reminders", async ({ page }) => {
   const { createToday, project } = await openAgenda(page);
   await createToday("Soundcheck");
