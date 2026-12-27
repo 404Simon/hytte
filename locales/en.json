@@ -208,6 +208,25 @@
     "delete": "Delete calendar",
     "deleted": "{calendar} moved to the trash"
   },
+  "reminders": {
+    "title": "Reminders",
+    "onThisDevice": "Show reminders on this device",
+    "where": "Pick the times in a calendar or in a single event.",
+    "unsupported": "This browser cannot show reminders. On an iPhone or iPad, add Hytte to the home screen first.",
+    "blocked": "Your browser blocks notifications from Hytte. Allow them in its settings.",
+    "deviceOff": "Reminders are off on this device.",
+    "openSettings": "Open settings",
+    "timed": "Remind me of events",
+    "allDay": "Remind me of all-day events",
+    "when": "Remind me",
+    "none": "No reminder",
+    "useDefaults": "Same as {calendar}",
+    "atStart": "At the start",
+    "before": "{length} before",
+    "sameDay": "Same day at {time}",
+    "dayBefore": "The day before at {time}",
+    "daysBefore": "{length} before at {time}"
+  },
   "subscriptions": {
     "title": "Subscribed calendars",
     "text": "Calendars from other apps. Click one to choose where it is shown.",

@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { change } from "../copy/sync";
 import { GoogleAccounts } from "../google/google-accounts";
 import { ProjectLinks } from "../project/project-links";
+import { DeviceReminders } from "../reminder/device-reminders";
 import { Subscriptions } from "../subscription/subscriptions";
 import { logOut, type User } from "../session";
 import { type Language, useTexts } from "../texts";
@@ -67,6 +68,7 @@ export function SettingsPage({ user, googleAccount }: Props) {
         <Section title={projects.title}>
           <ProjectLinks />
         </Section>
+        <DeviceReminders />
         <GoogleAccounts openId={googleAccount} />
         <Subscriptions />
         {user.role === "admin" && (

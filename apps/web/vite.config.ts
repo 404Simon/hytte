@@ -7,20 +7,27 @@ import { defineConfig, type Plugin, transformWithOxc } from "vite";
 
 const SERVICE_WORKER = "worker/service-worker.ts";
 
+async function buildServiceWorker(version: string, files: string[]): Promise<string> {
+  const source = await readFile(SERVICE_WORKER, "utf8");
+  const { code } = await transformWithOxc(source, SERVICE_WORKER);
+  return `const VERSION = "${version}";\nconst FILES = ${JSON.stringify(files)};\n${code}`;
+}
+
 function serviceWorker(): Plugin {
   return {
     name: "service-worker",
-    apply: "build",
+    configureServer({ middlewares }) {
+      middlewares.use("/service-worker.js", (_, response, next) => {
+        buildServiceWorker("dev", []).then((source) => {
+          response.setHeader("content-type", "text/javascript");
+          response.end(source);
+        }, next);
+      });
+    },
     async generateBundle(_, bundle) {
-      const files = JSON.stringify(
-        Object.keys(bundle).filter((name) => name.startsWith("assets/")),
-      );
-      const version = createHash("sha256").update(files).digest("hex").slice(0, 16);
-      const { code } = await transformWithOxc(
-        await readFile(SERVICE_WORKER, "utf8"),
-        SERVICE_WORKER,
-      );
-      const source = `const VERSION = "${version}";\nconst FILES = ${files};\n${code}`;
+      const files = Object.keys(bundle).filter((name) => name.startsWith("assets/"));
+      const version = createHash("sha256").update(files.join()).digest("hex").slice(0, 16);
+      const source = await buildServiceWorker(version, files);
       this.emitFile({ type: "asset", fileName: "service-worker.js", source });
     },
   };

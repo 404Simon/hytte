@@ -6,6 +6,7 @@ import { isEditable, type Occurrence } from "../calendar/occurrences";
 import { tones } from "../calendar/tones";
 import type { Place } from "../calendar/use-calendar";
 import { useProjectName } from "../project/use-project-name";
+import { EventReminders } from "../reminder/event-reminders";
 import { useTexts } from "../texts";
 import { LinkedText } from "../ui/linked-text";
 import { ROUND_BUTTON, Sheet } from "../ui/sheet";
@@ -97,6 +98,7 @@ function Details({ occurrence }: { occurrence: Occurrence }) {
           </Row>
         )}
         {repeat && <Row icon={<Repeat size={20} />}>{repeatText(repeat)}</Row>}
+        <EventReminders occurrence={occurrence} />
         <Row icon={<CalendarDays size={20} />}>
           {calendar.name}
           <span className="block text-sm text-soft">{projectName(project)}</span>

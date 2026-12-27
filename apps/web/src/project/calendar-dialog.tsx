@@ -1,7 +1,9 @@
-import { api } from "../api/client";
-import type { ProjectId } from "../api/schema";
-import type { Calendar } from "../copy/copy";
+import { api, required } from "../api/client";
+import type { CalendarId } from "../api/schema";
+import type { Calendar, Project } from "../copy/copy";
 import { change } from "../copy/sync";
+import { DeviceHint } from "../reminder/device-hint";
+import { chosenReminders, ReminderField } from "../reminder/reminder-field";
 import { fill, useTexts } from "../texts";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -14,31 +16,54 @@ import { useAction } from "../ui/use-action";
 import { ColorField } from "./color-field";
 
 interface Props {
-  projectId: ProjectId;
+  project: Project;
   editing: Calendar | "new" | null;
   onClose: () => void;
 }
 
-export function CalendarDialog({ projectId, editing, onClose }: Props) {
-  const { calendars: texts, common, subscriptions } = useTexts();
+export function CalendarDialog({ project, editing, onClose }: Props) {
+  const { calendars: texts, common, reminders: reminderTexts, subscriptions } = useTexts();
   const { run, pending, error } = useAction();
   const calendar = editing === "new" ? null : editing;
+  const manages = project.role !== "viewer";
+  const editable = manages && calendar?.subscription == null;
+  const { color = null, reminders } = calendar?.preferences ?? {};
+
+  function title() {
+    if (calendar === null) return texts.create;
+    return manages ? fill(texts.edit, { calendar: calendar.name }) : calendar.name;
+  }
 
   async function save(values: FormData) {
-    const body = { name: text(values, "name"), color: text(values, "color") };
-    await change<unknown>(
-      calendar === null
-        ? api.POST("/projects/{id}/calendars", { params: { path: { id: projectId } }, body })
-        : api.PUT("/projects/{id}/calendars/{calendar_id}", {
-            params: { path: { id: projectId, calendar_id: calendar.id } },
-            body,
-          }),
+    const id = editable ? await saveDetails(values) : calendar?.id;
+    if (id === undefined) return;
+    const params = { path: { id: project.id, calendar_id: id } };
+    const chosen = {
+      timed: chosenReminders(values, "timed"),
+      allDay: chosenReminders(values, "allDay"),
+    };
+    await change(
+      api.PUT("/projects/{id}/calendars/{calendar_id}/preferences", {
+        params,
+        body: { color, reminders: chosen },
+      }),
     );
     onClose();
   }
 
+  async function saveDetails(values: FormData): Promise<CalendarId> {
+    const body = { name: text(values, "name"), color: text(values, "color") };
+    if (calendar === null) {
+      const params = { path: { id: project.id } };
+      return (await required(api.POST("/projects/{id}/calendars", { params, body }))).id;
+    }
+    const params = { path: { id: project.id, calendar_id: calendar.id } };
+    await api.PUT("/projects/{id}/calendars/{calendar_id}", { params, body });
+    return calendar.id;
+  }
+
   async function remove({ id, name }: Calendar) {
-    const params = { path: { id: projectId, calendar_id: id } };
+    const params = { path: { id: project.id, calendar_id: id } };
     await change(api.DELETE("/projects/{id}/calendars/{calendar_id}", { params }));
     onClose();
     toast({
@@ -48,25 +73,35 @@ export function CalendarDialog({ projectId, editing, onClose }: Props) {
   }
 
   return (
-    <Dialog
-      open={editing !== null}
-      onClose={onClose}
-      title={calendar ? fill(texts.edit, { calendar: calendar.name }) : texts.create}
-    >
-      {calendar?.subscription == null ? (
-        <Form submit={save} label={common.save}>
-          <Field label={texts.name} name="name" defaultValue={calendar?.name} required />
-          <ColorField label={texts.color} name="color" color={calendar?.color} />
-        </Form>
-      ) : (
-        <p className="mb-5 text-soft">{subscriptions.readOnly}</p>
-      )}
+    <Dialog open={editing !== null} onClose={onClose} title={title()}>
+      {calendar?.subscription != null && <p className="mb-5 text-soft">{subscriptions.readOnly}</p>}
+      <Form submit={save} label={common.save}>
+        {editable && (
+          <>
+            <Field label={texts.name} name="name" defaultValue={calendar?.name} required />
+            <ColorField label={texts.color} name="color" color={calendar?.color} />
+          </>
+        )}
+        <ReminderField
+          label={reminderTexts.timed}
+          name="timed"
+          allDay={false}
+          chosen={reminders?.timed ?? []}
+        />
+        <ReminderField
+          label={reminderTexts.allDay}
+          name="allDay"
+          allDay
+          chosen={reminders?.allDay ?? []}
+        />
+        <DeviceHint />
+      </Form>
       {calendar === null && (
         <p className="mt-3 text-center">
           <TextLink to="/settings">{subscriptions.open}</TextLink>
         </p>
       )}
-      {calendar !== null && (
+      {manages && calendar !== null && (
         <Button
           look="quiet"
           disabled={pending}

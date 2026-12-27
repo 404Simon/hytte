@@ -26,7 +26,10 @@ export function Modal({ open, onClose, dock, className, style, children }: Props
     >
       <Base.Portal container={dock} className={docked ? "h-full" : ""}>
         {!docked && (
-          <Base.Backdrop className="fixed inset-0 z-8 bg-scrim transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+          <Base.Backdrop
+            forceRender
+            className="fixed inset-0 z-8 bg-scrim transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0"
+          />
         )}
         <Base.Popup
           ref={popup}
