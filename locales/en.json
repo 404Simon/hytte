@@ -103,7 +103,7 @@
     "newPeopleBlocked": "Only the admin can invite people who have no account yet.",
     "mailFailed": "The email could not be sent. Nobody was invited.",
     "linkFor": "{email} has no account yet. This link works once for seven days.",
-    "willSee": "{email} sees the invite in Hytte.",
+    "inviteDone": "{email} is invited.",
     "remove": "Remove",
     "removeTitle": "Remove {name}?",
     "removeText": "The events stay in the project.",

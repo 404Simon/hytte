@@ -99,6 +99,7 @@ function RegisterForm({ invite }: { invite: Invite }) {
         name="email"
         type="email"
         defaultValue={invite.email ?? undefined}
+        readOnly={invite.email != null}
         autoComplete="username"
         required
       />

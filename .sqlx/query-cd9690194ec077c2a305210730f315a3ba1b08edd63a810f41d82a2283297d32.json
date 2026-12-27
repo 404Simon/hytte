@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM invites WHERE token_hash = ?\n           RETURNING email AS \"email: Email\",\n                     project_invite_id AS \"project_invite_id: ProjectInviteId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "email: Email",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "name": "project_invite_id: ProjectInviteId",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "project_invite_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "cd9690194ec077c2a305210730f315a3ba1b08edd63a810f41d82a2283297d32"
+}

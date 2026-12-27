@@ -103,7 +103,7 @@
     "newPeopleBlocked": "Nur der Admin kann Leute ohne Konto einladen.",
     "mailFailed": "Die E-Mail konnte nicht gesendet werden. Niemand wurde eingeladen.",
     "linkFor": "{email} hat noch kein Konto. Dieser Link funktioniert einmal und sieben Tage lang.",
-    "willSee": "{email} sieht die Einladung in Hytte.",
+    "inviteDone": "{email} ist eingeladen.",
     "remove": "Entfernen",
     "removeTitle": "{name} entfernen?",
     "removeText": "Die Termine bleiben im Projekt.",

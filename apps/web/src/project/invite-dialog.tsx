@@ -47,7 +47,9 @@ export function InviteDialog({ open, onClose, projectId }: Props) {
       ) : (
         <>
           <p className="mb-4">
-            {fill(created.token != null ? texts.linkFor : texts.willSee, { email: created.email })}
+            {fill(created.token != null ? texts.linkFor : texts.inviteDone, {
+              email: created.email,
+            })}
           </p>
           {created.token != null && <LinkField path={`/invite#${created.token}`} />}
         </>
