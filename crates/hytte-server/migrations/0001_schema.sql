@@ -173,6 +173,22 @@ BEGIN
     AND subscription_id IN (SELECT id FROM subscriptions WHERE user_id = OLD.user_id);
 END;
 
+CREATE TRIGGER removed_members_take_their_invites_along AFTER DELETE ON project_members
+BEGIN
+  DELETE FROM project_invites WHERE project_id = OLD.project_id AND invited_by = OLD.user_id;
+END;
+
+CREATE TRIGGER former_owners_take_their_invites_along AFTER UPDATE OF role ON project_members
+WHEN OLD.role = 'owner' AND NEW.role <> 'owner'
+BEGIN
+  DELETE FROM project_invites WHERE project_id = OLD.project_id AND invited_by = OLD.user_id;
+END;
+
+CREATE TRIGGER removed_users_take_their_invites_along BEFORE DELETE ON users
+BEGIN
+  DELETE FROM project_invites WHERE invited_by = OLD.id;
+END;
+
 CREATE TRIGGER unlinked_calendars_are_removed AFTER DELETE ON calendars
 WHEN OLD.subscription_id IS NOT NULL
 BEGIN

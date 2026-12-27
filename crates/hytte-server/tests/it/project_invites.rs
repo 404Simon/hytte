@@ -321,3 +321,46 @@ fn invites_arrive_by_email() {
     assert_eq!(mail.to, NEW);
     assert_eq!(mail.token("invite"), invite["token"]);
 }
+
+#[test]
+fn an_owner_who_loses_the_project_loses_their_invites() {
+    for (method, change) in [
+        (Method::PATCH, json!({ "role": "editor" })),
+        (Method::DELETE, Value::Null),
+    ] {
+        let band = Band::owned_by_bob();
+        band.server.join(&band.path, &band.bob, &band.eve, "editor");
+        let members = band.get(&format!("{}/members", band.path), &band.bob);
+        let [bob, eve] = [0, 1].map(|index| {
+            let id = members[index]["id"].as_str().unwrap();
+            format!("{}/members/{id}", band.path)
+        });
+        let owner = json!({ "role": "owner" });
+        band.send(Method::PATCH, &eve, &band.bob, &owner);
+        let bobs: Value = band.invite(&band.bob, NEW).json().unwrap();
+        let eves: Value = band.invite(&band.eve, "newer@example.org").json().unwrap();
+
+        let changed = band.send(method, &bob, &band.eve, &change);
+
+        assert_eq!(changed.status(), StatusCode::NO_CONTENT);
+        let signed_up = band.sign_up(&bobs["token"], NEW);
+        assert_eq!(signed_up.status(), StatusCode::NOT_FOUND);
+        let kept = band.sign_up(&eves["token"], "newer@example.org");
+        assert_eq!(kept.status(), StatusCode::CREATED);
+    }
+}
+
+#[test]
+fn a_removed_account_leaves_no_invites_behind() {
+    let band = Band::owned_by_bob();
+    let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
+    band.server.join(&band.path, &band.bob, &band.eve, "editor");
+    let members = band.get(&format!("{}/members", band.path), &band.bob);
+    let bob = format!("/users/{}", members[0]["id"].as_str().unwrap());
+
+    let removed = band.send(Method::DELETE, &bob, &band.admin, &Value::Null);
+
+    assert_eq!(removed.status(), StatusCode::NO_CONTENT);
+    let signed_up = band.sign_up(&invite["token"], NEW);
+    assert_eq!(signed_up.status(), StatusCode::NOT_FOUND);
+}
