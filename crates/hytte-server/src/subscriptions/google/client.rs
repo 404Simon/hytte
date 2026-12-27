@@ -297,8 +297,26 @@ impl Google {
         body: Option<&Value>,
     ) -> Result<Vec<u8>, GoogleError> {
         let mut url = self.url(path);
-        url.query_pairs_mut().append_pair("sendUpdates", "all");
+        url.query_pairs_mut().extend_pairs([
+            ("sendUpdates", "all"),
+            ("conferenceDataVersion", "1"),
+            ("supportsAttachments", "true"),
+        ]);
         self.request(account_id, method, url, body).await
+    }
+
+    pub async fn move_event(
+        &self,
+        account_id: AccountId,
+        calendar_id: &str,
+        event_id: &str,
+        destination: &str,
+    ) -> Result<(), GoogleError> {
+        let mut url = self.url(&["calendars", calendar_id, "events", event_id, "move"]);
+        url.query_pairs_mut()
+            .extend_pairs([("destination", destination), ("sendUpdates", "all")]);
+        self.request(account_id, Method::POST, url, None).await?;
+        Ok(())
     }
 
     pub async fn instance(

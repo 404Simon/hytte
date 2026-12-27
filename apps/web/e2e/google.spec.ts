@@ -169,3 +169,25 @@ test("calendars switch at once while Google is slow", async ({ page }) => {
   await expect(subscriptions.getByRole("listitem")).toHaveCount(others.length);
   await expect(subscriptions.getByRole("button", { name: "Private" })).toBeHidden();
 });
+
+test("an event with guests only moves within its Google account", async ({ page }) => {
+  const email = uniqueEmail("nina");
+  const google = googleOf(email);
+  await google.add({
+    id: "lunch",
+    summary: "Lunch",
+    start: at("12:00"),
+    end: at("13:00"),
+    attendees: [{ email: "mira@example.org", responseStatus: "accepted" }],
+  });
+  await openBand(page);
+  await showPrivateCalendar(page, email);
+
+  await page.goto("/?view=agenda");
+  await eventOn(page, TUESDAY, "Lunch").click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit event" });
+  await editor.getByRole("radio", { name: "Rehearsals" }).press("Space");
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor.getByRole("alert")).toContainText("the same Google account");
+});

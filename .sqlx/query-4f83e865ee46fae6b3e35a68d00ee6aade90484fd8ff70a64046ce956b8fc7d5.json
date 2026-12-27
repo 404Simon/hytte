@@ -1,0 +1,52 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT old.subscription_id AS \"subscription_id!: SubscriptionId\",\n                  extras AS \"extras: types::Json<Vec<Extras>>\",\n                  new.subscription_id IS old.subscription_id AS \"same_source!: bool\",\n                  EXISTS(\n                    SELECT 1 FROM google_calendars AS here\n                    JOIN google_calendars AS there USING (account_id)\n                    WHERE here.subscription_id = old.subscription_id\n                      AND there.subscription_id = new.subscription_id\n                  ) AS \"same_account!: bool\"\n           FROM imported_events\n           JOIN events ON events.id = event_id\n           JOIN calendars AS old ON old.id = calendar_id\n           JOIN calendars AS new ON new.id = ?\n           WHERE event_id = ? AND new.id <> old.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "subscription_id!: SubscriptionId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "subscription_id"
+          }
+        }
+      },
+      {
+        "name": "extras: types::Json<Vec<Extras>>",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "extras"
+          }
+        }
+      },
+      {
+        "name": "same_source!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "same_account!: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4f83e865ee46fae6b3e35a68d00ee6aade90484fd8ff70a64046ce956b8fc7d5"
+}

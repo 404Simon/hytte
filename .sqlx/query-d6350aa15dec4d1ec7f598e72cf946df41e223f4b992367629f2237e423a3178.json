@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT event_id AS \"id: EventId\", source,\n                  content AS \"before: types::Json<ImportedEvent>\", unsent,\n                  events.deleted_at IS NOT NULL AS \"deleted!: bool\"\n           FROM imported_events\n           JOIN events ON events.id = event_id JOIN calendars ON calendars.id = calendar_id\n           WHERE unsent > 0 AND subscription_id = ?",
+  "query": "SELECT event_id AS \"id: EventId\", source,\n                  content AS \"before: types::Json<ImportedEvent>\", unsent,\n                  extras AS \"extras: types::Json<Vec<Extras>>\",\n                  moved_from AS \"moved_from: SubscriptionId\",\n                  events.deleted_at IS NOT NULL AS \"deleted!: bool\"\n           FROM imported_events\n           JOIN events ON events.id = event_id JOIN calendars ON calendars.id = calendar_id\n           WHERE unsent > 0 AND subscription_id = ?",
   "describe": {
     "columns": [
       {
@@ -48,8 +48,30 @@
         }
       },
       {
-        "name": "deleted!: bool",
+        "name": "extras: types::Json<Vec<Extras>>",
         "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "extras"
+          }
+        }
+      },
+      {
+        "name": "moved_from: SubscriptionId",
+        "ordinal": 5,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "moved_from"
+          }
+        }
+      },
+      {
+        "name": "deleted!: bool",
+        "ordinal": 6,
         "type_info": "Integer",
         "origin": "Expression"
       }
@@ -62,8 +84,10 @@
       false,
       true,
       false,
+      false,
+      true,
       false
     ]
   },
-  "hash": "dbbc1c243c988c8af974ff13986eb6dffe03a9ac877873641b68d073edb10cd1"
+  "hash": "d6350aa15dec4d1ec7f598e72cf946df41e223f4b992367629f2237e423a3178"
 }

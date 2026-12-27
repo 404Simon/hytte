@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE OR REPLACE google_events SET subscription_id = ?1\n             WHERE subscription_id = ?2\n               AND (id = ?3 OR resource ->> '$.recurringEventId' = ?3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "1f6f3dc3d4d8f7e96295420b05bb2e0f1bd4cd3f86d87ad2a99f62d3159670f8"
+}

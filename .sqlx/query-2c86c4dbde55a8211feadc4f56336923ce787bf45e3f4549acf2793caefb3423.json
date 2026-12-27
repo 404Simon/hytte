@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE imported_events SET moved_from = nullif(\n               coalesce(moved_from, ?), (SELECT subscription_id FROM calendars WHERE id = ?)\n             ) WHERE event_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "2c86c4dbde55a8211feadc4f56336923ce787bf45e3f4549acf2793caefb3423"
+}

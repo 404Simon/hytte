@@ -280,6 +280,7 @@
     "created": "Added to {calendar}",
     "changed": "Saved",
     "whichOnes": "This event repeats. Which ones do you want to change?",
+    "cannotMove": "Events with guests, a video call or attachments can only move between calendars of the same Google account.",
     "invalid": "Hytte cannot save this. Check the dates.",
     "noCalendar": "An event needs a calendar, and you have none yet.",
     "openProject": "Open {project}"

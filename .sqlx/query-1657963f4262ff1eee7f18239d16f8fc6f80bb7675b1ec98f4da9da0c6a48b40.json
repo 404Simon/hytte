@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT extras AS \"extras: types::Json<Vec<Extras>>\" FROM imported_events\n           WHERE event_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "extras: types::Json<Vec<Extras>>",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "extras"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1657963f4262ff1eee7f18239d16f8fc6f80bb7675b1ec98f4da9da0c6a48b40"
+}

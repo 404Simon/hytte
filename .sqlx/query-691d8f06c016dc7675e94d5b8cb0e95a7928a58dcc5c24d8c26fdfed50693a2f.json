@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source AS \"source!: String\" FROM (\n             SELECT source, subscription_id FROM unsent_removals\n             UNION ALL\n             SELECT source, moved_from FROM imported_events\n           ) JOIN calendars USING (subscription_id)\n           WHERE calendars.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "source!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imported_events",
+            "name": "source"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "691d8f06c016dc7675e94d5b8cb0e95a7928a58dcc5c24d8c26fdfed50693a2f"
+}

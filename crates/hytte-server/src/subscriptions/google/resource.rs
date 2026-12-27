@@ -1,14 +1,15 @@
+mod extras;
+
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use self::extras::write_extras;
+use super::super::source::SourceEvent;
+use crate::events::{Answer, Changes, ImportedEvent};
 use hytte_core::{Date, InvalidSpan, Moment, Repeat, RepeatEnd, Schedule, Shape, Span, Zone};
 use hytte_ics::{Details, Exception, read_recurrence};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use url::Url;
-
-use super::super::source::SourceEvent;
-use crate::events::{Answer, Attachment, Call, CallKind, Changes, Extras, Guest, ImportedEvent};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -256,44 +257,6 @@ impl Resource {
         self.transparency == "transparent"
     }
 
-    fn extras(&self, date: Option<Date>) -> Extras {
-        let (rooms, people): (Vec<_>, Vec<_>) = self
-            .attendees
-            .iter()
-            .filter(|attendee| !attendee.is_self)
-            .partition(|attendee| attendee.resource);
-        let creator = Some(&self.creator).filter(|person| person.email != self.organizer.email);
-        Extras {
-            date,
-            url: web_link(&self.html_link),
-            organizer: self.organizer.other_name(),
-            creator: creator.and_then(Person::other_name),
-            guests: people.into_iter().map(Attendee::guest).collect(),
-            rooms: rooms.into_iter().map(Attendee::name_or_email).collect(),
-            calls: self.calls(),
-            attachments: self.attachments.iter().filter_map(File::read).collect(),
-            private: self.is_private(),
-            free: self.is_free(),
-        }
-    }
-
-    fn calls(&self) -> Vec<Call> {
-        let entry_points = &self.conference_data.entry_points;
-        let calls: Vec<_> = entry_points.iter().filter_map(EntryPoint::read).collect();
-        if !calls.is_empty() {
-            return calls;
-        }
-        web_link(&self.hangout_link)
-            .map(|url| Call {
-                kind: CallKind::Video,
-                url,
-                label: None,
-                code: None,
-            })
-            .into_iter()
-            .collect()
-    }
-
     fn span(&self, zone: &Zone) -> Result<Span, Unreadable> {
         let shape = match (&self.start, &self.end) {
             (Some(Point::Day { date: start }), Some(Point::Day { date: end })) => Shape::AllDay {
@@ -323,75 +286,7 @@ impl Resource {
     }
 }
 
-fn web_link(text: &str) -> Option<Url> {
-    let url: Url = text.parse().ok()?;
-    ["http", "https"].contains(&url.scheme()).then_some(url)
-}
-
-impl Person {
-    fn other_name(&self) -> Option<String> {
-        if self.is_self || self.email.is_empty() {
-            return None;
-        }
-        Some(self.display_name.as_ref().unwrap_or(&self.email).clone())
-    }
-}
-
-impl EntryPoint {
-    fn read(&self) -> Option<Call> {
-        let (kind, url) = match self.kind.as_str() {
-            "video" => (CallKind::Video, web_link(&self.uri)?),
-            "more" => (CallKind::More, web_link(&self.uri)?),
-            "phone" => {
-                let url: Url = self.uri.parse().ok()?;
-                (
-                    CallKind::Phone,
-                    Some(url).filter(|url| url.scheme() == "tel")?,
-                )
-            }
-            _ => return None,
-        };
-        let code = [
-            &self.pin,
-            &self.passcode,
-            &self.password,
-            &self.access_code,
-            &self.meeting_code,
-        ];
-        Some(Call {
-            kind,
-            url,
-            label: self.label.clone(),
-            code: code.into_iter().flatten().next().cloned(),
-        })
-    }
-}
-
-impl File {
-    fn read(&self) -> Option<Attachment> {
-        Some(Attachment {
-            url: web_link(&self.file_url)?,
-            title: self.title.clone(),
-        })
-    }
-}
-
 impl Attendee {
-    fn guest(&self) -> Guest {
-        Guest {
-            email: self.email.clone(),
-            name: self.display_name.clone(),
-            answer: self.answer(),
-            optional: self.optional,
-            companions: self.additional_guests,
-            comment: self.comment.clone(),
-        }
-    }
-
-    fn name_or_email(&self) -> String {
-        self.display_name.as_ref().unwrap_or(&self.email).clone()
-    }
-
     fn answer(&self) -> Option<Answer> {
         match self.response_status.as_str() {
             "accepted" => Some(Answer::Yes),

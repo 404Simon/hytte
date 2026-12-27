@@ -61,7 +61,8 @@ pub async fn changed_since(
                     WHERE event_id = live_events.id AND project_id = live_events.project_id
                   ) AS "answers!: types::Json<Vec<GivenAnswer>>",
                   coalesce((
-                    SELECT content -> '$.extras' FROM imported_events
+                    SELECT extras FROM imported_events
+                    JOIN projects ON projects.id = live_events.project_id AND personal_of IS NOT NULL
                     WHERE event_id = live_events.id
                   ), '[]') AS "extras!: types::Json<Vec<Extras>>",
                   (

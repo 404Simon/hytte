@@ -10,7 +10,7 @@ use utoipa_axum::routes;
 
 use super::edit::Edit;
 use super::{
-    ChangeEvent, EventId, answers, audience, exceptions, load_schedule, news, reminders,
+    ChangeEvent, EventId, answers, audience, exceptions, extras, load_schedule, news, reminders,
     require_event, set_schedule,
 };
 use crate::app::AppState;
@@ -112,6 +112,7 @@ async fn split(
     answers::copy(&mut tx, id, date, new_id).await?;
     news::move_from(&mut tx, id, date, new_id).await?;
     reminders::copy(&mut tx, id, new_id).await?;
+    extras::copy(&mut tx, id, new_id).await?;
     set_schedule(&mut tx, id, first).await?;
     set_schedule(&mut tx, new_id, second).await?;
     Edit::start(tx, project_id, user, new_id, None).await

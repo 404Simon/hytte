@@ -96,10 +96,10 @@ impl Link {
             schedule: event.schedule.clone(),
             exceptions: exceptions.collect(),
             answers: event.answers.clone().filter(|_| !hidden),
-            extras: if self.personal && !hidden {
-                event.extras.clone()
-            } else {
+            extras: if hidden {
                 Vec::new()
+            } else {
+                event.extras.clone()
             },
             locked: hidden || event.locked,
         })

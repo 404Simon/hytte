@@ -107,6 +107,10 @@ pub fn router() -> Router {
             patch(change).delete(remove).get(show),
         )
         .route(
+            "/calendar/calendars/{calendar}/events/{id}/move",
+            post(move_event),
+        )
+        .route(
             "/calendar/calendars/{calendar}/events/{id}/instances",
             get(instances),
         )
@@ -395,6 +399,40 @@ async fn remove(
 }
 
 #[derive(Deserialize)]
+struct Move {
+    destination: String,
+}
+
+async fn move_event(
+    Account(_): Account,
+    State(world): State<Shared>,
+    Path((name, id)): Path<(String, String)>,
+    Query(Move { destination }): Query<Move>,
+) -> Result<Json<Value>, Refusal> {
+    let mut world = world.lock();
+    if world.readonly.contains(&destination) {
+        return Err(Refusal(StatusCode::FORBIDDEN, "requiredAccessLevel"));
+    }
+    let calendar = world.calendars.entry(name).or_default();
+    let fields = find(calendar, &id)?;
+    let changed: Vec<_> = calendar
+        .events
+        .extract_if(.., |_, event| {
+            event.fields.get("recurringEventId") == Some(&json!(id))
+        })
+        .collect();
+    let mut cancelled = fields.clone();
+    cancelled.insert("status".to_owned(), "cancelled".into());
+    save(calendar, &id, cancelled);
+    let calendar = world.calendars.entry(destination).or_default();
+    save(calendar, &id, fields.clone());
+    for (id, event) in changed {
+        save(calendar, &id, event.fields);
+    }
+    Ok(Json(fields.into()))
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct FindInstance {
     original_start: String,
@@ -452,6 +490,16 @@ fn instance(calendar: &Calendar, id: &str) -> Option<Fields> {
 }
 
 fn normalize(fields: &mut Fields) -> Result<(), Refusal> {
+    let request = fields
+        .get("conferenceData")
+        .and_then(|data| data.get("createRequest"));
+    if request.is_some() {
+        let url = "https://meet.google.com/new";
+        let entry_point = json!({ "entryPointType": "video", "uri": url });
+        let conference = json!({ "entryPoints": [entry_point] });
+        fields.insert("conferenceData".to_owned(), conference);
+        fields.insert("hangoutLink".to_owned(), url.into());
+    }
     let invalid = || Refusal(StatusCode::BAD_REQUEST, "invalid");
     for name in ["start", "end"] {
         let point = fields
