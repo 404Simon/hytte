@@ -1093,6 +1093,8 @@ dependencies = [
  "calcard",
  "hytte-core",
  "jiff",
+ "proptest",
+ "serde_json",
  "thiserror",
 ]
 
