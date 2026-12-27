@@ -243,6 +243,14 @@ fn takes_the_newest_version_of_an_event() {
 }
 
 #[test]
+fn tells_busy_events_from_free_ones() {
+    let start = "DTSTART:20260105T090000Z";
+    assert!(event(start).busy);
+    assert!(event(&format!("{start}\nTRANSP:OPAQUE")).busy);
+    assert!(!event(&format!("{start}\nTRANSP:TRANSPARENT")).busy);
+}
+
+#[test]
 fn leaves_out_cancelled_events() {
     let calendar = parse(&WEEKLY.replace("SUMMARY:Lecture", "STATUS:CANCELLED"));
     assert_eq!(calendar.events, []);

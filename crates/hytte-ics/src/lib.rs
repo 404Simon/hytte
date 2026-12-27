@@ -18,6 +18,7 @@ pub struct Calendar {
 pub struct Event {
     pub key: Key,
     pub details: Details,
+    pub busy: bool,
     pub schedule: Schedule,
     pub exceptions: BTreeMap<Date, Exception>,
 }
