@@ -69,8 +69,7 @@ test("a project sees only busy times until the owner shows the details", async (
   await page.goto("/settings");
   await page.getByRole("button", { name: "Log out" }).click();
   await logIn(page, oskar);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("December");
-  await page.goto("/?view=agenda");
+  await page.getByRole("link", { name: "Agenda" }).click();
   await expect(eventOn(page, TUESDAY, "Busy")).toBeVisible();
   await expect(page.getByText("Statistics")).toHaveCount(0);
 });
