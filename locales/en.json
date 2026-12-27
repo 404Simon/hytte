@@ -253,6 +253,9 @@
     "delete": "Delete subscription",
     "deleteTitle": "Delete {calendar}?",
     "deleteText": "The calendar disappears from all projects.",
+    "remove": "Remove from project",
+    "removeTitle": "Remove {calendar} from the project?",
+    "removeText": "The person who added it can show it here again in their settings.",
     "readOnly": "This calendar is a subscription. The person who added it can change it in their settings."
   },
   "google": {
