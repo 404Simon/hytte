@@ -24,6 +24,7 @@ mod preferences;
 mod project_invites;
 mod project_members;
 mod projects;
+mod push;
 mod serve;
 mod server;
 mod smtp;

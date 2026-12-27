@@ -22,24 +22,24 @@ pub fn router() -> OpenApiRouter<AppState> {
 
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-struct EventOccurrence {
-    event_id: EventId,
-    calendar_id: CalendarId,
-    date: Option<Date>,
-    title: Title,
-    description: Description,
-    location: Location,
-    span: Span,
+pub struct EventOccurrence {
+    pub event_id: EventId,
+    pub calendar_id: CalendarId,
+    pub date: Option<Date>,
+    pub title: Title,
+    pub description: Description,
+    pub location: Location,
+    pub span: Span,
 }
 
-struct Event {
-    id: EventId,
-    calendar_id: CalendarId,
-    title: Title,
-    description: Description,
-    location: Location,
-    schedule: types::Json<Schedule>,
-    exceptions: types::Json<Vec<EventException>>,
+pub struct Event {
+    pub id: EventId,
+    pub calendar_id: CalendarId,
+    pub title: Title,
+    pub description: Description,
+    pub location: Location,
+    pub schedule: types::Json<Schedule>,
+    pub exceptions: types::Json<Vec<EventException>>,
 }
 
 #[utoipa::path(get, path = "/occurrences", params(("from" = Date, Query), ("to" = Date, Query), ("zone" = Zone, Query)), responses((status = 200, body = Vec<EventOccurrence>)))]
@@ -77,7 +77,7 @@ async fn list(
 }
 
 impl Event {
-    fn occurrences(self, range: &Range) -> Vec<EventOccurrence> {
+    pub fn occurrences(self, range: &Range) -> Vec<EventOccurrence> {
         let exceptions = self
             .exceptions
             .iter()

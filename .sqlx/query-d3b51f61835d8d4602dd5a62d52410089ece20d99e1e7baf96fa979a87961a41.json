@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT answer AS \"answer: Answer\" FROM event_answers\n           WHERE event_id = ? AND user_id = ? AND date IN ('', ?) ORDER BY date DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "answer: Answer",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_answers",
+            "name": "answer"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d3b51f61835d8d4602dd5a62d52410089ece20d99e1e7baf96fa979a87961a41"
+}

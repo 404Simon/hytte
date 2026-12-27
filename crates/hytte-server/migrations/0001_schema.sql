@@ -1,6 +1,7 @@
 CREATE TABLE settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
-  owners_invite_new_people INTEGER NOT NULL CHECK (owners_invite_new_people IN (0, 1))
+  owners_invite_new_people INTEGER NOT NULL CHECK (owners_invite_new_people IN (0, 1)),
+  reminded_until INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 INSERT INTO settings (id, owners_invite_new_people) VALUES (1, 1);
@@ -22,6 +23,14 @@ CREATE TABLE sessions (
 ) STRICT;
 
 CREATE INDEX sessions_user_id ON sessions(user_id);
+
+CREATE TABLE push_devices (
+  token_hash BLOB PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  public_key BLOB NOT NULL,
+  secret BLOB NOT NULL,
+  zone TEXT NOT NULL
+) STRICT;
 
 CREATE TABLE password_resets (
   user_id BLOB PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

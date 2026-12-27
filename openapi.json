@@ -1378,6 +1378,43 @@
         }
       }
     },
+    "/push/device": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDevice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      },
+      "delete": {
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/push/key": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKey"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/subscriptions": {
       "get": {
         "responses": {
@@ -2230,6 +2267,21 @@
           },
           "timed": {
             "$ref": "#/components/schemas/Reminders"
+          }
+        }
+      },
+      "DeviceKeys": {
+        "type": "object",
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "properties": {
+          "auth": {
+            "type": "string"
+          },
+          "p256dh": {
+            "type": "string"
           }
         }
       },
@@ -3117,6 +3169,36 @@
           "editor",
           "owner"
         ]
+      },
+      "PushDevice": {
+        "type": "object",
+        "required": [
+          "endpoint",
+          "keys",
+          "zone"
+        ],
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/DeviceKeys"
+          },
+          "zone": {
+            "$ref": "#/components/schemas/Zone"
+          }
+        }
+      },
+      "PushKey": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        }
       },
       "ReceivedInvite": {
         "type": "object",

@@ -2,6 +2,8 @@ mod client;
 mod resource;
 mod sync;
 
+use std::collections::BTreeSet;
+
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -20,11 +22,12 @@ use super::{create, show_in_personal_project};
 use crate::app::AppState;
 use crate::auth::session::{AdminSession, Session};
 use crate::auth::token::{self, Token};
-use crate::calendars::{Access, Color, SubscriptionId};
+use crate::calendars::{Access, Color, SubscriptionId, remind_by_default};
 use crate::changes::Live;
 use crate::db::begin_write;
 use crate::error::ApiError;
 use crate::projects::ProjectId;
+use crate::reminders::Reminders;
 use crate::users::{Email, Name, UserId};
 
 const DEFAULT_COLOR: &str = "#4285f4";
@@ -356,6 +359,7 @@ async fn subscribe(
         Access::Details
     };
     let changes = show_in_personal_project(&mut tx, id, &session.user, access, &events).await?;
+    remind_by_default(&mut tx, id, session.user.id, listed.reminders()?).await?;
     live.commit(tx, &changes).await?;
     Ok(Json(AddedCalendar { id }))
 }
@@ -407,6 +411,16 @@ impl ListedCalendar {
     fn color(&self) -> anyhow::Result<Color> {
         let color = self.background_color.as_deref().unwrap_or(DEFAULT_COLOR);
         Ok(color.parse().or_else(|_| DEFAULT_COLOR.parse())?)
+    }
+
+    fn reminders(&self) -> anyhow::Result<Reminders> {
+        let minutes: BTreeSet<_> = self
+            .default_reminders
+            .iter()
+            .filter(|reminder| reminder.method == "popup")
+            .map(|reminder| reminder.minutes)
+            .collect();
+        Ok(minutes.try_into()?)
     }
 }
 

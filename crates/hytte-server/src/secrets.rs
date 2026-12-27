@@ -15,22 +15,11 @@ pub struct Secrets(Arc<RandomizedNonceKey>);
 impl Secrets {
     pub fn open(data_dir: &Path) -> anyhow::Result<Self> {
         let path = data_dir.join("secret.key");
-        let key = match fs::read(&path) {
-            Err(error) if error.kind() == ErrorKind::NotFound => {
-                let mut key = [0; KEY_LEN];
-                getrandom::fill(&mut key)?;
-                let mut file = OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .mode(0o600)
-                    .open(&path)
-                    .with_context(|| format!("create {}", path.display()))?;
-                file.write_all(&key)?;
-                file.sync_all()?;
-                key.to_vec()
-            }
-            key => key.with_context(|| format!("read {}", path.display()))?,
-        };
+        let key = read_or_create(&path, || {
+            let mut key = vec![0; KEY_LEN];
+            getrandom::fill(&mut key)?;
+            Ok(key)
+        })?;
         let key = RandomizedNonceKey::new(&AES_256_GCM, &key)
             .map_err(|_| anyhow!("{} is not a key", path.display()))?;
         Ok(Self(Arc::new(key)))
@@ -55,6 +44,27 @@ impl Secrets {
             .open_in_place(Nonce::from(nonce), Aad::empty(), &mut text)
             .map_err(|_| anyhow!("a secret does not fit the key"))?;
         Ok(String::from_utf8(text.to_vec())?)
+    }
+}
+
+pub fn read_or_create(
+    path: &Path,
+    create: impl FnOnce() -> anyhow::Result<Vec<u8>>,
+) -> anyhow::Result<Vec<u8>> {
+    match fs::read(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            let content = create()?;
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(path)
+                .with_context(|| format!("create {}", path.display()))?;
+            file.write_all(&content)?;
+            file.sync_all()?;
+            Ok(content)
+        }
+        content => content.with_context(|| format!("read {}", path.display())),
     }
 }
 

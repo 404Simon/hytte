@@ -17,6 +17,13 @@ pub enum Language {
 #[derive(Deserialize)]
 pub struct Texts {
     pub email: EmailTexts,
+    pub calendar: CalendarTexts,
+}
+
+#[derive(Deserialize)]
+pub struct CalendarTexts {
+    pub busy: String,
+    pub untitled: String,
 }
 
 #[derive(Deserialize)]

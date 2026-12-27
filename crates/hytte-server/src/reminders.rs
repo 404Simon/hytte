@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -17,7 +18,15 @@ pub struct InvalidReminders;
 
 impl Reminders {
     const MAX_COUNT: usize = 10;
-    const MINUTES_BEFORE_START: RangeInclusive<i32> = -24 * 60..=4 * 7 * 24 * 60;
+    pub const DAYS_BEFORE: i32 = 4 * 7;
+    const MINUTES_BEFORE_START: RangeInclusive<i32> = -24 * 60..=Self::DAYS_BEFORE * 24 * 60;
+
+    pub fn fall_between(&self, start: Timestamp, after: Timestamp, until: Timestamp) -> bool {
+        self.0.iter().any(|minutes| {
+            let time = start - SignedDuration::from_mins((*minutes).into());
+            after < time && time <= until
+        })
+    }
 }
 
 impl TryFrom<BTreeSet<i32>> for Reminders {

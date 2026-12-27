@@ -329,6 +329,7 @@ fn a_calendar_shows_its_events_with_changed_dates() {
     assert_eq!(calendar["name"], "Private");
     assert_eq!(calendar["color"], "#9fe1e7");
     assert_eq!(calendar["subscription"]["access"], "edit");
+    assert_eq!(calendar["preferences"]["reminders"]["timed"], json!([45]));
     assert_eq!(
         band.shown(&personal, "Statistics")["description"],
         "Bring paper\nand pens & ink, see list (https://example.org/?a=1&b=2)"

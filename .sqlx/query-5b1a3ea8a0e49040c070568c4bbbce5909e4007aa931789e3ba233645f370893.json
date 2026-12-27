@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT endpoint, public_key, secret, zone, user_id AS \"user_id: UserId\",\n                  language AS \"language: Language\"\n           FROM push_devices JOIN sessions USING (token_hash) JOIN users ON users.id = user_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "endpoint",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "push_devices",
+            "name": "endpoint"
+          }
+        }
+      },
+      {
+        "name": "public_key",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "push_devices",
+            "name": "public_key"
+          }
+        }
+      },
+      {
+        "name": "secret",
+        "ordinal": 2,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "push_devices",
+            "name": "secret"
+          }
+        }
+      },
+      {
+        "name": "zone",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "push_devices",
+            "name": "zone"
+          }
+        }
+      },
+      {
+        "name": "user_id: UserId",
+        "ordinal": 4,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "language: Language",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "language"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5b1a3ea8a0e49040c070568c4bbbce5909e4007aa931789e3ba233645f370893"
+}

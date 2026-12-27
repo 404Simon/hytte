@@ -157,6 +157,14 @@ pub struct ListedCalendar {
     pub summary: String,
     pub summary_override: Option<String>,
     pub background_color: Option<String>,
+    #[serde(default)]
+    pub default_reminders: Vec<ListedReminder>,
+}
+
+#[derive(Deserialize)]
+pub struct ListedReminder {
+    pub method: String,
+    pub minutes: i32,
 }
 
 pub struct Changes {

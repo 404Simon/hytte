@@ -81,6 +81,14 @@ impl Span {
     }
 
     #[must_use]
+    pub fn starts_at(&self, zone: &Zone) -> Timestamp {
+        match &self.0 {
+            Shape::AllDay { start, .. } => timestamp(start.to_datetime(Time::midnight()), zone),
+            Shape::Timed { start, .. } => start.timestamp(),
+        }
+    }
+
+    #[must_use]
     pub fn overlaps(&self, range: &Range) -> bool {
         match &self.0 {
             Shape::AllDay { start, end } => *start < range.to() && *end > range.from(),

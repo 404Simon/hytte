@@ -1,0 +1,107 @@
+use hytte_core::{Date, Range, Schedule, Span, Zone};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ToSpan};
+use sqlx::{SqlitePool, types};
+
+use super::EventId;
+use super::answers::has_declined;
+use super::audience::{date_key, is_for};
+use super::exceptions::EventException;
+use super::occurrences::Event;
+use super::text::{Location, Text, Title};
+use crate::calendars::CalendarId;
+use crate::reminders::Reminders;
+use crate::users::UserId;
+
+type Short = Text<200>;
+
+pub struct DueReminder {
+    pub event_id: EventId,
+    pub date: Date,
+    pub title: Short,
+    pub location: Short,
+    pub span: Span,
+    pub start: Timestamp,
+    pub locked: bool,
+}
+
+pub async fn due_reminders(
+    db: &SqlitePool,
+    user_id: UserId,
+    zone: &Zone,
+    after: Timestamp,
+    until: Timestamp,
+) -> anyhow::Result<Vec<DueReminder>> {
+    let [first, last] = [after, until].map(|time| TimeZone::UTC.to_datetime(time).date());
+    let range = Range::new(
+        first - 2.days(),
+        last + (Reminders::DAYS_BEFORE + 2).days(),
+        zone.clone(),
+    )?;
+    let [from, to] = [range.from().to_string(), range.to().to_string()];
+    let events = sqlx::query!(
+        r#"SELECT id AS "id: EventId", calendar_id AS "calendar_id: CalendarId",
+                  title AS "title: Title", location AS "location: Location",
+                  schedule AS "schedule: types::Json<Schedule>",
+                  exceptions AS "exceptions!: types::Json<Vec<EventException>>",
+                  reminders AS "reminders!: types::Json<Reminders>",
+                  is_chosen AS "is_chosen!: bool", locked AS "locked!: bool"
+           FROM (
+             SELECT live_events.*, chosen.reminders IS NOT NULL AS is_chosen,
+                    coalesce(chosen.reminders, iif(
+                      schedule ->> '$.span.kind' = 'allDay',
+                      preferences -> '$.reminders.allDay', preferences -> '$.reminders.timed'
+                    )) AS reminders
+             FROM live_events
+             JOIN project_members AS member USING (project_id)
+             LEFT JOIN event_reminders AS chosen
+               ON chosen.event_id = id AND chosen.user_id = member.user_id
+             LEFT JOIN calendar_preferences AS preference
+               ON preference.calendar_id = live_events.calendar_id
+                 AND preference.user_id = member.user_id
+             WHERE member.user_id = ? AND first_day <= ? AND (last_day IS NULL OR last_day >= ?)
+           )
+           JOIN exceptions_by_event ON event_id = id
+           WHERE reminders <> '[]'"#,
+        user_id,
+        to,
+        from
+    )
+    .fetch_all(db)
+    .await?;
+    let mut due = Vec::new();
+    let mut db = db.acquire().await?;
+    for row in events {
+        let event = Event {
+            id: row.id,
+            calendar_id: row.calendar_id,
+            title: row.title,
+            description: Text::default(),
+            location: row.location,
+            schedule: row.schedule,
+            exceptions: row.exceptions,
+        };
+        for occurrence in event.occurrences(&range) {
+            let start = occurrence.span.starts_at(zone);
+            if !row.reminders.fall_between(start, after, until) {
+                continue;
+            }
+            let date = date_key(occurrence.date);
+            let wanted = row.is_chosen || is_for(&mut db, row.id, &date, user_id).await?;
+            if wanted && !has_declined(&mut db, row.id, &date, user_id).await? {
+                due.push(DueReminder {
+                    event_id: row.id,
+                    date: occurrence
+                        .date
+                        .unwrap_or_else(|| occurrence.span.first_day()),
+                    title: Text::shortened(occurrence.title.as_str()),
+                    location: Text::shortened(occurrence.location.as_str()),
+                    span: occurrence.span,
+                    start,
+                    locked: row.locked,
+                });
+            }
+        }
+    }
+    Ok(due)
+}

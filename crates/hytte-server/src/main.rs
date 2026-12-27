@@ -16,6 +16,7 @@ mod networks;
 mod news;
 mod projects;
 mod public_url;
+mod push;
 mod reminders;
 mod secrets;
 mod settings;
@@ -37,6 +38,7 @@ use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
 use crate::config::Config;
 use crate::mail::Mailer;
+use crate::push::Push;
 use crate::secrets::Secrets;
 use crate::subscriptions::Google;
 use crate::web_client::WebClient;
@@ -71,6 +73,8 @@ async fn main() -> anyhow::Result<()> {
         live.clone(),
         google.clone(),
     ));
+    let push = Push::new(web_client.clone(), &config.data_dir)?;
+    tokio::spawn(push::send_reminders(db.clone(), push.clone()));
     let state = AppState {
         db,
         live: live.clone(),
@@ -79,6 +83,7 @@ async fn main() -> anyhow::Result<()> {
         trusted_proxies: Arc::new(config.trusted_proxies),
         web_client,
         google,
+        push,
     };
     let service =
         app::router(state, &config.web_dir).into_make_service_with_connect_info::<SocketAddr>();

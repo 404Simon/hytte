@@ -338,6 +338,31 @@ async fn personalize(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn remind_by_default(
+    db: &mut SqliteConnection,
+    subscription_id: SubscriptionId,
+    user_id: UserId,
+    timed: Reminders,
+) -> sqlx::Result<()> {
+    let preferences = types::Json(Preferences {
+        color: None,
+        reminders: DefaultReminders {
+            timed,
+            all_day: Reminders::default(),
+        },
+    });
+    sqlx::query!(
+        "INSERT INTO calendar_preferences (calendar_id, user_id, preferences)
+         SELECT id, ?, ? FROM calendars WHERE subscription_id = ?",
+        user_id,
+        preferences,
+        subscription_id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn changed_since(
     db: impl SqliteExecutor<'_>,
     project_id: ProjectId,

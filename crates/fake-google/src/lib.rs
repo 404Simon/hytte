@@ -219,7 +219,11 @@ async fn forget_changes(State(world): State<Shared>, Path(calendar): Path<String
 
 async fn list_calendars(Account(email): Account) -> Json<Value> {
     Json(json!({ "items": [
-        { "id": email, "summary": email, "summaryOverride": "Private", "backgroundColor": "#9fe1e7" },
+        { "id": email, "summary": email, "summaryOverride": "Private", "backgroundColor": "#9fe1e7",
+          "defaultReminders": [
+            { "method": "popup", "minutes": 45 },
+            { "method": "email", "minutes": 90 },
+          ] },
         { "id": format!("team-{email}"), "summary": "Team", "backgroundColor": "#F83A22" },
         { "id": format!("holidays#{email}"), "summary": "Holidays" },
     ] }))
