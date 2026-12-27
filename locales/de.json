@@ -363,7 +363,7 @@
       "publish": "Testnutzer müssen sich alle 7 Tage neu verbinden. Wenn du die App veröffentlichst, entfällt das. Google verlangt dafür eine öffentliche Startseite und eine Datenschutzerklärung.",
       "clientId": "Client-ID",
       "clientSecret": "Clientschlüssel",
-      "saved": "Google ist eingerichtet"
+      "change": "Ändern"
     }
   }
 }

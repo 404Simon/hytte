@@ -363,7 +363,7 @@
       "publish": "Test users have to connect again every 7 days. Publishing the app removes this limit, but Google requires a public home page and a privacy policy.",
       "clientId": "Client ID",
       "clientSecret": "Client secret",
-      "saved": "Google is set up"
+      "change": "Change"
     }
   }
 }
