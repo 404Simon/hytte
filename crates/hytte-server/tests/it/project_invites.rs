@@ -197,7 +197,9 @@ fn someone_new_signs_up_and_then_decides() {
     let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
     assert_eq!(band.pending()[0]["email"], NEW);
 
-    let signed_up = band.sign_up(&invite["token"], "other@example.org");
+    let other = band.sign_up(&invite["token"], "other@example.org");
+    assert_eq!(other.status(), StatusCode::FORBIDDEN);
+    let signed_up = band.sign_up(&invite["token"], NEW);
 
     assert_eq!(signed_up.status(), StatusCode::CREATED);
     let body: Value = signed_up.json().unwrap();
@@ -207,10 +209,7 @@ fn someone_new_signs_up_and_then_decides() {
     assert_eq!(band.answer(new, &invite, "accept"), StatusCode::NO_CONTENT);
     assert_eq!(
         band.members(),
-        [
-            json!([BOB, "owner"]),
-            json!(["other@example.org", "editor"])
-        ]
+        [json!([BOB, "owner"]), json!([NEW, "editor"])]
     );
 }
 
@@ -319,5 +318,13 @@ fn invites_arrive_by_email() {
     let invite: Value = band.invite(&band.bob, NEW).json().unwrap();
     let mail = inbox.next();
     assert_eq!(mail.to, NEW);
-    assert_eq!(mail.token("invite"), invite["token"]);
+    assert_eq!(invite.get("token"), None);
+    let signed_up = band.sign_up(&json!(mail.token("invite")), NEW);
+    assert_eq!(signed_up.status(), StatusCode::CREATED);
+
+    let shared: Value = band
+        .invite(&band.admin, "newer@example.org")
+        .json()
+        .unwrap();
+    assert_eq!(inbox.next().token("invite"), shared["token"]);
 }

@@ -125,6 +125,7 @@ async fn create(
         None => Some(Token::generate().map_err(anyhow::Error::from)?),
     };
     let secret = token.as_ref().map(|token| token.secret.clone());
+    let shares_link = mailer.is_none() || matches!(session.user.role, Role::Admin);
     if let Some(mailer) = mailer {
         mailer
             .send_project_invite(
@@ -162,7 +163,7 @@ async fn create(
     live.project_changed(project_id);
     let created = CreatedProjectInvite {
         invite: ProjectInvite { id, email, role },
-        token: secret,
+        token: secret.filter(|_| shares_link),
     };
     Ok((StatusCode::CREATED, Json(created)))
 }

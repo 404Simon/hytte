@@ -90,7 +90,7 @@ test("an invite is sent and taken back", async ({ page }) => {
   const { memberRow } = await openProject(page);
   const { email } = await createPerson("Oskar");
   const dialog = await invite(page, email);
-  await expect(dialog).toContainText("sees the invite in Hytte");
+  await expect(dialog).toContainText("is invited");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(memberRow(email)).toContainText("Invited");

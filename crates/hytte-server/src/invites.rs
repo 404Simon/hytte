@@ -279,12 +279,16 @@ async fn redeem(db: &SqlitePool, request: AcceptInvite) -> Result<User, ApiError
     let mut tx = db.begin().await?;
     let invite = sqlx::query!(
         r#"DELETE FROM invites WHERE token_hash = ?
-           RETURNING project_invite_id AS "project_invite_id: ProjectInviteId""#,
+           RETURNING email AS "email: Email",
+                     project_invite_id AS "project_invite_id: ProjectInviteId""#,
         token_hash
     )
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
+    if invite.email.is_some_and(|email| email != request.email) {
+        return Err(ApiError::Forbidden);
+    }
     let user = users::insert(
         &mut tx,
         request.email,
