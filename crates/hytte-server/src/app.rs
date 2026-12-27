@@ -18,7 +18,8 @@ use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
 use crate::mail::Mailer;
 use crate::networks::Networks;
-use crate::subscriptions::{Downloader, Google};
+use crate::subscriptions::Google;
+use crate::web_client::WebClient;
 use crate::{
     calendars, events, feed, inbox, invites, projects, settings, subscriptions, trash, users, web,
 };
@@ -30,7 +31,7 @@ pub struct AppState {
     pub login_limit: Arc<LoginLimit>,
     pub mailer: Option<Arc<Mailer>>,
     pub trusted_proxies: Arc<Networks>,
-    pub downloader: Downloader,
+    pub web_client: WebClient,
     pub google: Google,
 }
 

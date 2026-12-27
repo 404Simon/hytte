@@ -14,7 +14,6 @@ use utoipa_axum::routes;
 use uuid::Uuid;
 
 use self::download::Address;
-pub use self::download::Downloader;
 pub use self::google::{Endpoints, Google, sync as sync_google};
 pub use self::ics::refresh_hourly;
 use self::source::{Link, SourceEvent, fill};
