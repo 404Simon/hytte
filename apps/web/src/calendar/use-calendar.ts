@@ -33,10 +33,18 @@ export function useCalendar() {
       to: "/",
       search: (previous: Place) => {
         const current = complete(previous);
-        const place = { ...current, ...change(current) };
-        return place.day === today ? { view: place.view } : place;
+        const { view: nextView, day: nextDay } = { ...current, ...change(current) };
+        return placeOf(nextView, nextDay, previous.event);
       },
     });
+  }
+
+  function placeOf(shownView: View, shownDay: Day, event: string | undefined): Place {
+    return {
+      view: shownView,
+      ...(shownDay !== today && { day: shownDay }),
+      ...(event !== undefined && { event }),
+    };
   }
 
   function stepFrom(current: Position, direction: 1 | -1): Day {
@@ -54,6 +62,7 @@ export function useCalendar() {
     daysInWeek,
     step: (direction: 1 | -1) => go((current) => ({ day: stepFrom(current, direction) })),
     show: (next: Day) => go(() => ({ day: next })),
+    placeIn: (next: View) => placeOf(next, day, search.event),
     switchTo: (next: View) => go(() => ({ view: next })),
   };
 }

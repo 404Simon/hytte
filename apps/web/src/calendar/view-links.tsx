@@ -15,14 +15,14 @@ interface Props {
 export function ViewLinks({ className, icons = false, labels = false }: Props) {
   const { calendar } = useTexts();
   const { pathname } = useLocation();
-  const { day, today, view } = useCalendar();
+  const { view, placeIn } = useCalendar();
   return VIEWS.map((name) => {
     const Icon = ICONS[name];
     return (
       <Link
         key={name}
         to="/"
-        search={day === today ? { view: name } : { view: name, day }}
+        search={placeIn(name)}
         aria-label={calendar.views[name]}
         aria-current={pathname === "/" && view === name ? "page" : undefined}
         className={className}
