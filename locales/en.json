@@ -345,11 +345,12 @@
         "project": "Create a project",
         "api": "Turn on the Google Calendar API",
         "consent": "Describe the app: any name, your email address and the audience “External”",
-        "publish": "Under Audience, choose “Publish app”. Otherwise every login ends after 7 days",
+        "testers": "Under Audience, add everyone who will connect as a test user, including yourself",
         "client": "Create a client of the type “Web application” with this redirect address:"
       },
       "redirect": "Redirect address",
-      "warning": "When people connect, Google warns that it has not checked the app. They continue with “Advanced”.",
+      "warning": "Google warns people that it has not checked the app. They can continue anyway.",
+      "publish": "Google ends each login of a test user after 7 days. They then connect again. To avoid this, choose “Publish app” under Audience. Google first asks for a public home page and a privacy policy.",
       "clientId": "Client ID",
       "clientSecret": "Client secret",
       "saved": "Google is set up"
