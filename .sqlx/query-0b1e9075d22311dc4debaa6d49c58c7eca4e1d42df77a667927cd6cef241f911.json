@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT date, cancelled_at IS NOT NULL AS \"cancelled!: bool\",\n                  changes AS \"changes: types::Json<Changes>\"\n           FROM event_exceptions WHERE event_id = ? ORDER BY date",
+  "describe": {
+    "columns": [
+      {
+        "name": "date",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_exceptions",
+            "name": "date"
+          }
+        }
+      },
+      {
+        "name": "cancelled!: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "changes: types::Json<Changes>",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_exceptions",
+            "name": "changes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0b1e9075d22311dc4debaa6d49c58c7eca4e1d42df77a667927cd6cef241f911"
+}

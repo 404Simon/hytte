@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT editable AS \"editable: bool\" FROM google_calendars WHERE subscription_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "editable: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "google_calendars",
+            "name": "editable"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "471ebd5aba9ecfc0f31b97aff3def95d38686e9e41958c3cfdcef73e1a21abe5"
+}

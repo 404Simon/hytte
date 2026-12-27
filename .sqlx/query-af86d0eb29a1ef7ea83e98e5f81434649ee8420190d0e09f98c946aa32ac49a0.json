@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM event_exceptions WHERE event_id = ? AND for_everyone IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "af86d0eb29a1ef7ea83e98e5f81434649ee8420190d0e09f98c946aa32ac49a0"
+}

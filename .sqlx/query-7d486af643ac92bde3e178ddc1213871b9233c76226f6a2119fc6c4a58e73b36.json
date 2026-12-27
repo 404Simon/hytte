@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT subscription_id AS \"id: SubscriptionId\" FROM google_calendars\n               WHERE account_id = ? AND calendar_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: SubscriptionId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "google_calendars",
+            "name": "subscription_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7d486af643ac92bde3e178ddc1213871b9233c76226f6a2119fc6c4a58e73b36"
+}

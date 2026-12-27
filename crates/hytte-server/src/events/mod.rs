@@ -10,6 +10,7 @@ mod news;
 mod occurrences;
 mod reminders;
 mod text;
+mod unsent;
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, types};
 use uuid::Uuid;
 
+pub use self::answers::Answer;
 use self::audience::{Audience, set_audience};
 use self::edit::Edit;
 pub use self::exceptions::{Changes, EventException};
@@ -27,6 +29,7 @@ pub use self::import::{ImportedEvent, import};
 pub use self::invites::{EventInvite, unanswered_invites};
 pub use self::news::EventNews;
 pub use self::text::{Description, Location, Title};
+pub use self::unsent::{Unsent, reject, sent, unsent_events};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -123,6 +126,7 @@ async fn create(
         event.audience,
     )
     .await?;
+    unsent::mark(&mut tx, event.id).await?;
     live.commit(tx, &[Change::updated(project_id, event.id)])
         .await?;
     Ok(StatusCode::CREATED)
@@ -152,7 +156,12 @@ impl ChangeEvent {
         let old_project_id = edit.project_id;
         let project_id = match self.calendar_id {
             None => old_project_id,
-            Some(id) => require_calendar(edit.db(), id, user, ProjectRole::Editor).await?,
+            Some(calendar_id) => {
+                let project_id =
+                    require_calendar(edit.db(), calendar_id, user, ProjectRole::Editor).await?;
+                unsent::leave_calendar(edit.db(), id, calendar_id).await?;
+                project_id
+            }
         };
         sqlx::query!(
             "UPDATE events SET calendar_id = coalesce(?, calendar_id), title = coalesce(?, title),
@@ -327,7 +336,7 @@ async fn require_event(
 ) -> Result<ProjectId, ApiError> {
     let event = sqlx::query!(
         r#"SELECT project_id AS "project_id: ProjectId", role AS "role: ProjectRole",
-                  subscription_id IS NOT NULL AS "subscribed!: bool"
+                  locked OR coalesce(access, 'edit') <> 'edit' AS "read_only!: bool"
            FROM live_events JOIN project_members USING (project_id)
            WHERE id = ? AND user_id = ?"#,
         id,
@@ -336,7 +345,7 @@ async fn require_event(
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    if event.role < minimum || (event.subscribed && minimum > ProjectRole::Viewer) {
+    if event.role < minimum || (event.read_only && minimum > ProjectRole::Viewer) {
         return Err(ApiError::Forbidden);
     }
     Ok(event.project_id)

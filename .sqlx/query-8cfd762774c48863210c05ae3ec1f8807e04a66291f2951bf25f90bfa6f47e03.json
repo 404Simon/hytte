@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE calendars SET access = 'details'\n           WHERE subscription_id = ? AND access = 'edit' AND deleted_at IS NULL\n           RETURNING project_id AS \"project_id: ProjectId\", id AS \"id: CalendarId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "project_id: ProjectId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "name": "id: CalendarId",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8cfd762774c48863210c05ae3ec1f8807e04a66291f2951bf25f90bfa6f47e03"
+}

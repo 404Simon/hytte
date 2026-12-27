@@ -1,0 +1,81 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT google_calendars.subscription_id AS \"subscription_id: SubscriptionId\",\n                  account_id AS \"account_id: AccountId\", user_id AS \"owner: UserId\",\n                  calendar_id, sync_token,\n                  EXISTS(\n                    SELECT 1 FROM unsent_removals\n                    WHERE subscription_id = google_calendars.subscription_id\n                  ) OR EXISTS(\n                    SELECT 1 FROM imported_events\n                    JOIN events ON events.id = event_id JOIN calendars ON calendars.id = events.calendar_id\n                    WHERE unsent > 0 AND calendars.subscription_id = google_calendars.subscription_id\n                  ) AS \"has_unsent!: bool\"\n           FROM google_calendars JOIN google_accounts ON google_accounts.id = account_id\n           WHERE NOT expired",
+  "describe": {
+    "columns": [
+      {
+        "name": "subscription_id: SubscriptionId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "google_calendars",
+            "name": "subscription_id"
+          }
+        }
+      },
+      {
+        "name": "account_id: AccountId",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "google_calendars",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "name": "owner: UserId",
+        "ordinal": 2,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "google_accounts",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "calendar_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "google_calendars",
+            "name": "calendar_id"
+          }
+        }
+      },
+      {
+        "name": "sync_token",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "google_calendars",
+            "name": "sync_token"
+          }
+        }
+      },
+      {
+        "name": "has_unsent!: bool",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "dc40583e3331d6be22d599197d24a7441e26a2071f145424f24965a72df00e95"
+}

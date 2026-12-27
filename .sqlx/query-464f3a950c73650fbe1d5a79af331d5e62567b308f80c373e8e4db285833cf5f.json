@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ics_files SET content = ? WHERE subscription_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "464f3a950c73650fbe1d5a79af331d5e62567b308f80c373e8e4db285833cf5f"
+}

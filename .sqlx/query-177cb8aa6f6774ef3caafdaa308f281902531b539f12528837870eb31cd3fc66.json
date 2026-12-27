@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: CalendarId\" FROM calendars WHERE subscription_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: CalendarId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "177cb8aa6f6774ef3caafdaa308f281902531b539f12528837870eb31cd3fc66"
+}

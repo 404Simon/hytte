@@ -87,7 +87,7 @@ fn a_new_app_gets_everything_and_then_only_changes() {
             }],
             "audience": { "kind": "everyone" },
             "answers": [],
-            "reminders": null
+            "reminders": null, "locked": false
         }])
     );
 }

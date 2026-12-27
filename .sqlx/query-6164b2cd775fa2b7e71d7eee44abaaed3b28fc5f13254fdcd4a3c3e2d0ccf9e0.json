@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO unsent_removals (subscription_id, source) VALUES (?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "6164b2cd775fa2b7e71d7eee44abaaed3b28fc5f13254fdcd4a3c3e2d0ccf9e0"
+}

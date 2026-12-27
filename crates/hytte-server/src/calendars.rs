@@ -74,12 +74,13 @@ impl TryFrom<String> for Color {
 #[sqlx(transparent)]
 pub struct SubscriptionId(pub Uuid);
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 pub enum Access {
     Busy,
     Details,
+    Edit,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
@@ -373,7 +374,7 @@ pub async fn require_calendar(
 ) -> Result<ProjectId, ApiError> {
     let calendar = sqlx::query!(
         r#"SELECT project_id AS "project_id: ProjectId", role AS "role: ProjectRole",
-                  subscription_id IS NOT NULL AS "subscribed!: bool"
+                  coalesce(access, 'edit') <> 'edit' AS "read_only!: bool"
            FROM live_calendars JOIN project_members USING (project_id)
            WHERE id = ? AND user_id = ?"#,
         id,
@@ -382,7 +383,7 @@ pub async fn require_calendar(
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    if calendar.role < minimum || (calendar.subscribed && minimum > ProjectRole::Viewer) {
+    if calendar.role < minimum || (calendar.read_only && minimum > ProjectRole::Viewer) {
         return Err(ApiError::Forbidden);
     }
     Ok(calendar.project_id)

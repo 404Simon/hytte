@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE events SET title = ?, description = ?, location = ?, deleted_at = NULL\n         WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "2646bf3aef37376f56fe8bcb3a0617a42ddbf669c6f5cb04e81c5f8cd823c5bc"
+}

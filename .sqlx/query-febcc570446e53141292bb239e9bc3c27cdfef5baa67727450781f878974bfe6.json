@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM google_logins WHERE state_hash = ? AND user_id = ? AND expires_at > unixepoch()\n         RETURNING redirect_uri, verifier",
+  "describe": {
+    "columns": [
+      {
+        "name": "redirect_uri",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "google_logins",
+            "name": "redirect_uri"
+          }
+        }
+      },
+      {
+        "name": "verifier",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "google_logins",
+            "name": "verifier"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "febcc570446e53141292bb239e9bc3c27cdfef5baa67727450781f878974bfe6"
+}

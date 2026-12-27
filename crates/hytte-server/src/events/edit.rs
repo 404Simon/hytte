@@ -2,7 +2,7 @@ use hytte_core::Date;
 use sqlx::{SqliteConnection, SqlitePool, SqliteTransaction};
 
 use super::news::Watch;
-use super::{EventId, require_event};
+use super::{EventId, require_event, unsent};
 use crate::changes::{Change, Live};
 use crate::db::begin_write;
 use crate::error::ApiError;
@@ -49,6 +49,9 @@ impl Edit {
 
     pub async fn save(mut self, live: &Live, changes: &[Change]) -> Result<(), ApiError> {
         self.watch.finish(&mut self.tx, self.edited_by).await?;
+        for change in changes {
+            unsent::mark(&mut self.tx, change.item_id()).await?;
+        }
         live.commit(self.tx, changes).await?;
         Ok(())
     }

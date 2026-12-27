@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
 
 use super::audience::{date_key, is_for};
-use super::{EventId, exceptions, news, require_event};
+use super::{EventId, exceptions, news, require_event, unsent};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -25,7 +25,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(answer_occurrence, withdraw_from_occurrence))
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 pub enum Answer {
@@ -137,6 +137,7 @@ async fn save_answer(
     .await?;
     if changed.rows_affected() > 0 {
         news::record_answer(&mut tx, project_id, id, &date, user.id, answer).await?;
+        unsent::mark_answer(&mut tx, id).await?;
     }
     live.commit(tx, &[Change::updated(project_id, id)]).await?;
     Ok(StatusCode::NO_CONTENT)

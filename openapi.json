@@ -10,6 +10,36 @@
     }
   ],
   "paths": {
+    "/admin/google": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownClient"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
     "/admin/projects": {
       "get": {
         "responses": {
@@ -503,6 +533,131 @@
       "post": {
         "responses": {
           "204": {}
+        }
+      }
+    },
+    "/google": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/google/accounts": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedAccount"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/google/accounts/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "delete": {
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/google/accounts/{id}/calendars": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GoogleCalendar"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCalendar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/google/login": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedLogin"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1452,8 +1607,24 @@
         "type": "string",
         "enum": [
           "busy",
-          "details"
+          "details",
+          "edit"
         ]
+      },
+      "AccountId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "AddCalendar": {
+        "type": "object",
+        "required": [
+          "calendarId"
+        ],
+        "properties": {
+          "calendarId": {
+            "type": "string"
+          }
+        }
       },
       "Address": {
         "type": "string"
@@ -1769,6 +1940,17 @@
       },
       "Color": {
         "type": "string"
+      },
+      "ConnectedAccount": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AccountId"
+          }
+        }
       },
       "CreateEvent": {
         "type": "object",
@@ -2123,6 +2305,21 @@
           }
         }
       },
+      "FinishLogin": {
+        "type": "object",
+        "required": [
+          "state",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
       "ForgotPassword": {
         "type": "object",
         "required": [
@@ -2164,6 +2361,87 @@
           },
           "userId": {
             "$ref": "#/components/schemas/UserId"
+          }
+        }
+      },
+      "GoogleAccount": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "expired"
+        ],
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/AccountId"
+          }
+        }
+      },
+      "GoogleCalendar": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "subscriptionId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "GoogleClient": {
+        "type": "object",
+        "required": [
+          "clientId",
+          "clientSecret"
+        ],
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string"
+          }
+        }
+      },
+      "GoogleOverview": {
+        "type": "object",
+        "required": [
+          "configured",
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleAccount"
+            }
+          },
+          "configured": {
+            "type": "boolean"
           }
         }
       },
@@ -2848,8 +3126,85 @@
           }
         }
       },
+      "ShownClient": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Source": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "address",
+              "kind"
+            ],
+            "properties": {
+              "address": {
+                "$ref": "#/components/schemas/Address"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "address"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "email",
+              "editable",
+              "kind"
+            ],
+            "properties": {
+              "editable": {
+                "type": "boolean"
+              },
+              "email": {
+                "$ref": "#/components/schemas/Email"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "google"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "Span": {
         "$ref": "#/components/schemas/Shape"
+      },
+      "StartLogin": {
+        "type": "object",
+        "required": [
+          "redirectUri"
+        ],
+        "properties": {
+          "redirectUri": {
+            "type": "string"
+          }
+        }
+      },
+      "StartedLogin": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        }
       },
       "Subscribed": {
         "type": "object",
@@ -2872,15 +3227,12 @@
           "id",
           "name",
           "color",
-          "address",
+          "source",
           "loadedAt",
           "failed",
           "links"
         ],
         "properties": {
-          "address": {
-            "$ref": "#/components/schemas/Address"
-          },
           "color": {
             "$ref": "#/components/schemas/Color"
           },
@@ -2902,6 +3254,9 @@
           },
           "name": {
             "$ref": "#/components/schemas/Name"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
           }
         }
       },
@@ -2935,7 +3290,8 @@
           "schedule",
           "exceptions",
           "audience",
-          "answers"
+          "answers",
+          "locked"
         ],
         "properties": {
           "answers": {
@@ -2964,6 +3320,9 @@
           },
           "location": {
             "$ref": "#/components/schemas/Text"
+          },
+          "locked": {
+            "type": "boolean"
           },
           "reminders": {
             "oneOf": [

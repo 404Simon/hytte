@@ -14,6 +14,7 @@ mod event_exceptions;
 mod event_people;
 mod events;
 mod feed;
+mod google;
 mod inbox;
 mod invite_email;
 mod invites;

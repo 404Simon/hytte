@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT client_id, client_secret FROM google_client",
+  "describe": {
+    "columns": [
+      {
+        "name": "client_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "google_client",
+            "name": "client_id"
+          }
+        }
+      },
+      {
+        "name": "client_secret",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "google_client",
+            "name": "client_secret"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "359734055455b2ca9f337b6c1da84b60ea925172dbe85a5f21935123a243052e"
+}

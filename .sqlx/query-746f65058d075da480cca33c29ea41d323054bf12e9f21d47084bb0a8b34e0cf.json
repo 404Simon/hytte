@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO imported_events (event_id, source, unsent)\n         SELECT events.id, lower(hex(events.id)), 1\n         FROM events JOIN calendars ON calendars.id = calendar_id\n         WHERE events.id = ? AND access = 'edit'\n         ON CONFLICT (event_id) DO UPDATE SET unsent = unsent + 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "746f65058d075da480cca33c29ea41d323054bf12e9f21d47084bb0a8b34e0cf"
+}

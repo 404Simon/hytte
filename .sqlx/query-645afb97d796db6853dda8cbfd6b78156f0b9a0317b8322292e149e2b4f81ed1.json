@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT project_id AS \"project_id: ProjectId\", role AS \"role: ProjectRole\",\n                  coalesce(access, 'edit') <> 'edit' AS \"read_only!: bool\"\n           FROM live_calendars JOIN project_members USING (project_id)\n           WHERE id = ? AND user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "project_id: ProjectId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "name": "role: ProjectRole",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_members",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "name": "read_only!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "645afb97d796db6853dda8cbfd6b78156f0b9a0317b8322292e149e2b4f81ed1"
+}

@@ -17,6 +17,7 @@ mod news;
 mod projects;
 mod public_url;
 mod reminders;
+mod secrets;
 mod settings;
 mod shutdown;
 mod subscriptions;
@@ -35,7 +36,8 @@ use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
 use crate::config::Config;
 use crate::mail::Mailer;
-use crate::subscriptions::Downloader;
+use crate::secrets::Secrets;
+use crate::subscriptions::{Downloader, Google};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -60,6 +62,13 @@ async fn main() -> anyhow::Result<()> {
         live.clone(),
         downloader.clone(),
     ));
+    let secrets = Secrets::open(&config.data_dir)?;
+    let google = Google::new(config.google, db.clone(), secrets)?;
+    tokio::spawn(subscriptions::sync_google(
+        db.clone(),
+        live.clone(),
+        google.clone(),
+    ));
     let state = AppState {
         db,
         live: live.clone(),
@@ -67,6 +76,7 @@ async fn main() -> anyhow::Result<()> {
         mailer: config.mail.map(Mailer::new).map(Arc::new),
         trusted_proxies: Arc::new(config.trusted_proxies),
         downloader,
+        google,
     };
     let service =
         app::router(state, &config.web_dir).into_make_service_with_connect_info::<SocketAddr>();

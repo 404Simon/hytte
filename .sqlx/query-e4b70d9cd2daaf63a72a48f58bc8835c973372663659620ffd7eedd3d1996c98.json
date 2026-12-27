@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO google_calendars\n           (subscription_id, account_id, calendar_id, editable, zone, sync_token)\n         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "e4b70d9cd2daaf63a72a48f58bc8835c973372663659620ffd7eedd3d1996c98"
+}

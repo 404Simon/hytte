@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO google_events (subscription_id, id, resource) VALUES (?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "dcc579bd98705ead7ab45d30f0b7452c5f5563034dcbd2c4b78c299c1fae1e65"
+}

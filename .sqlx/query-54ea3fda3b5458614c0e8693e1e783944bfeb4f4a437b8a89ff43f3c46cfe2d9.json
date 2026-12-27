@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM google_events\n         WHERE subscription_id = ?1 AND (id = ?2 OR resource ->> '$.recurringEventId' = ?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "54ea3fda3b5458614c0e8693e1e783944bfeb4f4a437b8a89ff43f3c46cfe2d9"
+}

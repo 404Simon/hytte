@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title AS \"title: Title\", description AS \"description: Description\",\n                  location AS \"location: Location\",\n                  schedule AS \"schedule: types::Json<hytte_core::Schedule>\"\n           FROM events WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "title: Title",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "description: Description",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "name": "location: Location",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "location"
+          }
+        }
+      },
+      {
+        "name": "schedule: types::Json<hytte_core::Schedule>",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "schedule"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "303dd975acb59719dd1c4deb113b0376af775b0fd8d7b78326048af5f9b6c3df"
+}

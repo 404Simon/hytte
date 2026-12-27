@@ -17,6 +17,10 @@ pub struct TooLong {
 }
 
 impl<const MAX: usize> Text<MAX> {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
     pub fn shortened(value: &str) -> Self {
         Self(value.chars().take(MAX).collect())
     }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO google_logins (state_hash, user_id, redirect_uri, verifier, expires_at)\n         VALUES (?, ?, ?, ?, unixepoch('now', '+1 hour'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "096e590d0ce0e5ca16305779ee7a9d74992b24f8f778d8312aaa071e889d0a66"
+}
