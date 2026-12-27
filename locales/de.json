@@ -253,6 +253,7 @@
     "delete": "Abo löschen",
     "deleteTitle": "{calendar} löschen?",
     "deleteText": "Der Kalender verschwindet aus allen Projekten.",
+    "manage": "Wählen, wo er zu sehen ist",
     "remove": "Aus Projekt entfernen",
     "removeTitle": "{calendar} aus dem Projekt entfernen?",
     "removeText": "Wer ihn hinzugefügt hat, kann ihn in den Einstellungen wieder hier zeigen.",

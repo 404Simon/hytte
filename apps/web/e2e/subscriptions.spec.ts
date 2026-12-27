@@ -113,6 +113,7 @@ test("a subscribed calendar is managed in the settings and removed from projects
   await university.click();
   const calendar = page.getByRole("dialog", { name: "Edit University" });
   await expect(calendar.getByRole("link", { name: "Open settings" })).toBeVisible();
+  await expect(calendar.getByRole("link", { name: "Choose where it is shown" })).toBeVisible();
   await expect(calendar.getByRole("button", { name: "Delete calendar" })).toBeHidden();
   await expect(calendar.getByRole("button", { name: "Remove from project" })).toBeHidden();
 
