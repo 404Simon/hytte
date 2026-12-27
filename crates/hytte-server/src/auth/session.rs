@@ -19,7 +19,7 @@ const COOKIE_MAX_AGE: u32 = 400 * 24 * 60 * 60;
 
 pub struct Session {
     pub user: User,
-    token_hash: Vec<u8>,
+    pub token_hash: Vec<u8>,
 }
 
 impl Session {

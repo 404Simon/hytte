@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO push_devices (token_hash, endpoint, public_key, secret, zone)\n         VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "73cbadb68e7479dd31f09cedfe488df078cd9572d70fda05188af600acc19332"
+}

@@ -110,3 +110,14 @@ fn an_event_that_ends_at_midnight_is_not_on_the_next_day() {
     assert!(!party.overlaps(&next_day));
     assert!(moment.overlaps(&next_day));
 }
+
+#[test]
+fn an_all_day_event_starts_at_midnight_of_the_viewer() {
+    let span: Span = serde_json::from_value(
+        json!({ "kind": "allDay", "start": "2026-12-05", "end": "2026-12-06" }),
+    )
+    .unwrap();
+    let starts_at = |zone: &str| span.starts_at(&zone.parse().unwrap()).to_string();
+    assert_eq!(starts_at("Europe/Berlin"), "2026-12-04T23:00:00Z");
+    assert_eq!(starts_at("America/New_York"), "2026-12-05T05:00:00Z");
+}

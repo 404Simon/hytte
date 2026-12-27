@@ -1,5 +1,6 @@
 mod answers;
 mod audience;
+mod due;
 mod edit;
 mod exceptions;
 mod extras;
@@ -13,6 +14,8 @@ mod reminders;
 mod text;
 mod unsent;
 
+use std::fmt;
+
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -23,6 +26,7 @@ use uuid::Uuid;
 
 pub use self::answers::Answer;
 use self::audience::{Audience, set_audience};
+pub use self::due::{DueReminder, due_reminders};
 use self::edit::Edit;
 pub use self::exceptions::{Changes, EventException};
 use self::extras::ChangeExtras;
@@ -62,6 +66,12 @@ pub fn router() -> OpenApiRouter<AppState> {
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct EventId(Uuid);
+
+impl fmt::Display for EventId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
 
 impl From<EventId> for Uuid {
     fn from(EventId(id): EventId) -> Self {

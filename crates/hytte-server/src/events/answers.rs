@@ -143,6 +143,24 @@ async fn save_answer(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn has_declined(
+    db: &mut SqliteConnection,
+    id: EventId,
+    date: &str,
+    user_id: UserId,
+) -> sqlx::Result<bool> {
+    let answer = sqlx::query_scalar!(
+        r#"SELECT answer AS "answer: Answer" FROM event_answers
+           WHERE event_id = ? AND user_id = ? AND date IN ('', ?) ORDER BY date DESC LIMIT 1"#,
+        id,
+        user_id,
+        date
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(answer == Some(Answer::No))
+}
+
 pub async fn remove_unasked(db: &mut SqliteConnection, id: EventId) -> sqlx::Result<()> {
     let answers = sqlx::query!(
         r#"SELECT user_id AS "user_id: UserId", date FROM event_answers WHERE event_id = ?"#,

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT reminded_until FROM settings",
+  "describe": {
+    "columns": [
+      {
+        "name": "reminded_until",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "reminded_until"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3bac8e86e9f2ca14fc86b31f5ae32438130c7014b1a6ac613c363175d5a52b7f"
+}

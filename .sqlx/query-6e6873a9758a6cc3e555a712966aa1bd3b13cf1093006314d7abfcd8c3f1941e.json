@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO calendar_preferences (calendar_id, user_id, preferences)\n         SELECT id, ?, ? FROM calendars WHERE subscription_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "6e6873a9758a6cc3e555a712966aa1bd3b13cf1093006314d7abfcd8c3f1941e"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE settings SET reminded_until = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7726ea450d9279214c79f4428d7437b8af06c4fcfd5300bf93fe052c366ac5e7"
+}

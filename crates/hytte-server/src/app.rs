@@ -18,6 +18,7 @@ use crate::auth::limit::LoginLimit;
 use crate::changes::Live;
 use crate::mail::Mailer;
 use crate::networks::Networks;
+use crate::push::{self, Push};
 use crate::subscriptions::Google;
 use crate::web_client::WebClient;
 use crate::{
@@ -33,6 +34,7 @@ pub struct AppState {
     pub trusted_proxies: Arc<Networks>,
     pub web_client: WebClient,
     pub google: Google,
+    pub push: Push,
 }
 
 pub fn router(state: AppState, web_dir: &Path) -> Router {
@@ -90,6 +92,7 @@ fn api() -> OpenApiRouter<AppState> {
         .merge(inbox::router())
         .merge(invites::router())
         .merge(projects::router())
+        .merge(push::router())
         .merge(settings::router())
         .merge(subscriptions::router())
         .merge(trash::router())
