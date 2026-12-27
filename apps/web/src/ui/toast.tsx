@@ -36,14 +36,14 @@ export function Toaster() {
   return (
     <output className="pointer-events-none fixed inset-x-0 bottom-24 z-9 flex justify-center px-4 fold:bottom-6">
       {message !== null && (
-        <span className="pointer-events-auto flex h-12 items-center gap-3 rounded-full bg-ink pr-2 pl-5 font-semibold text-panel shadow-2xl transition duration-300 ease-out starting:translate-y-10 starting:opacity-0">
+        <span className="flex h-12 items-center gap-3 rounded-full bg-ink pr-2 pl-5 font-semibold text-panel shadow-2xl transition duration-300 ease-out starting:translate-y-10 starting:opacity-0">
           <span className="truncate">{message.text}</span>
           {message.undo && (
             <button
               type="button"
               disabled={pending}
               onClick={() => run(() => undo(message))}
-              className="h-8 rounded-full bg-panel/20 px-3.5 font-bold transition-colors hover:bg-panel/30"
+              className="pointer-events-auto h-8 rounded-full bg-panel/20 px-3.5 font-bold transition-colors hover:bg-panel/30"
             >
               {texts.common.undo}
             </button>
