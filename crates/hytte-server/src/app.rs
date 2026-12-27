@@ -47,6 +47,7 @@ pub fn router(state: AppState, web_dir: &Path) -> Router {
         .layer(from_fn(refuse_cross_site_writes));
     web::router(web_dir)
         .nest("/api/v1", api)
+        .layer(axum::middleware::map_response(web::set_headers))
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
