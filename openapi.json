@@ -1415,6 +1415,36 @@
         }
       }
     },
+    "/sidebar": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sidebar"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sidebar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
     "/subscriptions": {
       "get": {
         "responses": {
@@ -3439,6 +3469,34 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "Sidebar": {
+        "type": "object",
+        "required": [
+          "projectOrder",
+          "calendarOrder",
+          "hiddenProjects"
+        ],
+        "properties": {
+          "calendarOrder": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarId"
+            }
+          },
+          "hiddenProjects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          "projectOrder": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
           }
         }
       },

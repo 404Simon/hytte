@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT sidebar AS \"sidebar: types::Json<Sidebar>\" FROM users WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "sidebar: types::Json<Sidebar>",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "sidebar"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d7958342ef2f6a5582e2296f44c9ecb599c9bdde93a228faa802e99d9e9db78b"
+}
