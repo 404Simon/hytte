@@ -49,7 +49,7 @@ function NewsItem({ news, unread }: { news: News; unread: boolean }) {
         className={`mt-2 size-2 shrink-0 rounded-full ${unread ? "bg-accent" : ""}`}
         {...(unread && { role: "img", "aria-label": inbox.unread })}
       />
-      <span className="min-w-0 flex-1 wrap-break-word">
+      <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         {detail !== undefined && <span className="block text-sm text-soft">{detail}</span>}
       </span>

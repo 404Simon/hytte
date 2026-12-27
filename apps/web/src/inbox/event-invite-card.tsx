@@ -24,7 +24,7 @@ export function EventInviteCard({ invite }: { invite: Schemas["EventInvite"] }) 
       <p className="text-sm font-semibold text-(--slab-soft)">
         {invitedBy == null ? inbox.invitedPlain : fill(inbox.invited, { name: invitedBy })}
       </p>
-      <h3 className="poster text-4xl wrap-break-word">
+      <h3 className="poster text-4xl">
         <Link to="/" search={{ event: occurrenceId(eventId, date ?? next.date) }}>
           {title}
         </Link>
