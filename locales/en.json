@@ -214,6 +214,8 @@
     "where": "Pick the times in a calendar or in a single event.",
     "unsupported": "This browser cannot show reminders. On an iPhone or iPad, add Hytte to the home screen first.",
     "blocked": "Your browser blocks notifications from Hytte. Allow them in its settings.",
+    "pending": "One moment…",
+    "noService": "This browser could not connect to a push service, so it cannot receive reminders. Some browsers, like qutebrowser and ungoogled-chromium, have none. Try Firefox or Chrome.",
     "deviceOff": "Reminders are off on this device.",
     "openSettings": "Open settings",
     "timed": "Remind me of events",

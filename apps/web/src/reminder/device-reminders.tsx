@@ -8,7 +8,8 @@ import { turnOff, turnOn, useDevice } from "./device";
 export function DeviceReminders() {
   const { reminders: texts } = useTexts();
   const { state } = useDevice();
-  const { run, error } = useAction();
+  const { run, pending, error } = useAction();
+  const hint = state === "noService" ? texts.noService : texts.where;
   return (
     <Section title={texts.title}>
       {state === "unsupported" || state === "blocked" ? (
@@ -20,7 +21,7 @@ export function DeviceReminders() {
             checked={state === "on"}
             onChange={(on) => run(on ? turnOn : turnOff)}
           />
-          <p className="mt-1 text-soft">{texts.where}</p>
+          <p className="mt-1 text-soft">{pending ? texts.pending : hint}</p>
         </>
       )}
       <ErrorText>{error}</ErrorText>

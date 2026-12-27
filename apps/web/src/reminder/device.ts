@@ -3,7 +3,9 @@ import { create } from "zustand";
 import { api, ApiError, OfflineError, required } from "../api/client";
 import { ownZone } from "../time/moments";
 
-type State = "unsupported" | "blocked" | "off" | "on";
+type State = "unsupported" | "blocked" | "off" | "noService" | "on";
+
+const PUSH_SERVICE_TIMEOUT = 10_000;
 
 export const useDevice = create<{ state: State }>(() => ({ state: stateFromPermission() }));
 
@@ -14,8 +16,16 @@ function stateFromPermission(): State {
 
 export async function turnOn() {
   await Notification.requestPermission();
-  if (Notification.permission === "granted") await register();
-  else useDevice.setState({ state: stateFromPermission() });
+  if (Notification.permission !== "granted") {
+    useDevice.setState({ state: stateFromPermission() });
+    return;
+  }
+  try {
+    await register();
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+    useDevice.setState({ state: "noService" });
+  }
 }
 
 export async function turnOff() {
@@ -43,7 +53,9 @@ async function pushManager(): Promise<PushManager> {
 
 async function register() {
   const { key } = await required(api.GET("/push/key"));
-  const { endpoint, keys } = (await subscribe(await pushManager(), key)).toJSON();
+  const manager = await pushManager();
+  const subscription = await Promise.race([subscribe(manager, key), noAnswer()]);
+  const { endpoint, keys } = subscription.toJSON();
   const { p256dh, auth } = keys ?? {};
   if (endpoint === undefined || p256dh === undefined || auth === undefined) {
     throw new Error("The browser sent an incomplete push subscription");
@@ -64,4 +76,13 @@ async function subscribe(manager: PushManager, applicationServerKey: string) {
     await outdated.unsubscribe();
     return manager.subscribe(options);
   }
+}
+
+function noAnswer(): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(
+      () => reject(new DOMException("The push service did not answer", "AbortError")),
+      PUSH_SERVICE_TIMEOUT,
+    );
+  });
 }

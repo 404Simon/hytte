@@ -214,6 +214,8 @@
     "where": "Die Zeiten wählst du in einem Kalender oder in einem Termin.",
     "unsupported": "Dieser Browser kann keine Erinnerungen anzeigen. Auf einem iPhone oder iPad musst du Hytte zuerst zum Home-Bildschirm hinzufügen.",
     "blocked": "Dein Browser blockiert Mitteilungen von Hytte. Erlaube sie in seinen Einstellungen.",
+    "pending": "Einen Moment…",
+    "noService": "Dieser Browser konnte keinen Push-Dienst erreichen und kann deshalb keine Erinnerungen empfangen. Manche Browser wie qutebrowser und ungoogled-chromium haben keinen. Versuche es mit Firefox oder Chrome.",
     "deviceOff": "Erinnerungen sind auf diesem Gerät aus.",
     "openSettings": "Einstellungen öffnen",
     "timed": "An Termine erinnern",
