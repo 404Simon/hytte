@@ -69,7 +69,7 @@ export default defineConfig({
         HYTTE_WEB_DIR: "dist",
         HYTTE_TRUSTED_PROXIES: "127.0.0.1/32",
         HYTTE_CALENDAR_NETWORKS: "127.0.0.1/32",
-        HYTTE_GOOGLE_URL: `http://localhost:${GOOGLE_PORT}`,
+        HYTTE_GOOGLE_URL: `http://127.0.0.1:${GOOGLE_PORT}`,
         HYTTE_ADMIN_EMAIL: ADMIN.email,
         HYTTE_ADMIN_PASSWORD: ADMIN.password,
       },
