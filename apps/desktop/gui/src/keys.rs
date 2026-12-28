@@ -1,5 +1,6 @@
 use rune::{Key, KeyEvent, Tx};
 
+use crate::editor::start_creating;
 use crate::state::{State, View};
 
 pub fn capture(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
@@ -9,8 +10,9 @@ pub fn capture(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     match &event.key {
         Key::Left => s.step(-1),
         Key::Right => s.step(1),
-        Key::Escape if s.opened.is_some() => s.opened = None,
+        Key::Escape if s.opened.is_some() => s.close_event(),
         Key::Text(letter) => match letter.as_str() {
+            "n" => start_creating(s, s.day, None, tx),
             "t" => s.show(s.today()),
             "m" => s.switch_to(View::Month),
             "w" => s.switch_to(View::Week),

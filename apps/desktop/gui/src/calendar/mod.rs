@@ -10,12 +10,13 @@ mod week;
 use hytte_client::Occurrence;
 use hytte_client::core::Date;
 use jiff::civil::DateTime;
-use rune::{El, col, row, text};
+use rune::{El, Tx, col, row, text};
 
+use crate::editor::start_creating;
 use crate::shell::Scene;
 use crate::state::{State, View};
 use crate::theme::{self, Palette, Tones};
-use crate::widgets::dialog;
+use crate::widgets::{DIALOG_WIDTH, Look, button, dialog};
 
 pub fn view(scene: &Scene, width: f32, height: f32, wide: bool) -> El {
     let header_height = header::height(height);
@@ -28,7 +29,7 @@ pub fn view(scene: &Scene, width: f32, height: f32, wide: bool) -> El {
     };
     col()
         .size(width, height)
-        .child(header::view(scene, width, header_height))
+        .child(header::view(scene, width, header_height, wide))
         .child(content.key(format!("{:?}", scene.state.view)))
 }
 
@@ -38,13 +39,27 @@ pub fn day_dialog(scene: &Scene, day: Date, height: f32) -> El {
         palette: p,
         ..
     } = scene;
+    let create = button(
+        p,
+        "create-on-day",
+        s.phrases.texts.editor.create,
+        Look::Quiet,
+    )
+    .on_press(move |s: &mut State, tx: &mut Tx| start_creating(s, day, None, tx));
     let events = s.occurrences.iter().filter(|event| is_on(day, event));
     let content = col()
         .w_full()
         .gap(8.0)
-        .children(events.map(|event| tile::view(scene, event)));
+        .children(events.map(|event| tile::view(scene, event)))
+        .child(create.mt(12.0));
     let title = s.phrases.dates.long_day(day);
-    dialog(p, &title, height, |s| s.opened_day = None, content)
+    dialog(
+        p,
+        &title,
+        (DIALOG_WIDTH, height),
+        |s| s.dialog = None,
+        content,
+    )
 }
 
 fn is_on(day: Date, occurrence: &Occurrence) -> bool {

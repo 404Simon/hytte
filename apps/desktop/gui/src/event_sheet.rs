@@ -3,11 +3,13 @@ use hytte_client::types::{Answer, Call, CallKind, Extras, Member};
 use hytte_texts::fill;
 use rune::{El, ScrollSpec, Span, Tx, col, el, rich, row, text};
 
+use crate::delete;
+use crate::editor::start_changing;
 use crate::icons::Icon;
 use crate::shell::Scene;
 use crate::state::State;
 use crate::theme::{self, PANEL_RADIUS, Palette, Tones, poster};
-use crate::widgets::{backdrop, button, icon_row, pressable, round_button, shadow};
+use crate::widgets::{Look, backdrop, button, icon_row, pressable, round_button, shadow};
 
 pub const DOCKED: f32 = 368.0;
 const COVERING: f32 = 400.0;
@@ -26,7 +28,7 @@ pub fn covering(scene: &Scene, opened: &Occurrence, height: f32) -> El {
         el().pin(None, Some(MARGIN), Some(MARGIN), None)
             .radius(COVERING_RADIUS)
             .box_shadow(shadow())
-            .modal(true, |s: &mut State| s.opened = None)
+            .modal(true, |s: &mut State| s.close_event())
             .child(sheet.clip_rounded(COVERING_RADIUS)),
     )
 }
@@ -40,14 +42,15 @@ fn sheet(scene: &Scene, opened: &Occurrence, width: f32, height: f32) -> El {
     let tones = Tones::new(p, &opened.source.calendar);
     let texts = s.phrases.texts;
     let title = s.phrases.title(opened);
-    let close = round_button(
-        p,
-        "close-event",
-        Icon::Close,
-        texts.common.close,
-        p.panel.alpha(0.45),
-    )
-    .on_press(|s: &mut State| s.opened = None);
+    let action = |key, icon, label| round_button(p, key, icon, label, p.panel.alpha(0.45));
+    let close = action("close-event", Icon::Close, texts.common.close)
+        .on_press(|s: &mut State| s.close_event());
+    let change = opened.source.is_editable().then(|| {
+        row()
+            .gap(8.0)
+            .child(action("edit", Icon::Edit, texts.event.edit).on_press(start_changing))
+            .child(action("delete", Icon::Trash, texts.event.delete).on_press(delete::ask))
+    });
     let when = text(s.phrases.when(opened))
         .font(theme::tabular(theme::BODY_STRONG))
         .color(p.ink)
@@ -83,7 +86,14 @@ fn sheet(scene: &Scene, opened: &Occurrence, width: f32, height: f32) -> El {
                 .key(format!("event-{}", opened.id()))
                 .size(width, height)
                 .scroll(ScrollSpec::default())
-                .child(row().w_full().padding(14.0).child(close))
+                .child(
+                    row()
+                        .w_full()
+                        .padding(14.0)
+                        .justify_between()
+                        .child(close)
+                        .children(change),
+                )
                 .child(details),
         )
 }
@@ -94,7 +104,7 @@ fn join(s: &State, p: &Palette, extras: &Extras) -> Option<El> {
         .iter()
         .find(|call| call.kind == CallKind::Video)?;
     let url = call.url.clone();
-    let join = button(p, "join", s.phrases.texts.event.join)
+    let join = button(p, "join", s.phrases.texts.event.join, Look::Primary)
         .on_press(move |s: &mut State, tx: &mut Tx| open_link(s, &url, tx));
     Some(
         col()

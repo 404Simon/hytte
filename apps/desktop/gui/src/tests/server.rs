@@ -26,6 +26,8 @@ struct Content {
     today: Date,
     revision: i64,
     answers: Vec<Value>,
+    written: Vec<(String, Value)>,
+    created: Vec<Value>,
 }
 
 impl Server {
@@ -36,6 +38,8 @@ impl Server {
             today,
             revision: 1,
             answers: Vec::new(),
+            written: Vec::new(),
+            created: Vec::new(),
         }));
         let served = Arc::clone(&content);
         thread::spawn(move || {
@@ -50,8 +54,8 @@ impl Server {
         }
     }
 
-    pub fn answers(&self) -> Vec<Value> {
-        self.content.lock().expect("content").answers.clone()
+    pub fn written(&self) -> Vec<(String, Value)> {
+        self.content.lock().expect("content").written.clone()
     }
 }
 
@@ -89,12 +93,17 @@ impl Content {
         });
         let mut words = target.split([' ', '?']);
         let route = (words.next().unwrap_or(""), words.next().unwrap_or(""));
+        if !matches!(route, ("GET", _) | (_, "/auth/login")) {
+            self.revision += 1;
+            let request = format!("{} {}", route.0, route.1);
+            self.written.push((request, body.clone()));
+        }
         let answer = match route {
             ("POST", "/auth/login") if body["password"] != PASSWORD => return (401, Value::Null),
             ("POST", "/auth/login") => json!({"token": "token", "user": user}),
             ("GET", "/auth/me") => user,
             ("GET", "/projects") => json!([
-                {"id": PERSONAL, "revision": 1, "role": "owner", "kind": "personal"},
+                {"id": PERSONAL, "revision": self.revision, "role": "owner", "kind": "personal"},
                 {"id": CHOIR, "revision": self.revision, "role": "editor", "kind": "shared", "name": "Choir"},
             ]),
             ("GET", "/inbox") => json!({"eventInvites": [], "news": [], "projectInvites": []}),
@@ -108,10 +117,24 @@ impl Content {
             ("GET", path) if path.contains(PERSONAL) => self.personal(),
             ("GET", path) if path.contains(CHOIR) => self.choir(),
             ("PUT", path) if path.ends_with("/answer") => {
-                self.revision += 1;
                 self.answers.push(body["answer"].clone());
                 Value::Null
             }
+            ("POST", "/events") => {
+                let mut event = body.clone();
+                event["exceptions"] = json!([]);
+                event["answers"] = json!([]);
+                event["extras"] = json!([]);
+                event["locked"] = json!(false);
+                self.created.push(event);
+                Value::Null
+            }
+            ("DELETE", path) if path.starts_with("/events/") => {
+                self.created
+                    .retain(|event| !path.ends_with(event["id"].as_str().unwrap_or("-")));
+                Value::Null
+            }
+            ("PATCH" | "POST", path) if path.starts_with("/events/") => Value::Null,
             _ => return (404, Value::Null),
         };
         (200, answer)
@@ -127,11 +150,15 @@ impl Content {
                 [8 + index, 9 + index],
             )
         };
+        let mut standup = morning(10);
+        standup["title"] = json!("Standup");
+        standup["schedule"]["repeat"] = json!({"rule": "FREQ=DAILY", "end": {"kind": "never"}});
+        let events = (0..10).map(morning).chain([standup]);
         json!({
             "calendars": [calendar(WORK, "Work", "#3f51b5"), calendar(HOME, "Home", "#33b679")],
-            "events": (0..10).map(morning).collect::<Vec<_>>(),
+            "events": events.chain(self.created.iter().cloned()).collect::<Vec<_>>(),
             "removed": [],
-            "revision": 1,
+            "revision": self.revision,
         })
     }
 

@@ -337,6 +337,8 @@
     "calendar": "Calendar",
     "starts": "Starts",
     "ends": "Ends",
+    "startTime": "Start time",
+    "endTime": "End time",
     "repeats": "Repeats",
     "repeatsNever": "Never",
     "repeatEnds": "Until",

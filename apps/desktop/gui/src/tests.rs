@@ -93,6 +93,8 @@ impl Bench {
     }
 
     fn click(&mut self, key: &str) {
+        self.rt.update(|_, tx| tx.scroll_into_view(key));
+        self.settle();
         self.rt.click(key);
         self.settle();
     }
@@ -113,6 +115,11 @@ impl Bench {
             let id = find(s).expect("event");
             s.open(id);
         });
+    }
+
+    fn is_open(&self, key: &str) -> bool {
+        let mut elements = self.rt.elements().into_iter();
+        elements.any(|element| element.key.as_deref() == Some(key))
     }
 
     fn problems(&self, (width, _): (f32, f32)) -> Vec<String> {
@@ -146,7 +153,7 @@ fn every_view_is_accessible_and_fits_the_window() {
             for opened in [false, true] {
                 bench.act(|s| {
                     s.switch_to(view);
-                    s.opened = None;
+                    s.close_event();
                 });
                 if opened {
                     bench.open(CONCERT);
@@ -201,7 +208,11 @@ fn an_answer_reaches_the_server_and_the_sheet() {
     bench.click("answer-yes");
     let answered = bench.rt.state.phrases.texts.event.answered.yes;
     bench.wait_until("answering", |bench| bench.shows(answered));
-    assert_eq!(bench.server.answers(), [json!("yes")]);
+    let written = bench.server.written();
+    assert_eq!(
+        written.last().map(|(_, body)| body),
+        Some(&json!({"answer": "yes"}))
+    );
 }
 
 #[test]
@@ -259,5 +270,130 @@ fn a_full_day_opens_all_its_events() {
         bench.problems(SIZE)
     );
     bench.press(Key::Escape);
-    assert_eq!(bench.rt.state.opened_day, None);
+    assert!(bench.rt.state.dialog.is_none());
+}
+
+#[test]
+fn a_sentence_becomes_an_event_that_can_be_undone() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.write("n");
+    bench.write("Coffee with Mira tomorrow 15:30");
+    let tomorrow = bench.rt.state.today() + 1.day();
+    assert!(bench.shows(&bench.rt.state.phrases.dates.long_day(tomorrow)));
+    assert!(
+        bench.problems(SIZE).is_empty(),
+        "{:?}",
+        bench.problems(SIZE)
+    );
+    bench.press(Key::Enter);
+    bench.wait_until("creating the event", |bench| bench.shows("Added to"));
+
+    let (request, event) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, "POST /events");
+    assert_eq!(event["title"], "Coffee with Mira");
+    let start = &event["schedule"]["span"]["start"]["local"];
+    assert_eq!(start, &json!(format!("{tomorrow}T15:30:00")));
+
+    bench.click("undo");
+    bench.wait_until("undoing", |bench| {
+        let written = bench.server.written().into_iter();
+        written
+            .rev()
+            .any(|(request, _)| request.starts_with("DELETE /events/"))
+    });
+}
+
+#[test]
+fn typed_times_move_the_event() {
+    let mut bench = Bench::new(SIZE, true);
+    let today = bench.rt.state.today();
+    bench.write("n");
+    bench.write("Lunch");
+    bench.click("all-day-event");
+    bench.click("start-time");
+    bench.press(Key::End);
+    for _ in "15:00".chars() {
+        bench.press(Key::Backspace);
+    }
+    bench.write("1215");
+    bench.press(Key::Enter);
+    bench.wait_until("creating the event", |bench| bench.shows("Added to"));
+    let (_, event) = bench.server.written().pop().expect("a request");
+    let span = &event["schedule"]["span"];
+    assert_eq!(span["start"]["local"], format!("{today}T12:15:00"));
+    assert_eq!(span["end"]["local"], format!("{today}T13:15:00"));
+}
+
+#[test]
+fn a_repeating_event_asks_which_ones_to_change() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open("Standup");
+    bench.click("edit");
+    bench.write("!");
+    bench.press(Key::Enter);
+    assert!(bench.shows("Which ones do you want to change?"));
+    bench.click("scope-This");
+    bench.wait_until("saving", |bench| bench.shows("Saved"));
+    let (request, changes) = bench.server.written().pop().expect("a request");
+    assert!(request.starts_with("PATCH /events/") && request.contains("/occurrences/"));
+    assert_eq!(changes, json!({"title": "Standup!"}));
+}
+
+#[test]
+fn a_deleted_event_can_be_restored() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open("Meeting 1");
+    bench.click("delete");
+    assert!(bench.shows("Delete this event?"));
+    assert!(
+        bench.problems(SIZE).is_empty(),
+        "{:?}",
+        bench.problems(SIZE)
+    );
+    bench.click("confirm");
+    bench.wait_until("deleting", |bench| bench.shows("Moved to the trash"));
+    assert!(!bench.is_open("close-event"));
+    bench.click("undo");
+    bench.wait_until("restoring", |bench| {
+        let written = bench.server.written();
+        written
+            .last()
+            .is_some_and(|(request, _)| request.ends_with("/restore"))
+    });
+}
+
+#[test]
+fn every_field_of_the_editor_is_accessible_and_fits() {
+    for size in SIZES {
+        let mut bench = Bench::new(size, true);
+        bench.open(CONCERT);
+        bench.wait_until("loading the members", |bench| bench.shows("Bo"));
+        bench.click("edit");
+        bench.click("audience-1");
+        for (field, choice) in [("repeats", "choice-1"), ("repeat-end", "choice-2")] {
+            bench.click(field);
+            assert!(
+                bench.problems(size).is_empty(),
+                "{:?}",
+                bench.problems(size)
+            );
+            bench.click(choice);
+        }
+        bench.click("start-day");
+        assert!(bench.is_open("popup"));
+        bench.click("month-forward");
+        assert!(
+            bench.problems(size).is_empty(),
+            "{:?}",
+            bench.problems(size)
+        );
+        bench.press(Key::Escape);
+        assert!(!bench.is_open("popup"));
+        assert!(bench.is_open("save"));
+        assert!(
+            bench.problems(size).is_empty(),
+            "{:?}",
+            bench.problems(size)
+        );
+    }
 }

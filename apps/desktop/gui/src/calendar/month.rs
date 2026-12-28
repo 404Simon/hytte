@@ -1,13 +1,14 @@
 use hytte_client::Occurrence;
 use hytte_client::core::Date;
 use hytte_client::core::Place;
-use rune::{El, col, el, text};
+use rune::{El, Tx, col, el, text};
 
 use super::lanes::{lanes_of, raise};
 use super::{chip, is_on, weekday_row};
 use crate::days::{WEEK, days, is_same_month, weeks_of_month};
+use crate::editor::start_creating;
 use crate::shell::Scene;
-use crate::state::State;
+use crate::state::{Dialog, State};
 use crate::theme;
 use crate::widgets::{day_number, pressable};
 
@@ -106,7 +107,7 @@ fn cell(scene: &Scene, day: Date, index: i32, column: f32, height: f32) -> El {
         .radius(16.0)
         .hover_fill(p.raised)
         .child(day_number(p, day, s.today(), ink))
-        .on_press(move |s: &mut State| open(s, day))
+        .on_press(move |s: &mut State, tx: &mut Tx| open(s, day, tx))
 }
 
 fn more(scene: &Scene, day: Date, hidden: usize) -> El {
@@ -123,12 +124,14 @@ fn more(scene: &Scene, day: Date, hidden: usize) -> El {
         .px(8.0)
         .hover_group()
         .child(content.group_color(p.ink))
-        .on_press(move |s: &mut State| open(s, day))
+        .on_press(move |s: &mut State, tx: &mut Tx| open(s, day, tx))
 }
 
-fn open(s: &mut State, day: Date) {
+fn open(s: &mut State, day: Date, tx: &mut Tx) {
     if s.occurrences.iter().any(|event| is_on(day, event)) {
-        s.opened_day = Some(day);
+        s.dialog = Some(Dialog::Day(day));
+    } else {
+        start_creating(s, day, None, tx);
     }
 }
 

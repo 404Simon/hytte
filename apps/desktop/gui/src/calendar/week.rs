@@ -1,11 +1,14 @@
 use hytte_client::Occurrence;
 use hytte_client::core::{Block, Date, SeenOccurrence, place_in_columns};
-use hytte_texts::{start_of_week, week_of};
-use rune::{El, ScrollSpec, Tx, col, el, row, text};
+use hytte_texts::{fill, start_of_week, week_of};
+use jiff::ToSpan;
+use jiff::civil::{DateTime, Time};
+use rune::{El, PointerEvent, ScrollSpec, Tx, col, el, row, text};
 
 use super::lanes::lanes_of;
 use super::{chip, month, tones};
 use crate::days::WEEK;
+use crate::editor::start_creating;
 use crate::shell::Scene;
 use crate::state::State;
 use crate::theme::{self, poster, tabular};
@@ -46,6 +49,7 @@ pub fn view(scene: &Scene, width: f32, height: f32) -> El {
     });
     let grid = el()
         .size(width - RIGHT, HOUR * 24.0)
+        .on_any_press(|s: &mut State, _, at: PointerEvent, _| s.pressed_at = Some(at.y))
         .children(hours)
         .children(days);
     col()
@@ -140,22 +144,38 @@ fn day_column(scene: &Scene, day: Date, width: f32) -> El {
         let occurrence = s.occurrences.get(block.index)?;
         Some(time_block(scene, occurrence, block, day, inner))
     });
-    let mut column = el().size(width, HOUR * 24.0).px(4.0);
-    if is_today {
-        column = column.child(
-            el().absolute(4.0, 0.0)
-                .size(inner, HOUR * 24.0)
-                .radius(16.0)
-                .fill(p.accent.alpha(0.07)),
-        );
-    }
-    column = column.children(blocks);
+    let long_day = s.phrases.dates.long_day(day);
+    let label = fill(s.phrases.texts.editor.create_on, &[("day", &long_day)]);
+    let create = pressable(el().key(format!("create-{day}")), "button", label)
+        .absolute(4.0, 0.0)
+        .size(inner, HOUR * 24.0)
+        .radius(16.0)
+        .on_press(move |s: &mut State, tx: &mut Tx| {
+            let start = s.pressed_at.take().map(|at| half_hour_at(day, at));
+            start_creating(s, day, start, tx);
+        });
+    let background = p.accent.alpha(if is_today { 0.07 } else { 0.0 });
+    let mut column = el()
+        .size(width, HOUR * 24.0)
+        .px(4.0)
+        .child(create.fill(background))
+        .children(blocks);
     if is_today {
         let now = s.now.time();
         let minutes = f32::from(now.hour()) * 60.0 + f32::from(now.minute());
         column = column.child(now_line(p.accent, minutes / 60.0 * HOUR, inner));
     }
     column
+}
+
+fn half_hour_at(day: Date, at: f32) -> DateTime {
+    let halves = (0_i32..48).rev().find(|half| half_top(*half) <= at);
+    let minutes = halves.unwrap_or_default() * 30;
+    day.to_datetime(Time::midnight()) + minutes.minutes()
+}
+
+fn half_top(half: i32) -> f32 {
+    i16::try_from(half).map_or(0.0, f32::from) * HOUR / 2.0
 }
 
 fn now_line(color: rune::Color, top: f32, width: f32) -> El {

@@ -2,11 +2,12 @@ use hytte_client::ServerAddress;
 use hytte_client::types::{Email, LoginRequest};
 use rune::{El, ScrollSpec, TextEdit, Tx, col, el, text};
 
+use crate::action::Action;
 use crate::landscape::landscape;
 use crate::logo::logo;
 use crate::state::State;
 use crate::theme::{Palette, poster};
-use crate::widgets::{button, enabled, error_text, field, labelled};
+use crate::widgets::{Look, button, enabled, error_text, field, labelled};
 
 const FORM_WIDTH: f32 = 336.0;
 const SCENE_SHARE: f32 = 0.36;
@@ -17,8 +18,7 @@ pub struct Login {
     server: TextEdit,
     email: TextEdit,
     password: TextEdit,
-    busy: bool,
-    error: Option<String>,
+    action: Action,
 }
 
 pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
@@ -69,33 +69,42 @@ fn form(s: &State, p: &Palette) -> El {
         .child(labelled(p, texts.login.server, server))
         .child(labelled(p, texts.account.email, email))
         .child(labelled(p, texts.account.password, password))
-        .children(login.error.as_deref().map(|error| error_text(p, error)))
-        .child(enabled(button(p, "log-in", texts.login.submit), !login.busy).on_press(submit))
+        .children(
+            login
+                .action
+                .error
+                .as_deref()
+                .map(|error| error_text(p, error)),
+        )
+        .child(
+            enabled(
+                button(p, "log-in", texts.login.submit, Look::Primary),
+                !login.action.busy,
+            )
+            .on_press(submit),
+        )
 }
 
 fn submit(s: &mut State, _: &mut Tx) {
     let texts = s.phrases.texts;
-    if s.login.busy {
-        return;
-    }
     let Ok(server) = s.login.server.text.parse::<ServerAddress>() else {
-        s.login.error = Some(texts.login.invalid_server.to_owned());
+        s.login.action.error = Some(texts.login.invalid_server.to_owned());
         return;
     };
     let request = LoginRequest {
         email: Email(s.login.email.text.trim().to_owned()),
         password: s.login.password.text.clone(),
     };
-    s.login.busy = true;
-    s.login.error = None;
+    if !s.login.action.start() {
+        return;
+    }
     s.link().run(
         async move |daemon| daemon.log_in(server, request).await,
         |s, result, _| match result {
             Ok(()) => s.login = Login::default(),
             Err(error) => {
                 let messages = [(UNAUTHORIZED, s.phrases.texts.login.wrong)];
-                s.login.busy = false;
-                s.login.error = Some(s.phrases.error(&error, &messages));
+                s.login.action.fail(s.phrases.error(&error, &messages));
             }
         },
     );
