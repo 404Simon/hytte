@@ -149,6 +149,7 @@ private fun Frame(pages: Pages) = Box(Modifier.fillMaxSize()) {
     EventSheet(state, wide)
     NoticeArea(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (wide) 24.dp else 96.dp))
     EventDialogs(state)
+    if (pages.current != Route.Inbox) InvitePrompt()
 }
 
 @Composable

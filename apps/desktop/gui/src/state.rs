@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use hytte_client::core::{Date, Range, Zone};
-use hytte_client::types::{AccountId, Member, ProjectId, Sidebar};
+use hytte_client::types::{AccountId, Member, ProjectId, ReceivedInvite, Sidebar};
 use hytte_client::{
     self as client, Deleted, DevicePreferences, Error, LocalCopy, Occurrence, OccurrenceId, Scope,
     Search, own_zone,
@@ -144,6 +144,7 @@ pub struct State {
     pub pages: Vec<OpenPage>,
     pub dialog: Option<Dialog>,
     pub popup: Option<Popup>,
+    pub invites_postponed: bool,
     pub pressed_at: Option<f32>,
     pub drop_target: Option<Item>,
     pub members: HashMap<ProjectId, Vec<Member>>,
@@ -171,6 +172,7 @@ impl State {
             pages: Vec::new(),
             dialog: None,
             popup: None,
+            invites_postponed: false,
             pressed_at: None,
             drop_target: None,
             members: HashMap::new(),
@@ -467,8 +469,19 @@ impl State {
         );
     }
 
-    pub const fn takes_shortcuts(&self) -> bool {
-        self.data.session.is_some() && self.dialog.is_none()
+    pub fn takes_shortcuts(&self) -> bool {
+        self.data.session.is_some() && self.dialog.is_none() && self.asking_invite().is_none()
+    }
+
+    pub fn asking_invite(&self) -> Option<&ReceivedInvite> {
+        let shows_inbox = self
+            .pages
+            .last()
+            .is_some_and(|open| open.page == Page::Inbox);
+        let invites = &self.data.copy.inbox.project_invites;
+        invites
+            .first()
+            .filter(|_| !self.invites_postponed && !shows_inbox && self.dialog.is_none())
     }
 
     pub fn toast(&mut self, text: String, tx: &mut Tx) {

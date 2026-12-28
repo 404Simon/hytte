@@ -31,7 +31,7 @@ struct Bench {
 }
 
 impl Bench {
-    fn new(size: (f32, f32), logged_in: bool) -> Self {
+    fn start(size: (f32, f32), logged_in: bool) -> Self {
         let server = Server::start(own_zone().local(Timestamp::now()).date());
         let folder = tempfile::tempdir().expect("folder");
         let place = Place::new(folder.path().to_owned());
@@ -58,6 +58,14 @@ impl Bench {
             server,
             _folder: folder,
         }
+    }
+
+    fn new(size: (f32, f32), logged_in: bool) -> Self {
+        let mut bench = Self::start(size, logged_in);
+        if logged_in {
+            bench.press(Key::Escape);
+        }
+        bench
     }
 
     fn act(&mut self, act: impl FnOnce(&mut State)) {
@@ -439,6 +447,20 @@ fn every_field_of_the_editor_is_accessible_and_fits() {
         assert!(bench.is_open("save"));
         bench.assert_accessible(size, "window");
     }
+}
+
+#[test]
+fn opening_the_window_asks_about_a_project_invite() {
+    for size in SIZES {
+        let mut bench = Bench::start(size, true);
+        assert!(bench.shows("Mira invited you to join Garden"));
+        bench.assert_accessible(size, "invite");
+        bench.press(Key::Escape);
+        assert!(!bench.shows("Mira invited you to join Garden"));
+    }
+    let mut bench = Bench::start(SIZE, true);
+    bench.click(&format!("Accept-{INVITE}"));
+    bench.wait_until("accepting", |bench| !bench.shows("Garden"));
 }
 
 #[test]
