@@ -62,6 +62,17 @@ impl LocalCopy {
     }
 
     #[must_use]
+    pub fn inbox_count(&self) -> usize {
+        let Inbox {
+            event_invites,
+            news,
+            project_invites,
+        } = &self.inbox;
+        let unread = news.iter().filter(|news| !news.read).count();
+        project_invites.len() + event_invites.len() + unread
+    }
+
+    #[must_use]
     pub fn listed_projects(&self) -> Vec<Arc<Project>> {
         self.sorted_projects()
             .iter()

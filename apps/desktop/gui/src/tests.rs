@@ -14,7 +14,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::state::View;
-use server::{CHOIR, HOME, Server, WORK};
+use server::{CHOIR, CONCERT as CONCERT_ID, HOME, INVITE, NEWS, Server, WORK};
 
 const SIZES: [(f32, f32); 4] = [MIN_SIZE, (1100.0, 700.0), SIZE, (1920.0, 1080.0)];
 const FRAME: f64 = 1.0 / 60.0;
@@ -205,7 +205,7 @@ fn an_answer_reaches_the_server_and_the_sheet() {
     let mut bench = Bench::new(SIZE, true);
     bench.open(CONCERT);
     bench.wait_until("loading the members", |bench| bench.shows("Bo"));
-    bench.click("answer-yes");
+    bench.click(&format!("answer-yes-{CONCERT_ID}"));
     let answered = bench.rt.state.phrases.texts.event.answered.yes;
     bench.wait_until("answering", |bench| bench.shows(answered));
     let written = bench.server.written();
@@ -395,5 +395,82 @@ fn every_field_of_the_editor_is_accessible_and_fits() {
             "{:?}",
             bench.problems(size)
         );
+    }
+}
+
+#[test]
+fn the_inbox_answers_invites_and_marks_news_as_read() {
+    let mut bench = Bench::new(SIZE, true);
+    assert_eq!(bench.rt.state.data.copy.inbox_count(), 3);
+    bench.click("inbox");
+    assert!(bench.shows("Mira invited you to join Garden"));
+    assert!(bench.shows("Bo invited you"));
+    assert!(bench.shows("Bo moved Concert in the lighthouse"));
+    bench.wait_until("marking the news as read", |bench| {
+        bench.rt.state.data.copy.inbox_count() == 2
+    });
+
+    bench.click(&format!("Accept-{INVITE}"));
+    bench.wait_until("accepting", |bench| !bench.shows("Garden"));
+    let (request, _) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, format!("POST /project-invites/{INVITE}/accept"));
+
+    bench.click(&format!("news-{NEWS}"));
+    assert!(bench.is_open("close-event"));
+    assert!(bench.shows("Meeting 0"));
+}
+
+#[test]
+fn a_password_changes_only_with_the_current_one() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.click("settings");
+    let change = |bench: &mut Bench, current: &str| {
+        bench.click("form-0");
+        bench.write(current);
+        bench.click("form-1");
+        bench.write("battery-staple");
+        bench.press(Key::Enter);
+    };
+    change(&mut bench, "wrong");
+    bench.wait_until("refusing", |bench| {
+        bench.shows("Your current password is wrong.")
+    });
+    bench.click("form-0");
+    for _ in "wrong".chars() {
+        bench.press(Key::Backspace);
+    }
+    bench.write("correct-horse");
+    bench.press(Key::Enter);
+    bench.wait_until("changing", |bench| bench.shows("Your password is changed."));
+    let (_, change) = bench.server.written().pop().expect("a request");
+    assert_eq!(change["newPassword"], "battery-staple");
+}
+
+#[test]
+fn logging_out_returns_to_the_login() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.click("settings");
+    bench.click("log-out");
+    bench.wait_until("logging out", |bench| bench.is_open("log-in"));
+}
+
+#[test]
+fn escape_leaves_a_page() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.click("settings");
+    assert!(!bench.shows("Meeting 0"));
+    bench.press(Key::Escape);
+    assert!(bench.shows("Meeting 0"));
+}
+
+#[test]
+fn every_page_is_accessible_and_fits() {
+    for size in SIZES {
+        let mut bench = Bench::new(size, true);
+        for page in ["inbox", "settings"] {
+            bench.click(page);
+            let problems = bench.problems(size);
+            assert!(problems.is_empty(), "{page} at {size:?}: {problems:?}");
+        }
     }
 }

@@ -9,6 +9,7 @@ use crate::editor::start_creating;
 use crate::icons::Icon;
 use crate::logo::{logo, mark};
 use crate::month_grid::{self, month_grid};
+use crate::pages::Page;
 use crate::shell::Scene;
 use crate::state::{State, View};
 use crate::theme::{self, Palette, Tones};
@@ -19,6 +20,8 @@ const WIDE: f32 = 264.0;
 const RAIL: f32 = 76.0;
 const SIDE: f32 = 16.0;
 const RAIL_ITEM: f32 = 52.0;
+const BADGE: f32 = 18.0;
+const BADGE_OFFSET: f32 = 12.0;
 const DAY: f32 = (WIDE - SIDE * 2.0) / 7.0;
 
 pub fn is_wide(window: f32) -> bool {
@@ -61,7 +64,7 @@ fn rail(scene: &Scene) -> El {
             View::Agenda => Icon::Agenda,
         };
         let label = view.label(s.phrases.texts);
-        let is_shown = s.view == view;
+        let is_shown = s.view == view && s.pages.is_empty();
         let (fill, ink) = if is_shown {
             (p.hover, p.ink)
         } else {
@@ -84,9 +87,79 @@ fn rail(scene: &Scene) -> El {
         .py(8.0)
         .gap(8.0)
         .items_center()
-        .child(mark(p).mb(12.0))
+        .child(home(s, mark(p)).mb(12.0))
         .child(create)
         .children(views)
+        .child(el().grow(1.0))
+        .children(Page::NAVIGATION.map(|page| rail_link(s, p, page)))
+}
+
+fn home(s: &State, logo: El) -> El {
+    let label = s.phrases.texts.calendar.today;
+    pressable(el().key("home"), "link", label)
+        .child(logo)
+        .on_press(|s: &mut State| s.show(s.today()))
+}
+
+fn rail_link(s: &State, p: &Palette, page: Page) -> El {
+    let label = page.title(s);
+    let (fill, ink) = link_colors(s, p, page);
+    pressable(el().key(page.key()), "link", label)
+        .help(label)
+        .size(RAIL_ITEM, RAIL_ITEM)
+        .center()
+        .radius(18.0)
+        .fill(fill)
+        .hover_fill(p.hover)
+        .child(page_icon(s, p, page, ink))
+        .on_press(move |s: &mut State| s.go_to(page))
+}
+
+fn sidebar_link(s: &State, p: &Palette, page: Page) -> El {
+    let label = page.title(s);
+    let (fill, ink) = link_colors(s, p, page);
+    pressable(row().key(page.key()), "link", label)
+        .w_full()
+        .h(theme::FIELD)
+        .px(10.0)
+        .gap(12.0)
+        .items_center()
+        .radius(12.0)
+        .fill(fill)
+        .hover_fill(p.hover)
+        .child(page_icon(s, p, page, ink))
+        .child(text(label).font(theme::BODY_STRONG).color(ink))
+        .on_press(move |s: &mut State| s.go_to(page))
+}
+
+fn link_colors(s: &State, p: &Palette, page: Page) -> (Color, Color) {
+    if s.pages.last().is_some_and(|open| open.page == page) {
+        (p.hover, p.ink)
+    } else {
+        (p.side, p.soft)
+    }
+}
+
+fn page_icon(s: &State, p: &Palette, page: Page, ink: Color) -> El {
+    let (icon, count) = match page {
+        Page::Inbox => (Icon::Inbox, s.data.copy.inbox_count()),
+        Page::Settings => (Icon::Person, 0),
+    };
+    let badge = (count > 0).then(|| {
+        el().pin(Some(BADGE_OFFSET), Some(-6.0), None, None)
+            .min_w(BADGE)
+            .h(BADGE)
+            .px(4.0)
+            .center()
+            .radius(BADGE / 2.0)
+            .fill(p.accent)
+            .child(
+                text(count.to_string())
+                    .font(theme::TINY_STRONG)
+                    .color(p.on_accent),
+            )
+    });
+    el().child(icon.draw(22.0).color(ink)).children(badge)
 }
 
 fn sidebar(scene: &Scene) -> El {
@@ -103,7 +176,7 @@ fn sidebar(scene: &Scene) -> El {
         .px(SIDE)
         .py(8.0)
         .gap(24.0)
-        .child(logo(p))
+        .child(home(s, logo(p)))
         .child(mini_month(s, p))
         .child(
             col()
@@ -116,6 +189,11 @@ fn sidebar(scene: &Scene) -> El {
                 .gap(16.0)
                 .scroll(ScrollSpec::default())
                 .children(groups),
+        )
+        .child(
+            col()
+                .w_full()
+                .children(Page::NAVIGATION.map(|page| sidebar_link(s, p, page))),
         )
 }
 

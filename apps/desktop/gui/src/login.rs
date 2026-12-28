@@ -2,7 +2,7 @@ use hytte_client::ServerAddress;
 use hytte_client::types::{Email, LoginRequest};
 use rune::{El, ScrollSpec, TextEdit, Tx, col, el, text};
 
-use crate::action::Action;
+use crate::action::{Action, Area};
 use crate::landscape::landscape;
 use crate::logo::logo;
 use crate::state::State;
@@ -18,7 +18,7 @@ pub struct Login {
     server: TextEdit,
     email: TextEdit,
     password: TextEdit,
-    action: Action,
+    pub action: Action,
 }
 
 pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
@@ -79,7 +79,7 @@ fn form(s: &State, p: &Palette) -> El {
         .child(
             enabled(
                 button(p, "log-in", texts.login.submit, Look::Primary),
-                !login.action.busy,
+                !login.action.is_running(),
             )
             .on_press(submit),
         )
@@ -95,17 +95,10 @@ fn submit(s: &mut State, _: &mut Tx) {
         email: Email(s.login.email.text.trim().to_owned()),
         password: s.login.password.text.clone(),
     };
-    if !s.login.action.start() {
-        return;
-    }
-    s.link().run(
+    s.perform(
+        Area::Login,
+        &[(UNAUTHORIZED, texts.login.wrong)],
         async move |daemon| daemon.log_in(server, request).await,
-        |s, result, _| match result {
-            Ok(()) => s.login = Login::default(),
-            Err(error) => {
-                let messages = [(UNAUTHORIZED, s.phrases.texts.login.wrong)];
-                s.login.action.fail(s.phrases.error(&error, &messages));
-            }
-        },
+        |s, (), _| s.login = Login::default(),
     );
 }

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use hytte_client::core::{Date, Range, Zone};
@@ -6,17 +6,19 @@ use hytte_client::types::{Member, ProjectId};
 use hytte_client::{
     self as client, Deleted, DevicePreferences, Error, Occurrence, OccurrenceId, Scope, own_zone,
 };
-use hytte_desktop_core::language_of;
+use hytte_desktop_core::{Daemon, language_of};
 use hytte_texts::{Phrases, Texts, start_of_week};
 use jiff::civil::DateTime;
 use jiff::{Timestamp, ToSpan};
 use rune::Tx;
 
+use crate::action::{Action, Area};
 use crate::days::{WEEK, is_same_month, weeks_of_month};
 use crate::delete::Deletion;
 use crate::editor::Editor;
 use crate::link::Link;
 use crate::login::Login;
+use crate::pages::{OpenPage, Page};
 use crate::popup::Popup;
 
 const TOAST_SECONDS: f64 = 6.0;
@@ -73,6 +75,16 @@ pub enum Dialog {
     Delete(Deletion),
 }
 
+impl Dialog {
+    pub const fn action(&mut self) -> Option<&mut Action> {
+        match self {
+            Self::Day(_) => None,
+            Self::Editor(editor) => Some(&mut editor.action),
+            Self::Delete(deletion) => Some(&mut deletion.action),
+        }
+    }
+}
+
 pub struct State {
     link: Link,
     pub data: client::State,
@@ -84,10 +96,12 @@ pub struct State {
     pub occurrences: Vec<Occurrence>,
     open_id: Option<OccurrenceId>,
     pub opened: Option<Occurrence>,
+    pub pages: Vec<OpenPage>,
     pub dialog: Option<Dialog>,
     pub popup: Option<Popup>,
     pub pressed_at: Option<f32>,
     pub members: HashMap<ProjectId, Vec<Member>>,
+    running: HashSet<String>,
     pub login: Login,
     pub toast: Option<Toast>,
 }
@@ -108,10 +122,12 @@ impl State {
             occurrences: Vec::new(),
             open_id: None,
             opened: None,
+            pages: Vec::new(),
             dialog: None,
             popup: None,
             pressed_at: None,
             members: HashMap::new(),
+            running: HashSet::new(),
             login: Login::default(),
             toast: None,
         };
@@ -130,6 +146,7 @@ impl State {
     pub fn receive(&mut self, data: client::State) {
         if data.session.is_none() {
             self.open_id = None;
+            self.pages.clear();
             self.dialog = None;
             self.popup = None;
             self.members.clear();
@@ -140,6 +157,7 @@ impl State {
         if let Some(opened) = &self.opened {
             self.load_members(opened.source.project.id());
         }
+        self.load_page();
     }
 
     fn refresh(&mut self) {
@@ -170,10 +188,12 @@ impl State {
     }
 
     pub fn show(&mut self, day: Date) {
+        self.pages.clear();
         self.go(self.view, day);
     }
 
     pub fn switch_to(&mut self, view: View) {
+        self.pages.clear();
         self.go(view, self.day);
     }
 
@@ -191,12 +211,28 @@ impl State {
     }
 
     pub fn open(&mut self, id: OccurrenceId) {
+        self.pages.clear();
         self.dialog = None;
         self.open_id = Some(id);
         self.refresh();
         if let Some(opened) = &self.opened {
             self.load_members(opened.source.project.id());
         }
+    }
+
+    pub fn show_event(&mut self, id: OccurrenceId) {
+        self.open(id);
+        let day = self.opened.as_ref().map(|opened| opened.seen.first_day);
+        self.show(day.unwrap_or(id.date));
+    }
+
+    pub fn go_to(&mut self, page: Page) {
+        if self.pages.last().is_some_and(|open| open.page == page) {
+            return;
+        }
+        self.close_event();
+        self.pages.push(OpenPage::new(self, page));
+        self.load_page();
     }
 
     pub fn close_event(&mut self) {
@@ -228,6 +264,70 @@ impl State {
                 }
             },
         );
+    }
+
+    fn action(&mut self, area: Area) -> Option<&mut Action> {
+        match area {
+            Area::Login => Some(&mut self.login.action),
+            Area::Dialog => self.dialog.as_mut()?.action(),
+            Area::Page => Some(&mut self.pages.last_mut()?.form.action),
+        }
+    }
+
+    pub fn perform<T, Work>(
+        &mut self,
+        area: Area,
+        messages: &[(u16, &'static str)],
+        work: impl FnOnce(Arc<Daemon>) -> Work,
+        done: impl FnOnce(&mut Self, T, &mut Tx) + Send + 'static,
+    ) where
+        T: Send + 'static,
+        Work: Future<Output = client::Result<T>> + Send + 'static,
+    {
+        let Some(ticket) = self.action(area).and_then(Action::start) else {
+            return;
+        };
+        let messages = messages.to_vec();
+        self.link.run(work, move |s, result, tx| {
+            let phrases = s.phrases;
+            let waiting = s.action(area).filter(|action| action.runs(&ticket));
+            match (result, waiting) {
+                (Ok(value), Some(action)) => {
+                    action.finish();
+                    if area == Area::Dialog {
+                        s.dialog = None;
+                    }
+                    done(s, value, tx);
+                }
+                (Ok(value), None) => done(s, value, tx),
+                (Err(error), Some(action)) => action.fail(phrases.error(&error, &messages)),
+                (Err(error), None) => s.report(&error, &messages, tx),
+            }
+        });
+    }
+
+    pub fn is_running(&self, key: &str) -> bool {
+        self.running.contains(key)
+    }
+
+    pub fn run_once<Work>(
+        &mut self,
+        key: &str,
+        messages: &[(u16, &'static str)],
+        work: impl FnOnce(Arc<Daemon>) -> Work,
+    ) where
+        Work: Future<Output = client::Result<()>> + Send + 'static,
+    {
+        if !self.running.insert(key.to_owned()) {
+            return;
+        }
+        let (key, messages) = (key.to_owned(), messages.to_vec());
+        self.link.run(work, move |s, result, tx| {
+            s.running.remove(&key);
+            if let Err(error) = result {
+                s.report(&error, &messages, tx);
+            }
+        });
     }
 
     pub const fn takes_shortcuts(&self) -> bool {
@@ -282,7 +382,7 @@ impl State {
             let shows_today = self.day == self.today();
             self.now = now;
             if shows_today {
-                self.show(now.date());
+                self.go(self.view, now.date());
             }
             changed = true;
         }

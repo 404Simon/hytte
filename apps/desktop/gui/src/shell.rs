@@ -4,7 +4,7 @@ use rune::{Cx, El, el, row, text};
 use crate::state::{Dialog, State};
 use crate::theme::{self, PANEL_RADIUS, Palette};
 use crate::widgets::pressable;
-use crate::{calendar, delete, editor, event_sheet, login, popup, sidebar};
+use crate::{calendar, delete, editor, event_sheet, login, pages, popup, sidebar};
 
 const GAP: f32 = 8.0;
 const DOCK_FROM: f32 = 1360.0;
@@ -57,6 +57,7 @@ fn signed_in(scene: &Scene, width: f32, height: f32) -> El {
         .map(|opened| event_sheet::view(scene, opened, inner).ml(GAP));
     let dock_width = dock.as_ref().map_or(0.0, |_| event_sheet::DOCKED + GAP);
     let navigation = sidebar::width(width);
+    let wide = sidebar::is_wide(width);
     let main = width - navigation - dock_width - GAP;
     row()
         .size(width, height)
@@ -67,7 +68,10 @@ fn signed_in(scene: &Scene, width: f32, height: f32) -> El {
                 .size(main, inner)
                 .clip_rounded(PANEL_RADIUS)
                 .fill(p.panel)
-                .child(calendar::view(scene, main, inner, sidebar::is_wide(width))),
+                .child(s.pages.last().map_or_else(
+                    || calendar::view(scene, main, inner, wide),
+                    |open| pages::view(scene, open, main, inner),
+                )),
         )
         .children(dock)
 }

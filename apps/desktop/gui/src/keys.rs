@@ -7,6 +7,13 @@ pub fn capture(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     if tx.text_focused() || !s.takes_shortcuts() || event.mods != rune::Mods::default() {
         return false;
     }
+    if !s.pages.is_empty() {
+        let goes_back = event.key == Key::Escape;
+        if goes_back {
+            s.page_back();
+        }
+        return goes_back;
+    }
     match &event.key {
         Key::Left => s.step(-1),
         Key::Right => s.step(1),

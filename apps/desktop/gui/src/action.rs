@@ -1,17 +1,51 @@
-#[derive(Default)]
-pub struct Action {
-    pub busy: bool,
-    pub error: Option<String>,
+use std::sync::Arc;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Area {
+    Login,
+    Dialog,
+    Page,
 }
 
+#[derive(Default)]
+pub struct Action {
+    running: Option<Ticket>,
+    pub error: Option<String>,
+    pub done: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct Ticket(Arc<()>);
+
 impl Action {
-    pub fn start(&mut self) -> bool {
-        self.error = None;
-        !std::mem::replace(&mut self.busy, true)
+    pub const fn is_running(&self) -> bool {
+        self.running.is_some()
+    }
+
+    pub fn runs(&self, ticket: &Ticket) -> bool {
+        let running = self.running.as_ref();
+        running.is_some_and(|running| Arc::ptr_eq(&running.0, &ticket.0))
+    }
+
+    pub fn start(&mut self) -> Option<Ticket> {
+        if self.is_running() {
+            return None;
+        }
+        let ticket = Ticket::default();
+        *self = Self {
+            running: Some(ticket.clone()),
+            ..Self::default()
+        };
+        Some(ticket)
+    }
+
+    pub fn finish(&mut self) {
+        self.running = None;
+        self.done = true;
     }
 
     pub fn fail(&mut self, error: String) {
-        self.busy = false;
+        self.running = None;
         self.error = Some(error);
     }
 }
