@@ -325,7 +325,9 @@
     "failed": "Google cannot be reached. Try again later.",
     "cancelled": "The Google account is not connected.",
     "missingAccess": "Hytte needs access to your calendars. Connect again and tick every box that Google shows.",
-    "toSettings": "Back to the settings"
+    "toSettings": "Back to the settings",
+    "allowed": "Google is ready. Go back to the app to finish.",
+    "openApp": "Open the Hytte app"
   },
   "editor": {
     "create": "New event",

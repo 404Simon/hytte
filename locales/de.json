@@ -325,7 +325,9 @@
     "failed": "Google ist nicht erreichbar. Versuche es später noch einmal.",
     "cancelled": "Das Google-Konto ist nicht verbunden.",
     "missingAccess": "Hytte braucht Zugriff auf deine Kalender. Verbinde das Konto noch einmal und setze alle Häkchen, die Google zeigt.",
-    "toSettings": "Zurück zu den Einstellungen"
+    "toSettings": "Zurück zu den Einstellungen",
+    "allowed": "Google ist bereit. Geh zurück in die App, um fertig zu werden.",
+    "openApp": "Hytte-App öffnen"
   },
   "editor": {
     "create": "Neuer Termin",

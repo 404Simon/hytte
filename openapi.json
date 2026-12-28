@@ -3560,6 +3560,9 @@
           "redirectUri"
         ],
         "properties": {
+          "fromApp": {
+            "type": "boolean"
+          },
           "redirectUri": {
             "type": "string"
           }

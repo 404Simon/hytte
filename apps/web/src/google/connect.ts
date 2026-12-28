@@ -2,6 +2,11 @@ import { api, ApiError, required } from "../api/client";
 
 export const RETURN_PATH = "/connect-google";
 
+export function appLink(search: string): string | null {
+  const isFromApp = new URLSearchParams(search).get("state")?.startsWith("app.") === true;
+  return isFromApp ? `hytte:/${RETURN_PATH}${search}` : null;
+}
+
 export async function openGoogleLogin() {
   const body = { redirectUri: `${location.origin}${RETURN_PATH}` };
   const { url } = await required(api.POST("/google/login", { body }));

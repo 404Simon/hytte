@@ -266,3 +266,11 @@ test("guests are only offered for the own Google calendars", async ({ page }) =>
   await editor.getByRole("button", { name: "Add event" }).click();
   await expect(page.getByText("Added to Rehearsals")).toBeVisible();
 });
+
+test("a login from the app leads back to the app", async ({ page }) => {
+  await page.goto("/connect-google?state=app.secret&code=4%2F0A");
+  await expect(page.getByRole("link", { name: "Open the Hytte app" })).toHaveAttribute(
+    "href",
+    "hytte://connect-google?state=app.secret&code=4%2F0A",
+  );
+});

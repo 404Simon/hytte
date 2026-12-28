@@ -367,8 +367,11 @@ impl Api {
     }
 
     pub async fn start_google_login(&self, redirect_uri: String) -> Result<StartedLogin> {
-        self.post("/google/login", &StartLogin { redirect_uri })
-            .await
+        let login = StartLogin {
+            redirect_uri,
+            from_app: Some(true),
+        };
+        self.post("/google/login", &login).await
     }
 
     pub async fn finish_google_login(&self, login: &FinishLogin) -> Result<ConnectedAccount> {
