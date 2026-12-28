@@ -35,7 +35,10 @@ fun SettingsPage(frame: PageFrame, openProject: (ProjectId) -> Unit) = Page(
         Looks()
         Projects(openProject)
     },
-    right = { ChangePassword() },
+    right = {
+        Subscriptions()
+        ChangePassword()
+    },
 )
 
 @Composable

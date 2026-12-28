@@ -5,7 +5,7 @@ use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
 use hytte_client::types::{
     Access, Answer, Attachment, Audience, CalendarDetails, CalendarId, Call, CallKind, Color,
     DefaultReminders, Email, EventId, Language, Member, Name, NewsId, Preferences, ProjectId,
-    ProjectInvite, ProjectInviteId, ProjectRole, Reminders, Role, User, UserId,
+    ProjectInvite, ProjectInviteId, ProjectRole, Reminders, Role, SubscriptionId, User, UserId,
 };
 use hytte_client::{
     AnswerFilter, Deleted, Draft, Filters, KnownPerson, OccurrenceId, Repetition, Scope,
@@ -40,6 +40,7 @@ ids!(
     NewsId,
     ProjectId,
     ProjectInviteId,
+    SubscriptionId,
     UserId,
     OccurrenceId,
     ServerAddress,

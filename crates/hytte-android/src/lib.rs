@@ -8,6 +8,7 @@ mod inbox;
 mod projects;
 mod search;
 mod settings;
+mod subscriptions;
 mod types;
 mod views;
 
