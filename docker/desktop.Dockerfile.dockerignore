@@ -1,0 +1,9 @@
+*
+!Cargo.lock
+!Cargo.toml
+!apps/desktop
+!apps/web/public/icon.svg
+!crates
+!locales
+!openapi.json
+apps/desktop/target
