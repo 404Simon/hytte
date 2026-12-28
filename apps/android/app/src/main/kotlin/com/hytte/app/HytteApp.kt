@@ -3,28 +3,35 @@ package com.hytte.app
 import android.app.Application
 import android.content.Context
 import com.hytte.app.client.Hytte
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 val Context.app get() = applicationContext as HytteApp
 
-class HytteApp : Application() {
-    private val scope = MainScope()
+class Opened(val hytte: Hytte, val copy: StateFlow<Copy>)
 
-    val hytte by lazy {
-        Certificates.checkWithSystem(this)
-        Hytte.open(getDatabasePath("hytte.db").apply { parentFile?.mkdirs() }.path)
+class HytteApp : Application() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val opened = scope.async(start = CoroutineStart.LAZY) { open() }
+
+    override fun onCreate() {
+        super.onCreate()
+        opened.start()
     }
 
-    val copy: StateFlow<Copy> by lazy {
+    private fun open(): Opened {
+        Certificates.checkWithSystem(this)
+        val hytte = Hytte.open(getDatabasePath("hytte.db").apply { parentFile?.mkdirs() }.path)
         val changes = hytte.changes()
-        flow { while (changes.next()) emit(Copy(hytte)) }
-            .flowOn(Dispatchers.Default)
-            .stateIn(scope, SharingStarted.Eagerly, Copy(hytte))
+        val copies = flow { while (changes.next()) emit(Copy(hytte)) }
+        return Opened(hytte, copies.stateIn(scope, SharingStarted.Eagerly, Copy(hytte)))
     }
 }

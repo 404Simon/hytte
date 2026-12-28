@@ -25,28 +25,31 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hytte.app.R
 import com.hytte.app.client.Failure
+import com.hytte.app.client.Hytte
 import com.hytte.app.client.Language
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Shown = 6.seconds
 
-class Notice(val text: String, val undo: (suspend () -> Unit)? = null)
+class Notice(val text: String, val undo: (suspend Hytte.() -> Unit)? = null)
 
 @Stable
-class Notices(private val scope: CoroutineScope, private val language: () -> Language) {
+class Notices(private val scope: CoroutineScope, private val hytte: Hytte, private val language: () -> Language) {
     var current by mutableStateOf<Notice?>(null)
 
-    fun show(text: String, undo: (suspend () -> Unit)? = null) {
+    fun show(text: String, undo: (suspend Hytte.() -> Unit)? = null) {
         current = Notice(text, undo)
     }
 
-    fun attempt(action: suspend () -> Unit) {
+    fun <T> attempt(work: suspend Hytte.() -> T, done: (T) -> Unit = {}) {
         scope.launch {
             try {
-                action()
+                done(withContext(Dispatchers.Default) { hytte.work() })
             } catch (failure: Failure) {
                 show(failure.explain(language(), emptyMap()))
             }

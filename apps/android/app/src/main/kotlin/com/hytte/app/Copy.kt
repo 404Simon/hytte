@@ -19,7 +19,8 @@ class Copy(private val hytte: Hytte) {
     suspend fun week(first: LocalDate, days: Int) =
         withContext(Dispatchers.Default) { hytte.week(first, days, overview.language) }
 
-    fun event(id: OccurrenceId, members: List<Member>): EventView? = hytte.event(id, members, overview.language)
+    suspend fun event(id: OccurrenceId, members: List<Member>): EventView? =
+        withContext(Dispatchers.Default) { hytte.event(id, members, overview.language) }
 }
 
 private fun deviceLanguage() = if (Locale.getDefault().language == Locale.GERMAN.language) Language.DE else Language.EN

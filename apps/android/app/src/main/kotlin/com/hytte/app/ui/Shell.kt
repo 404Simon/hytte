@@ -53,8 +53,9 @@ private val RailItemShape = RoundedCornerShape(18.dp)
 @Composable
 fun Shell() {
     val language by rememberUpdatedState(LocalCopy.current.overview.language)
+    val hytte = LocalHytte.current
     val scope = rememberCoroutineScope()
-    val notices = remember(scope) { Notices(scope) { language } }
+    val notices = remember { Notices(scope, hytte) { language } }
     CompositionLocalProvider(LocalNotices provides notices) { Frame() }
 }
 
