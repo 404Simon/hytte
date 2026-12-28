@@ -27,7 +27,7 @@ fun EventDialogs(state: CalendarState) {
     when (val dialog = state.dialog) {
         is EventDialog.Edit -> EditorSheet(state, dialog.editor, close)
         is EventDialog.Delete -> DeleteSheet(state, dialog.event, close)
-        is EventDialog.Remind -> ReminderSheet(dialog.event, close)
+        is EventDialog.Remind -> ReminderSheet(state, dialog.event, close)
         null -> {}
     }
 }
@@ -92,7 +92,7 @@ private fun DeleteSheet(state: CalendarState, event: EventView, close: () -> Uni
 }
 
 @Composable
-private fun ReminderSheet(event: EventView, close: () -> Unit) {
+private fun ReminderSheet(state: CalendarState, event: EventView, close: () -> Unit) {
     val submission = rememberSubmission()
     val (minutes, isAllDay, isOwn) = event.reminders
     var picked by remember { mutableStateOf(minutes.toSet()) }
@@ -101,6 +101,10 @@ private fun ReminderSheet(event: EventView, close: () -> Unit) {
 
     Sheet(stringResource(R.string.reminders_title), close) {
         ReminderChips(stringResource(R.string.reminders_when), minutes, isAllDay, picked) { picked = it }
+        DeviceHint {
+            close()
+            state.opened = null
+        }
         Problem(submission.problem)
         PrimaryButton(stringResource(R.string.common_save), busy = submission.isBusy) { save(picked.sorted()) }
         if (isOwn) {

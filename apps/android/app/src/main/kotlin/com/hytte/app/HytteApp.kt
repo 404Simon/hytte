@@ -12,19 +12,25 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 val Context.app get() = applicationContext as HytteApp
 
 class Opened(val hytte: Hytte, val copy: StateFlow<Copy>)
 
 class HytteApp : Application() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val opened = scope.async(start = CoroutineStart.LAZY) { open() }
 
     override fun onCreate() {
         super.onCreate()
         opened.start()
+        scope.launch {
+            keepSyncing()
+            val opened = opened.await()
+            opened.copy.collect { remind(opened) }
+        }
     }
 
     private fun open(): Opened {

@@ -5,7 +5,10 @@ use crate::failure::{Failure, Result};
 use crate::hytte::Hytte;
 
 impl Hytte {
-    fn change_preferences(&self, change: impl FnOnce(&mut DevicePreferences)) -> Result<()> {
+    pub(crate) fn change_preferences(
+        &self,
+        change: impl FnOnce(&mut DevicePreferences),
+    ) -> Result<()> {
         let mut preferences = DevicePreferences::clone(&self.client.state().preferences);
         change(&mut preferences);
         let saved = self.client.save_preferences(preferences);

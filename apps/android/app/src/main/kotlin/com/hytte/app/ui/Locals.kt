@@ -12,6 +12,7 @@ import com.hytte.app.client.Hytte
 
 val LocalHytte = staticCompositionLocalOf<Hytte> { error("No Hytte") }
 val LocalCopy = compositionLocalOf<Copy> { error("No Copy") }
+val LocalPages = staticCompositionLocalOf<Pages> { error("No Pages") }
 val LocalNotices = staticCompositionLocalOf<Notices> { error("No Notices") }
 
 @Stable
