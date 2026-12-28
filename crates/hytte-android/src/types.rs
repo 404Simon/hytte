@@ -3,13 +3,14 @@ use std::num::NonZeroU32;
 
 use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
 use hytte_client::types::{
-    Access, Answer, Attachment, Audience, CalendarDetails, CalendarId, Call, CallKind, Color,
-    DefaultReminders, Email, EventId, Language, Member, Name, NewsId, Preferences, ProjectId,
-    ProjectInvite, ProjectInviteId, ProjectRole, Reminders, Role, SubscriptionId, User, UserId,
+    Access, AccountId, Answer, Attachment, Audience, CalendarDetails, CalendarId, Call, CallKind,
+    Color, DefaultReminders, Email, EventId, FinishLogin, GoogleAccount, GoogleCalendar,
+    GoogleOverview, Language, Member, Name, NewsId, Preferences, ProjectId, ProjectInvite,
+    ProjectInviteId, ProjectRole, Reminders, Role, SubscriptionId, User, UserId,
 };
 use hytte_client::{
-    AnswerFilter, Deleted, Draft, Filters, KnownPerson, OccurrenceId, Repetition, Scope,
-    ServerAddress, Theme,
+    AnswerFilter, Deleted, Destination, Draft, Filters, KnownPerson, OccurrenceId, Repetition,
+    Scope, ServerAddress, Theme,
 };
 use hytte_texts::Person;
 use jiff::civil::{Date, DateTime};
@@ -35,6 +36,7 @@ macro_rules! texts {
 }
 
 ids!(
+    AccountId,
     CalendarId,
     EventId,
     NewsId,
@@ -264,4 +266,37 @@ pub struct Filters {
 pub struct KnownPerson {
     pub email: String,
     pub name: String,
+}
+
+#[uniffi::remote(Record)]
+pub struct GoogleOverview {
+    pub accounts: Vec<GoogleAccount>,
+    pub configured: bool,
+}
+
+#[uniffi::remote(Record)]
+pub struct GoogleAccount {
+    pub email: Email,
+    pub expired: bool,
+    pub id: AccountId,
+}
+
+#[uniffi::remote(Record)]
+pub struct GoogleCalendar {
+    pub color: Color,
+    pub id: String,
+    pub name: Name,
+    pub subscription_id: Option<SubscriptionId>,
+}
+
+#[uniffi::remote(Record)]
+pub struct FinishLogin {
+    pub code: String,
+    pub state: String,
+}
+
+#[uniffi::remote(Enum)]
+pub enum Destination {
+    Event(OccurrenceId),
+    Google(Option<FinishLogin>),
 }

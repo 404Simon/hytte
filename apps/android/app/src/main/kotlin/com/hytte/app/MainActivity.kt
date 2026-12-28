@@ -1,5 +1,6 @@
 package com.hytte.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -20,9 +21,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.hytte.app.client.destinationOf
 import com.hytte.app.ui.HytteTheme
+import com.hytte.app.ui.Links
 import com.hytte.app.ui.LocalCopy
 import com.hytte.app.ui.LocalHytte
+import com.hytte.app.ui.LocalLinks
 import com.hytte.app.ui.LocalNow
 import com.hytte.app.ui.LoginScreen
 import com.hytte.app.ui.Shell
@@ -33,9 +37,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
+    private val links = Links()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) follow(intent)
         var opened by mutableStateOf<Opened?>(null)
         splash.setKeepOnScreenCondition { opened == null }
         splash.setOnExitAnimationListener { it.remove() }
@@ -46,6 +53,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         setContent { opened?.let { Content(it) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    private fun follow(intent: Intent) {
+        val link = intent.dataString ?: return
+        lifecycleScope.launch { links.current = withContext(Dispatchers.Default) { destinationOf(link) } }
     }
 
     @Composable
@@ -62,7 +79,12 @@ class MainActivity : AppCompatActivity() {
             user?.run { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.name)) }
         }
         HytteTheme(dark) {
-            CompositionLocalProvider(LocalNow provides now, LocalHytte provides opened.hytte, LocalCopy provides copy) {
+            CompositionLocalProvider(
+                LocalNow provides now,
+                LocalHytte provides opened.hytte,
+                LocalCopy provides copy,
+                LocalLinks provides links,
+            ) {
                 if (user == null) LoginScreen() else Shell()
             }
         }

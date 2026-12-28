@@ -36,6 +36,7 @@ fun SettingsPage(frame: PageFrame, openProject: (ProjectId) -> Unit) = Page(
         Projects(openProject)
     },
     right = {
+        GoogleAccounts()
         Subscriptions()
         ChangePassword()
     },
