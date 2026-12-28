@@ -1,98 +1,69 @@
-use std::time::Duration;
+use std::sync::Arc;
 
 use hytte_api::{
-    AcceptInvite, AccountId, AddCalendar, AddedCalendar, Calendar, CalendarDetails, CalendarId,
-    ChangeEvent, ChangeFollowing, ChangePassword, ChangeProfile, ChangeProjectRole, ChangeRole,
-    Changes, ConnectedAccount, CreateEvent, CreateInvite, CreateProjectInvite, CreateSubscription,
-    CreatedInvite, CreatedProjectInvite, CreatedReset, Email, EventId, FinishLogin, ForgotPassword,
-    GiveAnswer, GoogleCalendar, GoogleClient, GoogleOverview, Inbox, Invite, InviteDetails,
-    InviteId, InviteToken, LinkDetails, LoginRequest, LoginResponse, MarkRead, Member, Preferences,
-    Project, ProjectChanges, ProjectDetails, ProjectId, ProjectInvite, ProjectInviteId, Reminders,
-    ResetPassword, Settings, SharedProject, ShownClient, Sidebar, StartLogin, StartedLogin,
-    Subscription, SubscriptionDetails, SubscriptionId, Trash, User, UserId,
+    AcceptInvite, AccountId, AddCalendar, AddedCalendar, Answer, Calendar, CalendarDetails,
+    CalendarId, ChangeEvent, ChangeFollowing, ChangePassword, ChangeProfile, ChangeProjectRole,
+    ChangeRole, Changes, ConnectedAccount, CreateEvent, CreateInvite, CreateProjectInvite,
+    CreateSubscription, CreatedInvite, CreatedProjectInvite, CreatedReset, Email, EventId,
+    FinishLogin, ForgotPassword, GiveAnswer, GoogleCalendar, GoogleClient, GoogleOverview, Inbox,
+    Invite, InviteDetails, InviteId, InviteToken, LinkDetails, LoginRequest, LoginResponse,
+    MarkRead, Member, Preferences, Project, ProjectChanges, ProjectDetails, ProjectId,
+    ProjectInvite, ProjectInviteId, Reminders, ResetPassword, Settings, SharedProject, ShownClient,
+    Sidebar, StartLogin, StartedLogin, Subscription, SubscriptionDetails, SubscriptionId, Trash,
+    User, UserId,
 };
 use hytte_core::Date;
-use reqwest::{Method, RequestBuilder, Response};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::value::RawValue;
 
 use crate::error::{Error, Result};
-use crate::server::ServerAddress;
+use crate::transport::{Call, Method, Transport};
 
-const TIMEOUT: Duration = Duration::from_secs(30);
-
-#[derive(Clone, Debug)]
-pub struct Api {
-    http: reqwest::Client,
-    server: ServerAddress,
-    token: Option<String>,
-}
+#[derive(Clone)]
+pub struct Api(Arc<dyn Transport>);
 
 impl Api {
-    pub(crate) const fn new(
-        http: reqwest::Client,
-        server: ServerAddress,
-        token: Option<String>,
-    ) -> Self {
-        Self {
-            http,
-            server,
-            token,
-        }
-    }
-
     #[must_use]
-    pub const fn server(&self) -> &ServerAddress {
-        &self.server
+    pub fn new(transport: Arc<dyn Transport>) -> Self {
+        Self(transport)
     }
 
-    fn request(&self, method: Method, path: &str) -> RequestBuilder {
-        let request = self.http.request(method, self.server.endpoint(path));
-        match &self.token {
-            Some(token) => request.bearer_auth(token),
-            None => request,
-        }
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Box<RawValue>>,
+    ) -> Result<Box<RawValue>> {
+        let path = path.to_owned();
+        self.0.send(Call { method, path, body }).await
     }
 
     async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
-        read(self.request(Method::GET, path)).await
+        read(&self.send(Method::Get, path, None).await?)
     }
 
     async fn post<T: DeserializeOwned>(&self, path: &str, body: &impl Serialize) -> Result<T> {
-        read(self.request(Method::POST, path).json(body)).await
+        read(&self.send(Method::Post, path, Some(written(body)?)).await?)
     }
 
     async fn call(&self, method: Method, path: &str) -> Result<()> {
-        finish(self.request(method, path)).await
+        self.send(method, path, None).await.map(drop)
     }
 
     async fn write(&self, method: Method, path: &str, body: &impl Serialize) -> Result<()> {
-        finish(self.request(method, path).json(body)).await
-    }
-
-    pub(crate) async fn live(&self) -> Result<Response> {
-        send(self.request(Method::GET, "/live")).await
+        self.send(method, path, Some(written(body)?))
+            .await
+            .map(drop)
     }
 }
 
-async fn send(request: RequestBuilder) -> Result<Response> {
-    let response = request.send().await.map_err(Error::Offline)?;
-    if response.status().is_success() {
-        Ok(response)
-    } else {
-        Err(Error::refused(&response))
-    }
+fn read<T: DeserializeOwned>(answer: &RawValue) -> Result<T> {
+    serde_json::from_str(answer.get()).map_err(Error::Unreadable)
 }
 
-async fn finish(request: RequestBuilder) -> Result<()> {
-    send(request.timeout(TIMEOUT)).await?;
-    Ok(())
-}
-
-async fn read<T: DeserializeOwned>(request: RequestBuilder) -> Result<T> {
-    let response = send(request.timeout(TIMEOUT)).await?;
-    let body = response.bytes().await.map_err(Error::Offline)?;
-    serde_json::from_slice(&body).map_err(Error::Unreadable)
+fn written(body: &impl Serialize) -> Result<Box<RawValue>> {
+    serde_json::value::to_raw_value(body).map_err(Error::Unreadable)
 }
 
 impl Api {
@@ -101,7 +72,7 @@ impl Api {
     }
 
     pub async fn log_out(&self) -> Result<()> {
-        self.call(Method::POST, "/auth/logout").await
+        self.call(Method::Post, "/auth/logout").await
     }
 
     pub async fn me(&self) -> Result<User> {
@@ -109,16 +80,16 @@ impl Api {
     }
 
     pub async fn change_profile(&self, profile: &ChangeProfile) -> Result<()> {
-        self.write(Method::PATCH, "/auth/me", profile).await
+        self.write(Method::Patch, "/auth/me", profile).await
     }
 
     pub async fn change_password(&self, change: &ChangePassword) -> Result<()> {
-        self.write(Method::POST, "/auth/password", change).await
+        self.write(Method::Post, "/auth/password", change).await
     }
 
     pub async fn forgot_password(&self, email: Email) -> Result<()> {
         let body = ForgotPassword { email };
-        self.write(Method::POST, "/auth/password/forgot", &body)
+        self.write(Method::Post, "/auth/password/forgot", &body)
             .await
     }
 
@@ -135,7 +106,7 @@ impl Api {
     }
 
     pub async fn claim_invite(&self, token: &InviteToken) -> Result<()> {
-        self.write(Method::POST, "/invites/claim", token).await
+        self.write(Method::Post, "/invites/claim", token).await
     }
 }
 
@@ -154,12 +125,12 @@ impl Api {
     }
 
     pub async fn rename_project(&self, id: ProjectId, details: &ProjectDetails) -> Result<()> {
-        self.write(Method::PATCH, &format!("/projects/{id}"), details)
+        self.write(Method::Patch, &format!("/projects/{id}"), details)
             .await
     }
 
     pub async fn delete_project(&self, id: ProjectId) -> Result<()> {
-        self.call(Method::DELETE, &format!("/projects/{id}")).await
+        self.call(Method::Delete, &format!("/projects/{id}")).await
     }
 
     pub async fn members(&self, id: ProjectId) -> Result<Vec<Member>> {
@@ -173,11 +144,11 @@ impl Api {
         role: &ChangeProjectRole,
     ) -> Result<()> {
         let path = format!("/projects/{id}/members/{user}");
-        self.write(Method::PATCH, &path, role).await
+        self.write(Method::Patch, &path, role).await
     }
 
     pub async fn remove_member(&self, id: ProjectId, user: UserId) -> Result<()> {
-        self.call(Method::DELETE, &format!("/projects/{id}/members/{user}"))
+        self.call(Method::Delete, &format!("/projects/{id}/members/{user}"))
             .await
     }
 
@@ -198,17 +169,17 @@ impl Api {
         id: ProjectId,
         invite: ProjectInviteId,
     ) -> Result<()> {
-        self.call(Method::DELETE, &format!("/projects/{id}/invites/{invite}"))
+        self.call(Method::Delete, &format!("/projects/{id}/invites/{invite}"))
             .await
     }
 
     pub async fn accept_project_invite(&self, id: ProjectInviteId) -> Result<()> {
-        self.call(Method::POST, &format!("/project-invites/{id}/accept"))
+        self.call(Method::Post, &format!("/project-invites/{id}/accept"))
             .await
     }
 
     pub async fn decline_project_invite(&self, id: ProjectInviteId) -> Result<()> {
-        self.call(Method::POST, &format!("/project-invites/{id}/decline"))
+        self.call(Method::Post, &format!("/project-invites/{id}/decline"))
             .await
     }
 
@@ -221,7 +192,7 @@ impl Api {
     }
 
     pub async fn arrange_sidebar(&self, sidebar: &Sidebar) -> Result<()> {
-        self.write(Method::PUT, "/sidebar", sidebar).await
+        self.write(Method::Put, "/sidebar", sidebar).await
     }
 
     pub async fn inbox(&self) -> Result<Inbox> {
@@ -229,7 +200,7 @@ impl Api {
     }
 
     pub async fn mark_read(&self, until: &MarkRead) -> Result<()> {
-        self.write(Method::POST, "/inbox/read", until).await
+        self.write(Method::Post, "/inbox/read", until).await
     }
 }
 
@@ -250,17 +221,17 @@ impl Api {
         details: &CalendarDetails,
     ) -> Result<()> {
         let path = format!("/projects/{project}/calendars/{id}");
-        self.write(Method::PUT, &path, details).await
+        self.write(Method::Put, &path, details).await
     }
 
     pub async fn delete_calendar(&self, project: ProjectId, id: CalendarId) -> Result<()> {
         let path = format!("/projects/{project}/calendars/{id}");
-        self.call(Method::DELETE, &path).await
+        self.call(Method::Delete, &path).await
     }
 
     pub async fn restore_calendar(&self, project: ProjectId, id: CalendarId) -> Result<()> {
         let path = format!("/projects/{project}/calendars/{id}/restore");
-        self.call(Method::POST, &path).await
+        self.call(Method::Post, &path).await
     }
 
     pub async fn set_preferences(
@@ -270,79 +241,84 @@ impl Api {
         preferences: &Preferences,
     ) -> Result<()> {
         let path = format!("/projects/{project}/calendars/{id}/preferences");
-        self.write(Method::PUT, &path, preferences).await
+        self.write(Method::Put, &path, preferences).await
     }
 }
 
 impl Api {
-    pub async fn create_event(&self, event: &CreateEvent) -> Result<()> {
-        self.write(Method::POST, "/events", event).await
+    pub(crate) async fn create_event(&self, event: &CreateEvent) -> Result<()> {
+        self.write(Method::Post, "/events", event).await
     }
 
-    pub async fn change_event(&self, id: EventId, changes: &ChangeEvent) -> Result<()> {
-        self.write(Method::PATCH, &format!("/events/{id}"), changes)
+    pub(crate) async fn change_event(&self, id: EventId, changes: &ChangeEvent) -> Result<()> {
+        self.write(Method::Patch, &format!("/events/{id}"), changes)
             .await
     }
 
-    pub async fn change_occurrence(
+    pub(crate) async fn change_occurrence(
         &self,
         id: EventId,
         date: Date,
         changes: &Changes,
     ) -> Result<()> {
         let path = format!("/events/{id}/occurrences/{date}");
-        self.write(Method::PATCH, &path, changes).await
+        self.write(Method::Patch, &path, changes).await
     }
 
-    pub async fn change_following(
+    pub(crate) async fn change_following(
         &self,
         id: EventId,
         date: Date,
         changes: &ChangeFollowing,
     ) -> Result<()> {
         let path = format!("/events/{id}/following/{date}");
-        self.write(Method::PATCH, &path, changes).await
+        self.write(Method::Patch, &path, changes).await
     }
 
-    pub async fn delete_event(&self, id: EventId) -> Result<()> {
-        self.call(Method::DELETE, &format!("/events/{id}")).await
+    pub(crate) async fn delete_event(&self, id: EventId) -> Result<()> {
+        self.call(Method::Delete, &format!("/events/{id}")).await
     }
 
-    pub async fn delete_occurrence(&self, id: EventId, date: Date) -> Result<()> {
-        self.call(Method::DELETE, &format!("/events/{id}/occurrences/{date}"))
+    pub(crate) async fn delete_occurrence(&self, id: EventId, date: Date) -> Result<()> {
+        self.call(Method::Delete, &format!("/events/{id}/occurrences/{date}"))
             .await
     }
 
-    pub async fn delete_following(&self, id: EventId, date: Date, new_id: EventId) -> Result<()> {
+    pub(crate) async fn delete_following(
+        &self,
+        id: EventId,
+        date: Date,
+        new_id: EventId,
+    ) -> Result<()> {
         let path = format!("/events/{id}/following/{date}?newId={new_id}");
-        self.call(Method::DELETE, &path).await
+        self.call(Method::Delete, &path).await
     }
 
-    pub async fn restore_event(&self, id: EventId) -> Result<()> {
-        self.call(Method::POST, &format!("/events/{id}/restore"))
+    pub(crate) async fn restore_event(&self, id: EventId) -> Result<()> {
+        self.call(Method::Post, &format!("/events/{id}/restore"))
             .await
     }
 
-    pub async fn restore_occurrence(&self, id: EventId, date: Date) -> Result<()> {
+    pub(crate) async fn restore_occurrence(&self, id: EventId, date: Date) -> Result<()> {
         let path = format!("/events/{id}/occurrences/{date}/restore");
-        self.call(Method::POST, &path).await
+        self.call(Method::Post, &path).await
     }
 
-    pub async fn answer(&self, id: EventId, date: Option<Date>, answer: &GiveAnswer) -> Result<()> {
+    pub async fn answer(&self, id: EventId, date: Option<Date>, answer: Answer) -> Result<()> {
         let path = match date {
             Some(date) => format!("/events/{id}/occurrences/{date}/answer"),
             None => format!("/events/{id}/answer"),
         };
-        self.write(Method::PUT, &path, answer).await
+        self.write(Method::Put, &path, &GiveAnswer { answer }).await
     }
 
     pub async fn set_reminders(&self, id: EventId, reminders: &Reminders) -> Result<()> {
-        self.write(Method::PUT, &format!("/events/{id}/reminders"), reminders)
+        self.write(Method::Put, &format!("/events/{id}/reminders"), reminders)
             .await
     }
 
     pub async fn reset_reminders(&self, id: EventId) -> Result<()> {
-        self.call(Method::DELETE, &format!("/events/{id}/reminders"))
+        self.call(Method::Delete, &format!("/events/{id}/reminders"))
             .await
     }
 }
@@ -353,7 +329,7 @@ impl Api {
     }
 
     pub async fn subscribe(&self, subscription: &CreateSubscription) -> Result<()> {
-        self.write(Method::POST, "/subscriptions", subscription)
+        self.write(Method::Post, "/subscriptions", subscription)
             .await
     }
 
@@ -362,12 +338,12 @@ impl Api {
         id: SubscriptionId,
         details: &SubscriptionDetails,
     ) -> Result<()> {
-        self.write(Method::PUT, &format!("/subscriptions/{id}"), details)
+        self.write(Method::Put, &format!("/subscriptions/{id}"), details)
             .await
     }
 
     pub async fn delete_subscription(&self, id: SubscriptionId) -> Result<()> {
-        self.call(Method::DELETE, &format!("/subscriptions/{id}"))
+        self.call(Method::Delete, &format!("/subscriptions/{id}"))
             .await
     }
 
@@ -378,12 +354,12 @@ impl Api {
         link: &LinkDetails,
     ) -> Result<()> {
         let path = format!("/subscriptions/{id}/projects/{project}");
-        self.write(Method::PUT, &path, link).await
+        self.write(Method::Put, &path, link).await
     }
 
     pub async fn unlink_subscription(&self, id: SubscriptionId, project: ProjectId) -> Result<()> {
         let path = format!("/subscriptions/{id}/projects/{project}");
-        self.call(Method::DELETE, &path).await
+        self.call(Method::Delete, &path).await
     }
 
     pub async fn google(&self) -> Result<GoogleOverview> {
@@ -400,7 +376,7 @@ impl Api {
     }
 
     pub async fn disconnect_google(&self, id: AccountId) -> Result<()> {
-        self.call(Method::DELETE, &format!("/google/accounts/{id}"))
+        self.call(Method::Delete, &format!("/google/accounts/{id}"))
             .await
     }
 
@@ -424,16 +400,20 @@ impl Api {
     }
 
     pub async fn change_role(&self, id: UserId, role: &ChangeRole) -> Result<()> {
-        self.write(Method::PATCH, &format!("/users/{id}"), role)
+        self.write(Method::Patch, &format!("/users/{id}"), role)
             .await
     }
 
     pub async fn remove_user(&self, id: UserId) -> Result<()> {
-        self.call(Method::DELETE, &format!("/users/{id}")).await
+        self.call(Method::Delete, &format!("/users/{id}")).await
     }
 
     pub async fn create_password_reset(&self, id: UserId) -> Result<CreatedReset> {
-        read(self.request(Method::POST, &format!("/users/{id}/password-reset"))).await
+        read(
+            &self
+                .send(Method::Post, &format!("/users/{id}/password-reset"), None)
+                .await?,
+        )
     }
 
     pub async fn invites(&self) -> Result<Vec<Invite>> {
@@ -445,7 +425,7 @@ impl Api {
     }
 
     pub async fn revoke_invite(&self, id: InviteId) -> Result<()> {
-        self.call(Method::DELETE, &format!("/invites/{id}")).await
+        self.call(Method::Delete, &format!("/invites/{id}")).await
     }
 
     pub async fn shared_projects(&self) -> Result<Vec<SharedProject>> {
@@ -457,7 +437,7 @@ impl Api {
     }
 
     pub async fn change_settings(&self, settings: &Settings) -> Result<()> {
-        self.write(Method::PUT, "/admin/settings", settings).await
+        self.write(Method::Put, "/admin/settings", settings).await
     }
 
     pub async fn google_client(&self) -> Result<ShownClient> {
@@ -465,6 +445,6 @@ impl Api {
     }
 
     pub async fn set_google_client(&self, client: &GoogleClient) -> Result<()> {
-        self.write(Method::PUT, "/admin/google", client).await
+        self.write(Method::Put, "/admin/google", client).await
     }
 }

@@ -5,11 +5,22 @@ use serde::{Deserialize, Serialize};
 
 use crate::copy::LocalCopy;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DevicePreferences {
     pub hidden_calendars: BTreeSet<CalendarId>,
     pub theme: Theme,
+    pub reminders: bool,
+}
+
+impl Default for DevicePreferences {
+    fn default() -> Self {
+        Self {
+            hidden_calendars: BTreeSet::new(),
+            theme: Theme::System,
+            reminders: true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

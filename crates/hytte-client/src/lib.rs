@@ -11,6 +11,8 @@ mod reminders;
 mod search;
 mod server;
 mod store;
+mod transport;
+mod zone;
 
 pub use api::Api;
 pub use client::{Client, State};
@@ -26,3 +28,5 @@ pub use reminders::DueReminder;
 pub use search::{AnswerFilter, Filters, Found, Query, Repetition, Search};
 pub use server::{InvalidAddress, ServerAddress};
 pub use store::Session;
+pub use transport::{Call, Method, Transport};
+pub use zone::own_zone;

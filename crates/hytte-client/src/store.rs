@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use hytte_api::{SyncedEvent, User};
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
-use serde::Serialize;
+use jiff::Timestamp;
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use crate::copy::{Event, LocalCopy, Project};
 use crate::error::{Error, Result};
@@ -14,7 +14,6 @@ use crate::preferences::DevicePreferences;
 use crate::server::ServerAddress;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 const ACCOUNT_TABLES: &str = "
     CREATE TABLE IF NOT EXISTS session (
@@ -30,6 +29,10 @@ const ACCOUNT_TABLES: &str = "
     CREATE TABLE IF NOT EXISTS copy_version (
         only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
         version TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS reminders (
+        only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+        shown_until INTEGER NOT NULL
     ) STRICT;
 ";
 
@@ -55,7 +58,7 @@ const COPY_TABLES: &str = "
     ) STRICT, WITHOUT ROWID;
 ";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Session {
     pub server: ServerAddress,
     pub(crate) token: String,
@@ -70,11 +73,10 @@ impl Store {
     }
 
     fn prepare(mut db: Connection) -> Result<Self> {
-        db.busy_timeout(BUSY_TIMEOUT)?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "NORMAL")?;
         db.pragma_update(None, "foreign_keys", true)?;
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = db.transaction()?;
         tx.execute_batch(ACCOUNT_TABLES)?;
         let copied_by: Option<String> = tx
             .query_row("SELECT version FROM copy_version", [], |row| row.get(0))
@@ -149,7 +151,7 @@ impl Store {
     }
 
     pub fn start_session(&mut self, session: &Session) -> Result<()> {
-        let tx = self.write()?;
+        let tx = self.0.transaction()?;
         clear_copy(&tx)?;
         tx.execute(
             "INSERT OR REPLACE INTO session VALUES (1, ?, ?, ?)",
@@ -164,7 +166,7 @@ impl Store {
     }
 
     pub fn end_session(&mut self, session: &Session) -> Result<()> {
-        let tx = self.write()?;
+        let tx = self.0.transaction()?;
         if tx.execute("DELETE FROM session WHERE token = ?", [&session.token])? > 0 {
             clear_copy(&tx)?;
         }
@@ -178,7 +180,7 @@ impl Store {
         previous: &LocalCopy,
         next: &LocalCopy,
     ) -> Result<()> {
-        let tx = self.write()?;
+        let tx = self.0.transaction()?;
         let is_current = tx.execute(
             "UPDATE session SET user = ? WHERE token = ?",
             params![written(&session.user)?, session.token],
@@ -227,10 +229,17 @@ impl Store {
         Ok(())
     }
 
-    fn write(&mut self) -> Result<Transaction<'_>> {
-        Ok(self
-            .0
-            .transaction_with_behavior(TransactionBehavior::Immediate)?)
+    pub fn reminders_shown(&mut self, until: Timestamp) -> Result<Option<Timestamp>> {
+        let tx = self.0.transaction()?;
+        let before: Option<i64> = tx
+            .query_row("SELECT shown_until FROM reminders", [], |row| row.get(0))
+            .optional()?;
+        tx.execute(
+            "INSERT OR REPLACE INTO reminders VALUES (1, ?)",
+            [until.as_second()],
+        )?;
+        tx.commit()?;
+        Ok(before.and_then(|second| Timestamp::from_second(second).ok()))
     }
 }
 
@@ -241,20 +250,6 @@ fn clear_copy(tx: &Transaction<'_>) -> Result<()> {
 
 fn save_project(tx: &Transaction<'_>, known: Option<&Project>, project: &Project) -> Result<()> {
     let id = project.id().to_string();
-    let stored: Option<i64> = tx
-        .query_row(
-            "SELECT details ->> 'revision' FROM projects WHERE id = ?",
-            [&id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    if stored > Some(project.details.revision) {
-        return Ok(());
-    }
-    let known = known.filter(|known| stored == Some(known.details.revision));
-    if known.is_none() {
-        tx.execute("DELETE FROM events WHERE project_id = ?", [&id])?;
-    }
     tx.execute(
         "INSERT INTO projects VALUES (?, ?, ?)
          ON CONFLICT DO UPDATE SET details = excluded.details, calendars = excluded.calendars",

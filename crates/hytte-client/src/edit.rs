@@ -1,11 +1,10 @@
 use hytte_api::{
-    Answer, ChangeEvent, ChangeExtras, ChangeFollowing, Changes, CreateEvent, Email, EventId,
-    GiveAnswer, Text,
+    ChangeEvent, ChangeExtras, ChangeFollowing, Changes, CreateEvent, Email, EventId, Text,
 };
 use hytte_core::{Date, Schedule, Span, Zone};
 use uuid::Uuid;
 
-use crate::client::Client;
+use crate::api::Api;
 use crate::draft::Draft;
 use crate::error::{Error, Result};
 use crate::occurrence::{Occurrence, OccurrenceId};
@@ -47,8 +46,8 @@ impl Occurrence {
     }
 }
 
-impl Client {
-    pub async fn create_event(&self, draft: &Draft, zone: &Zone) -> Result<EventId> {
+impl Api {
+    pub async fn create(&self, draft: &Draft, zone: &Zone) -> Result<EventId> {
         let id = new_event_id();
         let extras = (!draft.guests.is_empty() || draft.video_call).then(|| ChangeExtras {
             guests: Some(emails(&draft.guests)),
@@ -64,12 +63,11 @@ impl Client {
             schedule: Schedule::new(draft.span(zone)?, draft.repeat.clone())?,
             extras,
         };
-        let api = self.api()?;
-        self.change(api.create_event(&event)).await?;
+        self.create_event(&event).await?;
         Ok(id)
     }
 
-    pub async fn change_event(
+    pub async fn change(
         &self,
         occurrence: &Occurrence,
         after: &Draft,
@@ -81,11 +79,9 @@ impl Client {
         let OccurrenceId { event: id, date } = occurrence.id();
         let schedule = &occurrence.source.event.data.schedule;
         let new_date = edit.span.as_ref().map_or(date, |_| after.start.date());
-        let api = self.api()?;
         match scope {
             Scope::This => {
-                self.change(api.change_occurrence(id, date, &edit.of_one()))
-                    .await?;
+                self.change_occurrence(id, date, &edit.of_one()).await?;
                 Ok(occurrence.id())
             }
             Scope::Following => {
@@ -97,15 +93,14 @@ impl Client {
                     new_id,
                     changes: edit.of_series(&later, date)?,
                 };
-                self.change(api.change_following(id, date, &changes))
-                    .await?;
+                self.change_following(id, date, &changes).await?;
                 Ok(OccurrenceId {
                     event: new_id,
                     date: new_date,
                 })
             }
             Scope::All => {
-                self.change(api.change_event(id, &edit.of_series(schedule, date)?))
+                self.change_event(id, &edit.of_series(schedule, date)?)
                     .await?;
                 Ok(OccurrenceId {
                     event: id,
@@ -115,40 +110,32 @@ impl Client {
         }
     }
 
-    pub async fn delete_event(&self, occurrence: OccurrenceId, scope: Scope) -> Result<Deleted> {
+    pub async fn delete(&self, occurrence: OccurrenceId, scope: Scope) -> Result<Deleted> {
         let OccurrenceId { event: id, date } = occurrence;
-        let api = self.api()?;
         match scope {
             Scope::This => {
-                self.change(api.delete_occurrence(id, date)).await?;
+                self.delete_occurrence(id, date).await?;
                 Ok(Deleted::Occurrence(occurrence))
             }
             Scope::Following => {
                 let new_id = new_event_id();
-                self.change(api.delete_following(id, date, new_id)).await?;
+                self.delete_following(id, date, new_id).await?;
                 Ok(Deleted::Event(new_id))
             }
             Scope::All => {
-                self.change(api.delete_event(id)).await?;
+                self.delete_event(id).await?;
                 Ok(Deleted::Event(id))
             }
         }
     }
 
     pub async fn restore(&self, deleted: Deleted) -> Result<()> {
-        let api = self.api()?;
         match deleted {
-            Deleted::Event(id) => self.change(api.restore_event(id)).await,
+            Deleted::Event(id) => self.restore_event(id).await,
             Deleted::Occurrence(OccurrenceId { event, date }) => {
-                self.change(api.restore_occurrence(event, date)).await
+                self.restore_occurrence(event, date).await
             }
         }
-    }
-
-    pub async fn answer(&self, event: EventId, date: Option<Date>, answer: Answer) -> Result<()> {
-        let api = self.api()?;
-        self.change(api.answer(event, date, &GiveAnswer { answer }))
-            .await
     }
 }
 

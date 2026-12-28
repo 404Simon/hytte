@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
 
 use hytte_api::{Access, Calendar, CalendarId, EventId, Extras};
@@ -12,6 +13,12 @@ use crate::preferences::DevicePreferences;
 pub struct OccurrenceId {
     pub event: EventId,
     pub date: Date,
+}
+
+impl fmt::Display for OccurrenceId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}_{}", *self.event, self.date)
+    }
 }
 
 #[derive(Clone, Debug)]
