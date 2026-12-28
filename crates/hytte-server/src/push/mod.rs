@@ -23,6 +23,7 @@ use utoipa_axum::routes;
 
 use self::message::{Recipient, encrypt};
 pub use self::reminders::send_every_minute as send_reminders;
+pub use self::signer::KEY_FILE;
 use self::signer::Signer;
 use crate::app::AppState;
 use crate::auth::session::Session;

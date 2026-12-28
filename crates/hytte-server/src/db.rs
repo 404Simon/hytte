@@ -4,9 +4,11 @@ use anyhow::Context;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
 use sqlx::{SqlitePool, SqliteTransaction};
 
+pub const FILE: &str = "hytte.db";
+
 pub async fn open(data_dir: &Path) -> anyhow::Result<SqlitePool> {
     std::fs::create_dir_all(data_dir).with_context(|| format!("create {}", data_dir.display()))?;
-    let path = data_dir.join("hytte.db");
+    let path = data_dir.join(FILE);
     let options = SqliteConnectOptions::new()
         .filename(&path)
         .create_if_missing(true)

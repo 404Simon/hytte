@@ -7,6 +7,7 @@ use std::sync::Arc;
 use anyhow::{Context, anyhow};
 use aws_lc_rs::aead::{AES_256_GCM, Aad, NONCE_LEN, Nonce, RandomizedNonceKey};
 
+pub const KEY_FILE: &str = "secret.key";
 const KEY_LEN: usize = 32;
 
 #[derive(Clone)]
@@ -14,7 +15,7 @@ pub struct Secrets(Arc<RandomizedNonceKey>);
 
 impl Secrets {
     pub fn open(data_dir: &Path) -> anyhow::Result<Self> {
-        let path = data_dir.join("secret.key");
+        let path = data_dir.join(KEY_FILE);
         let key = read_or_create(&path, || {
             let mut key = vec![0; KEY_LEN];
             getrandom::fill(&mut key)?;
