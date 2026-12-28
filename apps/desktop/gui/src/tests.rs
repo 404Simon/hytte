@@ -157,6 +157,14 @@ impl Bench {
         });
     }
 
+    fn open_concert(&mut self) {
+        self.open(CONCERT);
+        let choir = CHOIR.parse().expect("id");
+        self.wait_until("loading the members", |bench| {
+            bench.rt.state.members.contains_key(&choir)
+        });
+    }
+
     fn open_project(&mut self) {
         self.act(|s| s.go_to(Page::Project(CHOIR.parse().expect("id"))));
         self.wait_until("loading the project", |bench| {
@@ -235,8 +243,7 @@ fn every_view_is_accessible_and_fits_the_window() {
                     s.close_event();
                 });
                 if opened {
-                    bench.open(CONCERT);
-                    bench.wait_until("loading the members", |bench| bench.shows("Bo"));
+                    bench.open_concert();
                 }
                 let found = bench.problems(size).into_iter();
                 problems
@@ -278,8 +285,7 @@ fn logging_in_shows_the_calendar() {
 #[test]
 fn an_answer_reaches_the_server_and_the_sheet() {
     let mut bench = Bench::new(SIZE, true);
-    bench.open(CONCERT);
-    bench.wait_until("loading the members", |bench| bench.shows("Bo"));
+    bench.open_concert();
     bench.click(&format!("answer-yes-{CONCERT_ID}"));
     let answered = bench.rt.state.phrases.texts.event.answered.yes;
     bench.wait_until("answering", |bench| bench.shows(answered));
@@ -429,8 +435,7 @@ fn a_deleted_event_can_be_restored() {
 fn every_field_of_the_editor_is_accessible_and_fits() {
     for size in SIZES {
         let mut bench = Bench::new(size, true);
-        bench.open(CONCERT);
-        bench.wait_until("loading the members", |bench| bench.shows("Bo"));
+        bench.open_concert();
         bench.click("edit");
         bench.click("audience-1");
         for (field, choice) in [("repeats", "choice-1"), ("repeat-end", "choice-2")] {
