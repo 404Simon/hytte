@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -170,7 +168,7 @@ private fun EventDetails(
                     Text(event.title, Modifier.semantics { heading() }, style = poster(60.sp))
                     Text(event.`when`, Modifier.padding(top = 12.dp), style = Strong)
                     event.extras?.calls?.find { it.kind == CallKind.VIDEO }?.let { JoinCall(it) }
-                    if (event.isAsked) Answers(event, tones)
+                    if (event.isAsked) Answers(event.event, event.answeredDate, event.answer, tones)
                     if (event.people.isNotEmpty()) Guests(event.people, tones)
                     Rows(event) { state.dialog = EventDialog.Remind(event) }
                 }
@@ -192,36 +190,6 @@ private fun JoinCall(call: Call) {
 private fun Code(call: Call) {
     val code = call.code ?: return
     Text(stringResource(R.string.event_code, code), color = LocalPalette.current.soft, style = Small)
-}
-
-@Composable
-private fun Answers(event: EventView, tones: Tones) {
-    val submission = rememberSubmission()
-    val free = LocalPalette.current.panel.copy(alpha = 0.55f)
-    Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-            Answer.entries.forEach { answer ->
-                val isGiven = answer == event.answer
-                Box(
-                    Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (isGiven) tones.ink else free)
-                        .selectable(isGiven, !submission.isBusy, Role.RadioButton) {
-                            submission.run(work = { answer(event.event, event.answeredDate, answer) })
-                        },
-                    Alignment.Center,
-                ) {
-                    val ink = if (isGiven) tones.slab else LocalPalette.current.ink
-                    Text(stringResource(answerOf(answer)), color = ink, style = Bold)
-                }
-            }
-        }
-        Problem(submission.problem)
-    }
-}
-
-private fun answerOf(answer: Answer) = when (answer) {
-    Answer.YES -> R.string.event_answers_yes
-    Answer.MAYBE -> R.string.event_answers_maybe
-    Answer.NO -> R.string.event_answers_no
 }
 
 @Composable
