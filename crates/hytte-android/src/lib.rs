@@ -1,5 +1,6 @@
 #[cfg(target_os = "android")]
 mod certificates;
+mod editing;
 mod failure;
 mod hytte;
 mod types;

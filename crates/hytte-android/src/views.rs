@@ -5,7 +5,7 @@ use hytte_client::types::{
     Access, Answer, Attachment, Calendar, CalendarId, Call, Color, EventId, Extras, Language,
     Member, ProjectId, ProjectRole, User, UserId,
 };
-use hytte_client::{Occurrence, OccurrenceId, Project, State, Theme};
+use hytte_client::{Occurrence, OccurrenceId, Project, Scope, State, Theme};
 use hytte_texts::{Person, Phrases};
 use jiff::ToSpan;
 use jiff::civil::{Date, DateTime};
@@ -104,12 +104,20 @@ pub struct EventView {
     pub project: String,
     pub project_id: ProjectId,
     pub repeat: Option<String>,
-    pub reminders: Vec<String>,
+    pub reminders: RemindersView,
     pub is_editable: bool,
+    pub scopes: Vec<Scope>,
     pub is_asked: bool,
     pub answer: Option<Answer>,
     pub people: Vec<Person>,
     pub extras: Option<ExtrasView>,
+}
+
+#[derive(uniffi::Record)]
+pub struct RemindersView {
+    pub minutes: Vec<i32>,
+    pub is_all_day: bool,
+    pub is_own: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -132,8 +140,24 @@ pub fn overview(state: &State, language: Language) -> Overview {
         preferences,
         online,
     } = state;
-    let sidebar = &copy.sidebar;
     let phrases = Phrases::new(language);
+    Overview {
+        language,
+        user: state.user().cloned(),
+        server: session.as_ref().map(|session| session.server.to_string()),
+        online: *online,
+        inbox_count: counted(copy.inbox_count()),
+        theme: preferences.theme,
+        reminders: preferences.reminders,
+        projects: projects(&copy.sorted_projects(), state, phrases),
+    }
+}
+
+pub fn projects(projects: &[Arc<Project>], state: &State, phrases: Phrases) -> Vec<ProjectView> {
+    let State {
+        copy, preferences, ..
+    } = state;
+    let sidebar = &copy.sidebar;
     let project = |project: &Arc<Project>| {
         let calendar = |calendar: &Arc<Calendar>| CalendarView {
             id: calendar.id,
@@ -154,16 +178,7 @@ pub fn overview(state: &State, language: Language) -> Overview {
             calendars: project.calendars.iter().map(calendar).collect(),
         }
     };
-    Overview {
-        language,
-        user: state.user().cloned(),
-        server: session.as_ref().map(|session| session.server.to_string()),
-        online: *online,
-        inbox_count: counted(copy.inbox_count()),
-        theme: preferences.theme,
-        reminders: preferences.reminders,
-        projects: copy.sorted_projects().iter().map(project).collect(),
-    }
+    projects.iter().map(project).collect()
 }
 
 pub fn tile(occurrence: &Occurrence, phrases: Phrases) -> Tile {
@@ -246,8 +261,6 @@ pub fn event(
         seen,
         wording,
     } = occurrence;
-    let all_day = source.event.is_all_day();
-    let reminders = source.reminders().iter();
     let mut asked = occurrence.asked_members(members).into_iter();
     EventView {
         id: occurrence.id(),
@@ -268,10 +281,13 @@ pub fn event(
             .schedule
             .repeat()
             .map(|repeat| phrases.repeat(repeat)),
-        reminders: reminders
-            .map(|minutes| phrases.reminder(*minutes, all_day))
-            .collect(),
+        reminders: RemindersView {
+            minutes: source.reminders().0.clone(),
+            is_all_day: source.event.is_all_day(),
+            is_own: source.event.data.reminders.is_some(),
+        },
         is_editable: source.is_editable(),
+        scopes: occurrence.scopes(),
         is_asked: asked.any(|member| member.id == user),
         answer: occurrence.answer_of(user),
         people: phrases.people(occurrence, members),

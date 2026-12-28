@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hytte.app.Copy
 import com.hytte.app.R
 import com.hytte.app.client.OccurrenceId
 import java.time.LocalDate
@@ -29,7 +28,8 @@ import java.time.LocalDate
 private const val DAYS = 90
 
 @Composable
-fun Agenda(copy: Copy, day: LocalDate, bottom: Dp, open: (OccurrenceId) -> Unit) {
+fun Agenda(day: LocalDate, bottom: Dp, open: (OccurrenceId) -> Unit) {
+    val copy = LocalCopy.current
     val days by produceState<List<DayTiles>?>(null, copy, day) { value = groupByDay(copy.tiles(day, DAYS), day) }
     val shown = days ?: return
     if (shown.isEmpty()) return Nothing(Modifier.padding(horizontal = 20.dp))

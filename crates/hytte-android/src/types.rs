@@ -1,8 +1,11 @@
+use std::num::NonZeroU32;
+
+use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
 use hytte_client::types::{
-    Access, Answer, Attachment, CalendarId, Call, CallKind, Color, Email, EventId, Language,
-    Member, Name, ProjectId, ProjectRole, Role, User, UserId,
+    Access, Answer, Attachment, Audience, CalendarId, Call, CallKind, Color, Email, EventId,
+    Language, Member, Name, ProjectId, ProjectRole, Role, User, UserId,
 };
-use hytte_client::{OccurrenceId, ServerAddress, Theme};
+use hytte_client::{Deleted, Draft, OccurrenceId, Scope, ServerAddress, Theme};
 use hytte_texts::Person;
 use jiff::civil::{Date, DateTime};
 
@@ -37,6 +40,18 @@ ids!(
     DateTime
 );
 texts!(Color, Email, Name);
+
+uniffi::custom_type!(Rule, String, {
+    remote,
+    lower: |rule| rule.into(),
+    try_lift: |rule| Ok(rule.parse()?),
+});
+
+uniffi::custom_type!(NonZeroU32, u32, {
+    remote,
+    lower: |count| count.get(),
+    try_lift: |count| Ok(count.try_into()?),
+});
 
 #[uniffi::remote(Enum)]
 pub enum Language {
@@ -121,4 +136,64 @@ pub struct Person {
     pub name: String,
     pub answer: Option<Answer>,
     pub notes: String,
+}
+
+#[uniffi::remote(Record)]
+pub struct Repeat {
+    pub rule: Rule,
+    pub end: RepeatEnd,
+}
+
+#[uniffi::remote(Enum)]
+pub enum RepeatEnd {
+    Never,
+    Count { count: NonZeroU32 },
+    Until { date: Date },
+}
+
+#[uniffi::remote(Enum)]
+pub enum Audience {
+    Everyone,
+    Chosen(Vec<UserId>),
+}
+
+#[uniffi::remote(Record)]
+pub struct Draft {
+    pub title: String,
+    pub calendar: CalendarId,
+    pub all_day: bool,
+    pub start: DateTime,
+    pub end: DateTime,
+    pub repeat: Option<Repeat>,
+    pub location: String,
+    pub description: String,
+    pub audience: Audience,
+    pub guests: Vec<String>,
+    pub video_call: bool,
+}
+
+#[uniffi::remote(Enum)]
+pub enum When {
+    Day { day: Date },
+    Times { start: DateTime, end: DateTime },
+}
+
+#[uniffi::remote(Record)]
+pub struct Sentence {
+    pub title: String,
+    pub when: Option<When>,
+}
+
+#[uniffi::remote(Enum)]
+pub enum Scope {
+    This,
+    Following,
+    All,
+}
+
+#[uniffi::remote(Enum)]
+pub enum Deleted {
+    Calendar(ProjectId, CalendarId),
+    Event(EventId),
+    Occurrence(OccurrenceId),
 }

@@ -16,6 +16,8 @@ pub enum Error {
     LoggedOut,
     #[error("the server sent an answer that this version cannot read")]
     Unreadable(#[source] serde_json::Error),
+    #[error("the event no longer exists")]
+    Gone,
     #[error("the local copy cannot be used")]
     Storage(#[from] rusqlite::Error),
     #[error("{0}")]
@@ -52,6 +54,7 @@ impl Error {
             Self::Offline(_)
             | Self::LoggedOut
             | Self::Unreadable(_)
+            | Self::Gone
             | Self::Storage(_)
             | Self::Daemon(_)
             | Self::Schedule(_)

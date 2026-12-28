@@ -17,6 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.hytte.app.ui.HytteTheme
+import com.hytte.app.ui.LocalCopy
+import com.hytte.app.ui.LocalHytte
 import com.hytte.app.ui.LocalNow
 import com.hytte.app.ui.LoginScreen
 import com.hytte.app.ui.Shell
@@ -43,8 +45,8 @@ class MainActivity : AppCompatActivity() {
                 user?.run { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.name)) }
             }
             HytteTheme(dark) {
-                CompositionLocalProvider(LocalNow provides now) {
-                    if (user == null) LoginScreen(app.hytte, copy.overview.language) else Shell(app.hytte, copy)
+                CompositionLocalProvider(LocalNow provides now, LocalHytte provides app.hytte, LocalCopy provides copy) {
+                    if (user == null) LoginScreen() else Shell()
                 }
             }
         }

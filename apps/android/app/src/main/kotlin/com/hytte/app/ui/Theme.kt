@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -61,6 +62,13 @@ fun poster(size: TextUnit) = TextStyle(
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
+private val PickerTypography = Typography().run {
+    copy(
+        displayLarge = displayLarge.copy(fontFamily = Figtree),
+        bodyLarge = Body,
+    )
+}
+
 fun oklch(lightness: Float, chroma: Float, hue: Float): Color {
     val radians = Math.toRadians(hue.toDouble())
     val oklab = Color(
@@ -78,6 +86,8 @@ class Palette(val dark: Boolean) {
     val side = pick(oklch(0.945f, 0.007f, 245f), oklch(0.135f, 0.012f, 268f))
     val raised = pick(oklch(0.965f, 0.005f, 245f), oklch(0.235f, 0.016f, 268f))
     val hover = pick(oklch(0.93f, 0.009f, 245f), oklch(0.275f, 0.018f, 268f))
+    val field = pick(raised, hover)
+    val lifted = pick(oklch(0.895f, 0.012f, 245f), oklch(0.325f, 0.02f, 268f))
     val ink = pick(oklch(0.22f, 0.02f, 265f), oklch(0.965f, 0.006f, 70f))
     val soft = pick(oklch(0.47f, 0.02f, 260f), oklch(0.75f, 0.014f, 265f))
     val faint = pick(oklch(0.5f, 0.016f, 255f), oklch(0.68f, 0.016f, 265f))
@@ -85,6 +95,7 @@ class Palette(val dark: Boolean) {
     val onAccent = pick(oklch(0.99f, 0.01f, 60f), oklch(0.2f, 0.05f, 35f))
     val accentText = pick(oklch(0.52f, 0.19f, 31f), oklch(0.77f, 0.145f, 40f))
     val window = pick(oklch(0.85f, 0.16f, 84f), oklch(0.97f, 0.06f, 88f))
+    val popup = if (dark) raised else panel
     val scrim = pick(oklch(0.2f, 0.03f, 265f).copy(alpha = 0.4f), oklch(0.08f, 0.01f, 265f).copy(alpha = 0.6f))
     val danger = pick(oklch(0.48f, 0.17f, 12f), oklch(0.78f, 0.13f, 12f))
 
@@ -130,9 +141,17 @@ fun HytteTheme(dark: Boolean, content: @Composable () -> Unit) {
         onBackground = palette.ink,
         surface = palette.panel,
         onSurface = palette.ink,
+        onSurfaceVariant = palette.soft,
+        surfaceTint = palette.popup,
+        surfaceContainerHigh = palette.popup,
+        surfaceContainerHighest = palette.hover,
+        primaryContainer = palette.accent,
+        onPrimaryContainer = palette.onAccent,
+        outline = palette.faint,
+        outlineVariant = palette.hover,
         error = palette.danger,
     )
-    MaterialTheme(scheme) {
+    MaterialTheme(scheme, typography = PickerTypography) {
         CompositionLocalProvider(
             LocalPalette provides palette,
             LocalContentColor provides palette.ink,
