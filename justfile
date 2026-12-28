@@ -48,6 +48,12 @@ check-desktop:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo test --workspace --locked
 
+check-portable:
+    cargo clippy --package hytte-cli --package hytte-client --package hytte-desktop-core --all-targets --locked -- -D warnings
+    cargo test --package hytte-cli --package hytte-client --package hytte-desktop-core --locked
+    cargo clippy --manifest-path apps/desktop/Cargo.toml --workspace --all-targets --locked -- -D warnings
+    cargo test --manifest-path apps/desktop/Cargo.toml --workspace --locked
+
 [working-directory: "apps/android"]
 check-android:
     ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
