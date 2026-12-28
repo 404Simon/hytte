@@ -145,49 +145,8 @@ fn answers(s: &State, p: &Palette, tones: &Tones, opened: &Occurrence) -> Option
     Some(buttons.key("answers"))
 }
 
-struct Person<'a> {
-    name: &'a str,
-    answer: Option<Answer>,
-    notes: Vec<String>,
-}
-
-fn people<'a>(s: &'a State, opened: &'a Occurrence) -> Vec<Person<'a>> {
-    let texts = &s.phrases.texts.event;
-    let members = members_of(s, opened);
-    let asked = if members.len() > 1 {
-        opened.asked_members(members)
-    } else {
-        Vec::new()
-    };
-    let members = asked.into_iter().map(|member| Person {
-        name: &member.name,
-        answer: opened.answer_of(member.id),
-        notes: Vec::new(),
-    });
-    let guests = opened.extras().map_or(&[][..], |extras| &extras.guests);
-    let guests = guests.iter().map(|guest| {
-        let companions = (guest.companions > 0).then(|| {
-            fill(
-                texts.companions,
-                &[("count", &guest.companions.to_string())],
-            )
-        });
-        let notes = [
-            guest.optional.then(|| texts.optional.to_owned()),
-            companions,
-            Some(guest.comment.clone()).filter(|comment| !comment.is_empty()),
-        ];
-        Person {
-            name: guest.name.as_deref().unwrap_or(&guest.email),
-            answer: guest.answer,
-            notes: notes.into_iter().flatten().collect(),
-        }
-    });
-    members.chain(guests).collect()
-}
-
 fn guests(s: &State, p: &Palette, tones: &Tones, opened: &Occurrence) -> Option<El> {
-    let people = people(s, opened);
+    let people = s.phrases.people(opened, members_of(s, opened));
     if people.is_empty() {
         return None;
     }
@@ -201,7 +160,7 @@ fn guests(s: &State, p: &Palette, tones: &Tones, opened: &Occurrence) -> Option<
         };
         let initial: String = person.name.chars().take(1).collect();
         let notes = (!person.notes.is_empty()).then(|| {
-            text(person.notes.join(" · "))
+            text(person.notes.as_str())
                 .font(theme::SMALL)
                 .color(p.soft)
                 .wrap()
@@ -226,7 +185,7 @@ fn guests(s: &State, p: &Palette, tones: &Tones, opened: &Occurrence) -> Option<
                     .grow(1.0)
                     .w(0.0)
                     .child(
-                        text(person.name)
+                        text(person.name.as_str())
                             .font(theme::BODY_STRONG)
                             .color(p.ink)
                             .truncate(),
@@ -277,7 +236,7 @@ fn rows(s: &State, p: &Palette, opened: &Occurrence) -> El {
 
 fn reminder_link(s: &State, p: &Palette, opened: &Occurrence) -> El {
     let all_day = opened.source.event.is_all_day();
-    let reminders = reminders::of(opened).iter();
+    let reminders = opened.source.reminders().iter();
     let reminders: Vec<_> = reminders
         .map(|minutes| s.phrases.reminder(*minutes, all_day))
         .collect();

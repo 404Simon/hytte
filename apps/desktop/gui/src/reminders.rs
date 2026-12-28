@@ -51,22 +51,11 @@ impl Chosen {
     }
 }
 
-pub fn of(occurrence: &Occurrence) -> &Reminders {
-    let source = &occurrence.source;
-    let usual = &source.calendar.preferences.reminders;
-    let usual = if source.event.is_all_day() {
-        &usual.all_day
-    } else {
-        &usual.timed
-    };
-    source.event.data.reminders.as_ref().unwrap_or(usual)
-}
-
 pub fn choose(s: &mut State) {
     if let Some(occurrence) = s.opened.clone() {
         let all_day = occurrence.source.event.is_all_day();
         s.dialog = Some(Dialog::Reminders(EventReminders {
-            chosen: Chosen::new(of(&occurrence), all_day),
+            chosen: Chosen::new(occurrence.source.reminders(), all_day),
             occurrence,
             action: Action::default(),
         }));
