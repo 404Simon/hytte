@@ -58,6 +58,54 @@ For a server with STARTTLS, use `smtp://user:password@smtp.example.org:587?tls=r
 
 The admin page in Hytte lists the steps to create a Google client. After that, members connect their Google accounts in the settings.
 
+## Android app
+
+Install the APK from the [latest release](https://github.com/404Simon/hytte/releases/latest) on Android 8 or newer. Current phones need `arm64-v8a`, old 32-bit phones `armeabi-v7a`. The app does not update itself.
+
+## Linux desktop app
+
+`hytte-desktop` is the window. `hytte` syncs in the background, shows reminders and is the command line. The packages are for x86_64 and update together with your system.
+
+### Debian 12, Ubuntu 24.04 or newer
+
+```sh
+sudo curl -fsSLo /usr/share/keyrings/hytte-archive-keyring.gpg https://404simon.github.io/hytte/hytte-archive-keyring.gpg
+sudo curl -fsSLo /etc/apt/sources.list.d/hytte.sources https://404simon.github.io/hytte/hytte.sources
+sudo apt update && sudo apt install hytte
+```
+
+### Fedora 44 or newer
+
+```sh
+sudo dnf config-manager addrepo --from-repofile=https://404simon.github.io/hytte/hytte.repo
+sudo dnf install hytte
+```
+
+### Nix
+
+```sh
+nix profile install github:404Simon/hytte
+```
+
+### Other distributions
+
+Download the archive from the [latest release](https://github.com/404Simon/hytte/releases/latest). It needs Vulkan and Fontconfig. In the unpacked folder, run:
+
+```sh
+sudo install -Dt /usr/local/bin hytte hytte-desktop
+sudo install -Dm644 -t /usr/local/share/applications hytte.desktop
+sudo install -Dm644 -t /usr/local/share/icons/hicolor/scalable/apps hytte.svg
+sudo install -Dm644 -t /usr/local/lib/systemd/user hytte.service
+```
+
+### Start with your session
+
+Both programs start the background service when it isn't running. To get reminders before you open Hytte, start it when you log in:
+
+```sh
+systemctl --user enable --now hytte
+```
+
 ## Update
 
 ```sh
