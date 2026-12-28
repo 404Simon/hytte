@@ -7,7 +7,7 @@ use crate::landscape::landscape;
 use crate::logo::logo;
 use crate::state::State;
 use crate::theme::{Palette, poster};
-use crate::widgets::{Look, button, enabled, error_text, field, labelled};
+use crate::widgets::{Look, button, enabled, error_text, field, labelled, text_link};
 
 const FORM_WIDTH: f32 = 336.0;
 const SCENE_SHARE: f32 = 0.36;
@@ -83,12 +83,26 @@ fn form(s: &State, p: &Palette) -> El {
             )
             .on_press(submit),
         )
+        .child(text_link(p, "forgot-password", texts.login.forgot).on_press(forgot_password))
+}
+
+fn server(s: &mut State) -> Option<ServerAddress> {
+    let server = s.login.server.text.parse().ok();
+    if server.is_none() {
+        s.login.action.error = Some(s.phrases.texts.login.invalid_server.to_owned());
+    }
+    server
+}
+
+fn forgot_password(s: &mut State, tx: &mut Tx) {
+    if let Some(server) = server(s) {
+        s.open_link(&server.page("/forgot-password"), tx);
+    }
 }
 
 fn submit(s: &mut State, _: &mut Tx) {
     let texts = s.phrases.texts;
-    let Ok(server) = s.login.server.text.parse::<ServerAddress>() else {
-        s.login.action.error = Some(texts.login.invalid_server.to_owned());
+    let Some(server) = server(s) else {
         return;
     };
     let request = LoginRequest {
