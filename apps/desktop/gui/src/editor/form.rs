@@ -1,5 +1,5 @@
 use hytte_client::core::{Date, Repeat, RepeatEnd, Rule};
-use hytte_client::types::{Audience, Calendar, Member, ProjectKind, UserId};
+use hytte_client::types::{Audience, Member, ProjectKind, UserId};
 use hytte_client::{Project, Scope};
 use hytte_texts::fill;
 use rune::{El, TextEdit, col, el, row, text, text_input};
@@ -12,10 +12,10 @@ use crate::icons::Icon;
 use crate::popup::{Choice, Popup};
 use crate::shell::Scene;
 use crate::state::State;
-use crate::theme::{self, CONTROL, Palette, Tones, poster};
+use crate::theme::{self, CONTROL, Palette, poster};
 use crate::widgets::{
-    DIALOG_PADDING, Look, button, choice, dialog, enabled, error_text, field, labelled, notes,
-    pressable, round_button, select, toggle,
+    DIALOG_PADDING, Look, button, calendar_chip, choice, dialog, enabled, error_text, field,
+    labelled, notes, pressable, round_button, select, toggle,
 };
 
 const NARROW: f32 = 448.0;
@@ -186,43 +186,16 @@ fn calendars(s: &State, p: &Palette, editor: &Editor) -> El {
     let options = projects.iter().flat_map(|project| {
         let name = s.phrases.project_name(project);
         let calendars = project.calendars.iter();
-        calendars.map(move |calendar| calendar_option(p, editor, calendar).help(name))
+        calendars.map(move |calendar| {
+            let id = calendar.id;
+            let is_chosen = editor.draft.calendar == id;
+            calendar_chip(p, &format!("in-{id}"), "radio", calendar, is_chosen)
+                .help(name)
+                .on_press(move |s: &mut State| choose_calendar(s, id))
+        })
     });
     let options = row().w_full().gap(8.0).flex_wrap().children(options);
     labelled(p, label, options.role("radiogroup").label(label))
-}
-
-fn calendar_option(p: &Palette, editor: &Editor, calendar: &Calendar) -> El {
-    let id = calendar.id;
-    let tones = Tones::new(p, calendar);
-    let is_chosen = editor.draft.calendar == id;
-    let (fill, hover, ink) = if is_chosen {
-        (tones.slab, tones.slab, tones.ink)
-    } else {
-        (p.hover, p.lifted, p.ink)
-    };
-    pressable(
-        row().key(format!("in-{id}")),
-        "radio",
-        calendar.name.as_str(),
-    )
-    .checked(is_chosen)
-    .h(CONTROL)
-    .max_w_frac(1.0)
-    .px(16.0)
-    .gap(8.0)
-    .items_center()
-    .radius(CONTROL / 2.0)
-    .fill(fill)
-    .hover_fill(hover)
-    .child(el().size(12.0, 12.0).radius(4.0).fill(tones.bar))
-    .child(
-        text(calendar.name.as_str())
-            .font(theme::BODY_STRONG)
-            .color(ink)
-            .truncate(),
-    )
-    .on_press(move |s: &mut State| choose_calendar(s, id))
 }
 
 fn line(p: &Palette, label: &str, control: El) -> El {

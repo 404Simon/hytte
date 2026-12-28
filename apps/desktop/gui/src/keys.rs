@@ -1,11 +1,23 @@
 use rune::{Key, KeyEvent, Tx};
 
 use crate::editor::start_creating;
+use crate::search;
 use crate::state::{State, View};
 
 pub fn capture(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if event.key == Key::Down && search::focus_first(s, tx) {
+        return true;
+    }
+    if s.takes_shortcuts() && event.is_command('k') {
+        search::open(s, tx);
+        return true;
+    }
     if tx.text_focused() || !s.takes_shortcuts() || event.mods != rune::Mods::default() {
         return false;
+    }
+    if matches!(&event.key, Key::Text(letter) if letter == "/") {
+        search::open(s, tx);
+        return true;
     }
     if !s.pages.is_empty() {
         let goes_back = event.key == Key::Escape;

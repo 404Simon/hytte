@@ -577,3 +577,59 @@ fn an_event_gets_its_own_reminders() {
     assert_eq!(request, format!("PUT /events/{CONCERT_ID}/reminders"));
     assert_eq!(reminders, json!([60]));
 }
+
+#[test]
+fn search_finds_events_and_opens_them() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.write("/");
+    bench.write("lighthouse");
+    assert!(bench.shows(CONCERT));
+    assert!(!bench.shows("No events found"));
+    bench.press(Key::Down);
+    bench.press(Key::Enter);
+    assert!(!bench.is_open("dialog"));
+    assert!(bench.is_open("close-event"));
+    assert!(bench.shows("Sound check at five"));
+}
+
+#[test]
+fn filters_narrow_the_search() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.click("search");
+    bench.click("filters");
+    bench.click(&format!("only-{WORK}"));
+    assert!(bench.shows("Meeting 0"));
+    bench.click("repetition");
+    bench.click("choice-1");
+    let found = |bench: &Bench, title| {
+        let mut elements = bench.rt.elements().into_iter();
+        elements.any(|element| {
+            let is_tile = element.key.is_some_and(|key| key.starts_with("tile-"));
+            is_tile && element.label.is_some_and(|label| label == title)
+        })
+    };
+    assert!(found(&bench, "Standup"));
+    assert!(!found(&bench, "Meeting 0"));
+    bench.click("clear-filters");
+    assert!(!found(&bench, "Standup"));
+}
+
+#[test]
+fn search_is_accessible_and_fits() {
+    for size in SIZES {
+        let mut bench = Bench::new(size, true);
+        bench.click("search");
+        bench.write("e");
+        bench.click("filters");
+        bench.wait_until("loading the members", |bench| {
+            !bench.rt.state.members.is_empty()
+        });
+        for filter in ["person", "answer", "repetition"] {
+            bench.click(filter);
+            bench.assert_accessible(size, filter);
+            bench.click("choice-1");
+        }
+        bench.click("from");
+        bench.assert_accessible(size, "from");
+    }
+}

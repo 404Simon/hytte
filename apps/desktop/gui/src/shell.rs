@@ -6,7 +6,7 @@ use crate::theme::{self, PANEL_RADIUS, Palette};
 use crate::widgets::pressable;
 use crate::{
     calendar, calendar_dialog, confirm, delete, editor, event_sheet, invite, login, new_project,
-    pages, popup, reminders, shared_link, sidebar,
+    pages, popup, reminders, search, shared_link, sidebar,
 };
 
 const GAP: f32 = 8.0;
@@ -94,6 +94,7 @@ fn dialog(scene: &Scene, width: f32, height: f32) -> Option<El> {
         Dialog::Invite(invite) => invite::view(scene, invite, height),
         Dialog::NewProject(form) => new_project::view(scene, form, height),
         Dialog::Reminders(open) => reminders::view(scene, open, height),
+        Dialog::Search(panel) => search::view(scene, panel, height),
         Dialog::SharedLink(shared) => shared_link::view(scene, shared, height),
     })
 }

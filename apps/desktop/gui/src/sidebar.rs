@@ -11,18 +11,19 @@ use crate::logo::{logo, mark};
 use crate::month_grid::{self, month_grid};
 use crate::new_project;
 use crate::pages::Page;
+use crate::search;
 use crate::shell::Scene;
 use crate::state::{State, View};
 use crate::theme::{self, Palette, Tones};
-use crate::widgets::pressable;
+use crate::widgets::{badge, pressable, round_button};
 
 const WIDE_FROM: f32 = 1000.0;
 const WIDE: f32 = 264.0;
 const RAIL: f32 = 76.0;
 const SIDE: f32 = 16.0;
 const RAIL_ITEM: f32 = 52.0;
+const SEARCH: &str = "search";
 const FOLD: f32 = 32.0;
-const BADGE: f32 = 18.0;
 const BADGE_OFFSET: f32 = 12.0;
 const DAY: f32 = (WIDE - SIDE * 2.0) / 7.0;
 
@@ -59,6 +60,15 @@ fn rail(scene: &Scene) -> El {
         .press_scale(0.95)
         .child(Icon::Plus.draw(22.0).color(p.on_accent))
         .on_press(|s: &mut State, tx: &mut Tx| start_creating(s, s.day, None, tx));
+    let label = s.phrases.texts.search.title;
+    let search = pressable(el().key(SEARCH), "button", label)
+        .help(label)
+        .size(RAIL_ITEM, RAIL_ITEM)
+        .center()
+        .radius(18.0)
+        .hover_fill(p.hover)
+        .child(Icon::Search.draw(22.0).color(p.soft))
+        .on_press(search::open);
     let views = View::ALL.map(|view| {
         let icon = match view {
             View::Month => Icon::Calendar,
@@ -92,6 +102,7 @@ fn rail(scene: &Scene) -> El {
         .child(home(s, mark(p)).mb(12.0))
         .child(create)
         .children(views)
+        .child(search)
         .child(el().grow(1.0))
         .children(Page::NAVIGATION.map(|page| rail_link(s, p, page)))
 }
@@ -147,20 +158,8 @@ fn page_icon(s: &State, p: &Palette, page: Page, ink: Color) -> El {
         Page::Inbox => (Icon::Inbox, s.data.copy.inbox_count()),
         Page::Settings | Page::Project(_) => (Icon::Person, 0),
     };
-    let badge = (count > 0).then(|| {
-        el().pin(Some(BADGE_OFFSET), Some(-6.0), None, None)
-            .min_w(BADGE)
-            .h(BADGE)
-            .px(4.0)
-            .center()
-            .radius(BADGE / 2.0)
-            .fill(p.accent)
-            .child(
-                text(count.to_string())
-                    .font(theme::TINY_STRONG)
-                    .color(p.on_accent),
-            )
-    });
+    let badge =
+        (count > 0).then(|| badge(p, count).pin(Some(BADGE_OFFSET), Some(-6.0), None, None));
     el().child(icon.draw(22.0).color(ink)).children(badge)
 }
 
@@ -170,6 +169,7 @@ fn sidebar(scene: &Scene) -> El {
         palette: p,
         ..
     } = scene;
+    let search = s.phrases.texts.search.title;
     let projects = s.data.copy.listed_projects();
     let groups = projects.iter().map(|project| project_group(s, p, project));
     col()
@@ -178,7 +178,16 @@ fn sidebar(scene: &Scene) -> El {
         .px(SIDE)
         .py(8.0)
         .gap(24.0)
-        .child(home(s, logo(p)))
+        .child(
+            row()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .child(home(s, logo(p)))
+                .child(
+                    round_button(p, SEARCH, Icon::Search, search, p.side).on_press(search::open),
+                ),
+        )
         .child(mini_month(s, p))
         .child(
             col()
