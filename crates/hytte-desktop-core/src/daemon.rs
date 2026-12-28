@@ -8,7 +8,8 @@ use anyhow::{Context, bail};
 use futures_util::future::BoxFuture;
 use hytte_client::types::{LoginRequest, Sidebar};
 use hytte_client::{
-    Api, Call, DevicePreferences, Error, LocalCopy, Result, ServerAddress, State, Transport,
+    Api, Call, DevicePreferences, Error, Headers, LocalCopy, Result, ServerAddress, State,
+    Transport,
 };
 use interprocess::local_socket::tokio::Stream;
 use interprocess::local_socket::traits::tokio::Stream as _;
@@ -93,8 +94,22 @@ impl Daemon {
         Api::new(Arc::<Self>::clone(self))
     }
 
-    pub async fn log_in(&self, server: ServerAddress, request: LoginRequest) -> Result<()> {
-        self.tell(Request::LogIn { server, request }).await
+    pub async fn find_server(&self, server: ServerAddress, headers: Headers) -> Result<()> {
+        self.tell(Request::FindServer { server, headers }).await
+    }
+
+    pub async fn log_in(
+        &self,
+        server: ServerAddress,
+        headers: Headers,
+        request: LoginRequest,
+    ) -> Result<()> {
+        self.tell(Request::LogIn {
+            server,
+            headers,
+            request,
+        })
+        .await
     }
 
     pub async fn log_out(&self) -> Result<()> {

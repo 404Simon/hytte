@@ -34,6 +34,7 @@ struct Content {
     today: Date,
     revision: i64,
     answers: Vec<Value>,
+    requests: Vec<String>,
     written: Vec<(String, Value)>,
     created: Vec<Value>,
     sidebar: Value,
@@ -49,6 +50,7 @@ impl Server {
             today,
             revision: 1,
             answers: Vec::new(),
+            requests: Vec::new(),
             written: Vec::new(),
             created: Vec::new(),
             sidebar: json!({
@@ -73,6 +75,10 @@ impl Server {
     pub fn written(&self) -> Vec<(String, Value)> {
         self.content.lock().expect("content").written.clone()
     }
+
+    pub fn requests(&self) -> Vec<String> {
+        self.content.lock().expect("content").requests.clone()
+    }
 }
 
 fn serve(mut stream: &TcpStream, content: &Mutex<Content>) {
@@ -80,11 +86,13 @@ fn serve(mut stream: &TcpStream, content: &Mutex<Content>) {
     let mut line = String::new();
     reader.read_line(&mut line).expect("request");
     let target = line.replace("/api/v1", "");
+    let mut head = String::new();
     let mut length = 0;
     while line != "\r\n" {
         line.clear();
         reader.read_line(&mut line).expect("header");
         let header = line.to_lowercase();
+        head.push_str(&header);
         if let Some(value) = header.strip_prefix("content-length:") {
             length = value.trim().parse().expect("length");
         }
@@ -92,8 +100,21 @@ fn serve(mut stream: &TcpStream, content: &Mutex<Content>) {
     let mut body = vec![0; length];
     reader.read_exact(&mut body).expect("body");
     let body = serde_json::from_slice(&body).unwrap_or(Value::Null);
-    let (status, answer) = content.lock().expect("content").answer(&target, &body);
-    let answer = answer.to_string();
+    let (status, answer) = {
+        let mut content = content.lock().expect("content");
+        let is_allowed = head.contains("authorization:") || target.contains("/auth/login");
+        content.requests.push(head);
+        if is_allowed {
+            content.answer(&target, &body)
+        } else {
+            (401, Value::Null)
+        }
+    };
+    let answer = if status == 200 {
+        answer.to_string()
+    } else {
+        String::new()
+    };
     let length = answer.len();
     write!(
         stream,

@@ -1,8 +1,9 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use hytte_client::core::Range;
 use hytte_client::types::{Email, Language, LoginRequest, Member};
-use hytte_client::{Client, Occurrence, OccurrenceId, ServerAddress, State, own_zone};
+use hytte_client::{Client, Headers, Occurrence, OccurrenceId, ServerAddress, State, own_zone};
 use hytte_texts::Phrases;
 use jiff::ToSpan;
 use jiff::civil::Date;
@@ -23,6 +24,12 @@ pub struct Changes(Mutex<watch::Receiver<State>>);
 #[must_use]
 pub fn server_address(text: &str) -> Option<ServerAddress> {
     text.parse().ok()
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn headers(typed: HashMap<String, String>) -> Option<Headers> {
+    typed.try_into().ok()
 }
 
 #[uniffi::export]
@@ -105,14 +112,20 @@ impl Hytte {
 
 #[uniffi::export(async_runtime = "tokio")]
 impl Hytte {
+    pub async fn find_server(&self, server: &ServerAddress, headers: Headers) -> Result<()> {
+        let found = self.client.find_server(server.clone(), headers).await;
+        found.map_err(Failure::new)
+    }
+
     pub async fn log_in(
         &self,
         server: &ServerAddress,
+        headers: Headers,
         email: Email,
         password: String,
     ) -> Result<()> {
         let request = LoginRequest { email, password };
-        let login = self.client.log_in(server.clone(), &request).await;
+        let login = self.client.log_in(server.clone(), headers, &request).await;
         login.map_err(Failure::new)
     }
 
@@ -138,8 +151,6 @@ impl Changes {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-
     use jiff::civil::date;
 
     use super::*;
@@ -150,7 +161,12 @@ mod tests {
         let database = folder.path().join("hytte.db");
         let hytte = Hytte::open(database.to_str().unwrap()).unwrap();
         let server = "http://127.0.0.1:1".parse().unwrap();
-        let login = hytte.log_in(&server, Email("ada@example.org".to_owned()), String::new());
+        let login = hytte.log_in(
+            &server,
+            Headers::default(),
+            Email("ada@example.org".to_owned()),
+            String::new(),
+        );
 
         let failure = login.await.unwrap_err();
         let texts = hytte_texts::texts_in(Language::De);

@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use hytte_client::types::{Inbox, LoginRequest, ProjectId, Sidebar};
 use hytte_client::{
-    Call, DevicePreferences, Error, LocalCopy, Project, Result, ServerAddress, Session, State,
+    Call, DevicePreferences, Error, Headers, LocalCopy, Project, Result, ServerAddress, Session,
+    State,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -34,8 +35,13 @@ pub struct Envelope {
 #[derive(Debug, Serialize, Deserialize)]
 pub enum Request {
     Call(Call),
+    FindServer {
+        server: ServerAddress,
+        headers: Headers,
+    },
     LogIn {
         server: ServerAddress,
+        headers: Headers,
         request: LoginRequest,
     },
     LogOut,
@@ -56,6 +62,8 @@ pub enum Frame {
 #[derive(Debug, Serialize, Deserialize)]
 pub enum Failure {
     Offline(String),
+    Gateway,
+    NoServer,
     Refused {
         status: u16,
         retry_after_seconds: Option<u64>,
@@ -68,6 +76,8 @@ impl From<Error> for Failure {
     fn from(error: Error) -> Self {
         match error {
             Error::Offline(cause) => Self::Offline(cause.to_string()),
+            Error::Gateway => Self::Gateway,
+            Error::NoServer => Self::NoServer,
             Error::Refused {
                 status,
                 retry_after_seconds,
@@ -91,6 +101,8 @@ impl From<Failure> for Error {
     fn from(failure: Failure) -> Self {
         match failure {
             Failure::Offline(cause) => Self::Offline(cause.into()),
+            Failure::Gateway => Self::Gateway,
+            Failure::NoServer => Self::NoServer,
             Failure::Refused {
                 status,
                 retry_after_seconds,

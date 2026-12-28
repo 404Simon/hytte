@@ -102,7 +102,12 @@ fn answer(client: &Arc<Client>, envelope: Envelope, replies: &UnboundedSender<Fr
 async fn perform(client: &Arc<Client>, request: Request) -> Result<Box<RawValue>> {
     match request {
         Request::Call(call) => return client.send(call).await,
-        Request::LogIn { server, request } => client.log_in(server, &request).await?,
+        Request::FindServer { server, headers } => client.find_server(server, headers).await?,
+        Request::LogIn {
+            server,
+            headers,
+            request,
+        } => client.log_in(server, headers, &request).await?,
         Request::LogOut => client.log_out().await?,
         Request::Sync => client.sync().await?,
         Request::SavePreferences(preferences) => client.save_preferences(preferences)?,

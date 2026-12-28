@@ -5,7 +5,9 @@ use hytte_client::core::{Range, Zone};
 use hytte_client::types::{
     Answer, CalendarDetails, Color, Email, LoginRequest, Name, ProjectDetails, Sidebar,
 };
-use hytte_client::{Client, Deleted, Draft, Error, Occurrence, Scope, ServerAddress, State};
+use hytte_client::{
+    Client, Deleted, Draft, Error, Headers, Occurrence, Scope, ServerAddress, State,
+};
 use hytte_desktop_core::{Daemon, Place, Socket};
 use jiff::civil::date;
 use tempfile::TempDir;
@@ -59,7 +61,7 @@ async fn log_in(
         email: Email(EMAIL.to_owned()),
         password: password.to_owned(),
     };
-    client.log_in(server, &request).await
+    client.log_in(server, Headers::default(), &request).await
 }
 
 fn zone() -> Zone {

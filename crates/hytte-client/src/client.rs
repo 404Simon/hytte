@@ -6,6 +6,7 @@ use futures_util::future::{BoxFuture, try_join_all};
 use hytte_api::{Language, LoginRequest, LoginResponse, Sidebar, User};
 use hytte_core::Zone;
 use jiff::{SignedDuration, Timestamp};
+use reqwest::redirect::{Action, Attempt, Policy};
 use serde_json::value::RawValue;
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
@@ -13,6 +14,7 @@ use tokio::time::{sleep, timeout};
 use crate::api::Api;
 use crate::copy::{LocalCopy, Project};
 use crate::error::{Error, Result};
+use crate::headers::Headers;
 use crate::preferences::DevicePreferences;
 use crate::reminders::DueReminder;
 use crate::server::ServerAddress;
@@ -22,6 +24,7 @@ use crate::transport::{Call, Http, Method, Transport};
 const USER_AGENT: &str = concat!("Hytte/", env!("CARGO_PKG_VERSION"));
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(45);
+const MAX_REDIRECTS: usize = 10;
 const CATCH_UP: SignedDuration = SignedDuration::from_hours(1);
 const LOOK_AHEAD: SignedDuration = SignedDuration::from_hours(7 * 24);
 const RETRY_AFTER: Duration = Duration::from_secs(5);
@@ -87,7 +90,12 @@ impl Client {
 
     fn connection_of(&self, session: &Session) -> Http {
         let token = Some(session.token.clone());
-        Http::new(self.http.clone(), session.server.clone(), token)
+        Http::new(
+            self.http.clone(),
+            session.server.clone(),
+            session.headers.clone(),
+            token,
+        )
     }
 
     fn session(&self) -> Result<Arc<Session>> {
@@ -98,20 +106,36 @@ impl Client {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub async fn log_in(&self, server: ServerAddress, request: &LoginRequest) -> Result<()> {
-        let visit = Http::new(self.http.clone(), server.clone(), None);
-        let answer = Api::new(Arc::new(visit)).log_in(request).await?;
-        self.start_session(server, answer).await
+    pub async fn find_server(&self, server: ServerAddress, headers: Headers) -> Result<()> {
+        let visit = Http::new(self.http.clone(), server, headers, None);
+        match Api::new(Arc::new(visit)).me().await {
+            Err(error) if error.is_unauthorized() => Ok(()),
+            Err(error @ (Error::Offline(_) | Error::Gateway)) => Err(error),
+            Ok(_) | Err(_) => Err(Error::NoServer),
+        }
     }
 
-    pub async fn start_session(
+    pub async fn log_in(
         &self,
         server: ServerAddress,
+        headers: Headers,
+        request: &LoginRequest,
+    ) -> Result<()> {
+        let visit = Http::new(self.http.clone(), server.clone(), headers.clone(), None);
+        let answer = Api::new(Arc::new(visit)).log_in(request).await?;
+        self.start_session(server, headers, answer).await
+    }
+
+    async fn start_session(
+        &self,
+        server: ServerAddress,
+        headers: Headers,
         LoginResponse { token, user }: LoginResponse,
     ) -> Result<()> {
         let token = token.ok_or(Error::LoggedOut)?;
         let session = Session {
             server,
+            headers,
             token,
             user,
         };
@@ -127,7 +151,9 @@ impl Client {
         let session = self.session()?;
         let api = Api::new(Arc::new(self.connection_of(&session)));
         match api.log_out().await {
-            Err(error) if !error.is_unauthorized() => Err(error),
+            Err(error) if !(error.is_unauthorized() || matches!(error, Error::Gateway)) => {
+                Err(error)
+            }
             _ => self.end_session(&session),
         }
     }
@@ -191,7 +217,7 @@ impl Client {
             return Ok(answer);
         }
         match self.sync().await {
-            Ok(()) | Err(Error::Offline(_) | Error::Refused { .. }) => Ok(answer),
+            Ok(()) | Err(Error::Offline(_) | Error::Gateway | Error::Refused { .. }) => Ok(answer),
             Err(error) => Err(error),
         }
     }
@@ -376,7 +402,20 @@ fn http_client() -> reqwest::Result<reqwest::Client> {
     reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
+        .redirect(Policy::custom(stay_on_host))
         .build()
+}
+
+fn stay_on_host(attempt: Attempt<'_>) -> Action {
+    let next = attempt.url();
+    let stays = attempt.previous().last().is_some_and(|from| {
+        from.host() == next.host() && (next.scheme() == "https" || from.scheme() == next.scheme())
+    });
+    if stays && attempt.previous().len() <= MAX_REDIRECTS {
+        attempt.follow()
+    } else {
+        attempt.stop()
+    }
 }
 
 #[cfg(test)]
