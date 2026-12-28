@@ -1,7 +1,36 @@
-use chrono::{Locale, NaiveDate};
 use hytte_client::types::Language;
 use jiff::ToSpan;
 use jiff::civil::{Date, DateTime, Weekday};
+
+const ENGLISH_MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+const GERMAN_MONTHS: [&str; 12] = [
+    "Januar",
+    "Februar",
+    "März",
+    "April",
+    "Mai",
+    "Juni",
+    "Juli",
+    "August",
+    "September",
+    "Oktober",
+    "November",
+    "Dezember",
+];
+const MONTH_LETTERS: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dates(Language);
@@ -13,32 +42,42 @@ impl Dates {
 
     #[must_use]
     pub fn month(self, day: Date) -> String {
-        self.format(day, "%B", "%B")
+        self.month_name(day).to_owned()
     }
 
     #[must_use]
     pub fn weekday(self, day: Date) -> String {
-        self.format(day, "%A", "%A")
+        self.weekday_names(day).0.to_owned()
     }
 
     #[must_use]
     pub fn short_weekday(self, day: Date) -> String {
-        self.format(day, "%a", "%a")
+        self.weekday_names(day).1.to_owned()
     }
 
     #[must_use]
     pub fn short_day(self, day: Date) -> String {
-        self.format(day, "%-d %b", "%-d. %b")
+        let month: String = self.month_name(day).chars().take(MONTH_LETTERS).collect();
+        format!("{} {month}", self.number(day))
     }
 
     #[must_use]
     pub fn long_date(self, day: Date) -> String {
-        self.format(day, "%-d %B %Y", "%-d. %B %Y")
+        format!(
+            "{} {} {}",
+            self.number(day),
+            self.month_name(day),
+            day.year()
+        )
     }
 
     #[must_use]
     pub fn long_day(self, day: Date) -> String {
-        self.format(day, "%A %-d %B", "%A, %-d. %B")
+        let (weekday, number, month) = (self.weekday(day), self.number(day), self.month(day));
+        match self.0 {
+            Language::De => format!("{weekday}, {number} {month}"),
+            Language::En => format!("{weekday} {number} {month}"),
+        }
     }
 
     #[must_use]
@@ -46,24 +85,40 @@ impl Dates {
         moment.strftime("%H:%M").to_string()
     }
 
-    fn format(self, day: Date, english: &str, german: &str) -> String {
-        let (locale, format) = match self.0 {
-            Language::De => (Locale::de_DE, german),
-            Language::En => (Locale::en_GB, english),
-        };
-        chrono_date(day)
-            .format_localized(format, locale)
-            .to_string()
+    fn number(self, day: Date) -> String {
+        match self.0 {
+            Language::De => format!("{}.", day.day()),
+            Language::En => day.day().to_string(),
+        }
     }
-}
 
-fn chrono_date(day: Date) -> NaiveDate {
-    NaiveDate::from_ymd_opt(
-        day.year().into(),
-        day.month().unsigned_abs().into(),
-        day.day().unsigned_abs().into(),
-    )
-    .expect("chrono knows every day of jiff")
+    fn month_name(self, day: Date) -> &'static str {
+        let names = match self.0 {
+            Language::De => GERMAN_MONTHS,
+            Language::En => ENGLISH_MONTHS,
+        };
+        let index = usize::from(day.month().unsigned_abs()) - 1;
+        names.get(index).expect("a year has twelve months")
+    }
+
+    fn weekday_names(self, day: Date) -> (&'static str, &'static str) {
+        match (self.0, day.weekday()) {
+            (Language::De, Weekday::Monday) => ("Montag", "Mo"),
+            (Language::De, Weekday::Tuesday) => ("Dienstag", "Di"),
+            (Language::De, Weekday::Wednesday) => ("Mittwoch", "Mi"),
+            (Language::De, Weekday::Thursday) => ("Donnerstag", "Do"),
+            (Language::De, Weekday::Friday) => ("Freitag", "Fr"),
+            (Language::De, Weekday::Saturday) => ("Samstag", "Sa"),
+            (Language::De, Weekday::Sunday) => ("Sonntag", "So"),
+            (Language::En, Weekday::Monday) => ("Monday", "Mon"),
+            (Language::En, Weekday::Tuesday) => ("Tuesday", "Tue"),
+            (Language::En, Weekday::Wednesday) => ("Wednesday", "Wed"),
+            (Language::En, Weekday::Thursday) => ("Thursday", "Thu"),
+            (Language::En, Weekday::Friday) => ("Friday", "Fri"),
+            (Language::En, Weekday::Saturday) => ("Saturday", "Sat"),
+            (Language::En, Weekday::Sunday) => ("Sunday", "Sun"),
+        }
+    }
 }
 
 #[must_use]
@@ -92,6 +147,10 @@ mod tests {
         assert_eq!(german.long_day(day), "Montag, 9. März");
         assert_eq!(english.short_weekday(day), "Mon");
         assert_eq!(german.short_weekday(day), "Mo");
+        assert_eq!(english.short_day(day), "9 Mar");
+        assert_eq!(german.short_day(day), "9. Mär");
+        assert_eq!(english.long_date(day), "9 March 2026");
+        assert_eq!(german.long_date(day), "9. März 2026");
         assert_eq!(german.time(day.at(7, 5, 0, 0)), "07:05");
     }
 

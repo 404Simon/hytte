@@ -358,17 +358,10 @@ fn take_updates(received: &mut Vec<u8>) -> bool {
 }
 
 fn http_client() -> reqwest::Result<reqwest::Client> {
-    let builder = reqwest::Client::builder()
+    reqwest::Client::builder()
         .user_agent(USER_AGENT)
-        .connect_timeout(CONNECT_TIMEOUT);
-    #[cfg(target_os = "android")]
-    let builder = builder.tls_certs_only(
-        webpki_root_certs::TLS_SERVER_ROOT_CERTS
-            .iter()
-            .map(|certificate| reqwest::Certificate::from_der(certificate))
-            .collect::<reqwest::Result<Vec<_>>>()?,
-    );
-    builder.build()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .build()
 }
 
 #[cfg(test)]
