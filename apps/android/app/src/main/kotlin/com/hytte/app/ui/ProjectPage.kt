@@ -14,14 +14,14 @@ import com.hytte.app.client.ProjectView
 import com.hytte.app.client.TrashView
 
 @Composable
-fun ProjectPage(id: ProjectId, frame: PageFrame) {
+fun ProjectPage(id: ProjectId, frame: PageFrame, openSettings: () -> Unit) {
     val project = LocalCopy.current.overview.projects.find { it.id == id }
     Page(
         project?.name.orEmpty(),
         frame,
         left = {
             if (project != null) {
-                Calendars(project)
+                Calendars(project, openSettings)
                 Visibility(project)
                 if (project.isOwner && !project.isPersonal) Manage(project, frame.back)
             }

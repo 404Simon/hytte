@@ -1,24 +1,13 @@
 package com.hytte.app.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import com.hytte.app.R
@@ -31,7 +20,7 @@ import com.hytte.app.client.ProjectView
 import com.hytte.app.client.usualColor
 
 @Composable
-fun Calendars(project: ProjectView) {
+fun Calendars(project: ProjectView, openSettings: () -> Unit) {
     var isCreating by remember { mutableStateOf(false) }
     var openedId by remember { mutableStateOf<CalendarId?>(null) }
     val create: @Composable () -> Unit = {
@@ -41,24 +30,11 @@ fun Calendars(project: ProjectView) {
     }
     Section(stringResource(R.string.calendars_title), create) {
         if (project.calendars.isEmpty()) Soft(stringResource(R.string.projects_noCalendars))
-        project.calendars.forEach { calendar -> CalendarRow(calendar) { openedId = calendar.id } }
+        project.calendars.forEach { calendar -> SlabRow(calendar.name, calendar.color) { openedId = calendar.id } }
     }
     val opened = project.calendars.find { it.id == openedId }
-    if (isCreating) NewCalendarSheet(project) { isCreating = false }
-    if (opened != null) CalendarSheet(project, opened) { openedId = null }
-}
-
-@Composable
-private fun CalendarRow(calendar: CalendarView, open: () -> Unit) {
-    val palette = LocalPalette.current
-    val tones = remember(palette, calendar.color) { tones(palette, calendar.color) }
-    Text(
-        calendar.name,
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(tones.slab)
-            .clickable(role = Role.Button, onClick = open).padding(16.dp, 14.dp),
-        tones.ink,
-        style = poster(30.sp),
-    )
+    if (isCreating) NewCalendarSheet(project, openSettings) { isCreating = false }
+    if (opened != null) CalendarSheet(project, opened, openSettings) { openedId = null }
 }
 
 @Stable
@@ -75,7 +51,7 @@ private class CalendarForm(calendar: CalendarView?) {
 }
 
 @Composable
-private fun NewCalendarSheet(project: ProjectView, close: () -> Unit) {
+private fun NewCalendarSheet(project: ProjectView, openSettings: () -> Unit, close: () -> Unit) {
     val form = remember { CalendarForm(null) }
     val submission = rememberSubmission()
 
@@ -89,11 +65,17 @@ private fun NewCalendarSheet(project: ProjectView, close: () -> Unit) {
         DefaultReminderFields(form)
         Problem(submission.problem)
         PrimaryButton(stringResource(R.string.common_save), busy = submission.isBusy, onClick = ::save)
+        TextLink(stringResource(R.string.subscriptions_open), onClick = openSettings)
     }
 }
 
 @Composable
-private fun CalendarSheet(project: ProjectView, calendar: CalendarView, close: () -> Unit) {
+private fun CalendarSheet(
+    project: ProjectView,
+    calendar: CalendarView,
+    openSettings: () -> Unit,
+    close: () -> Unit,
+) {
     val form = remember { CalendarForm(calendar) }
     val submission = rememberSubmission()
     val notices = LocalNotices.current
@@ -130,7 +112,9 @@ private fun CalendarSheet(project: ProjectView, calendar: CalendarView, close: (
         val danger = LocalPalette.current.danger
         if (isEditable) {
             QuietButton(stringResource(R.string.calendars_delete), enabled = !submission.isBusy, ink = danger, onClick = ::delete)
-        } else if (project.isManaged && !project.isPersonal) {
+        } else if (project.isPersonal) {
+            TextLink(stringResource(R.string.subscriptions_manage), onClick = openSettings)
+        } else if (project.isManaged) {
             QuietButton(stringResource(R.string.subscriptions_remove), ink = danger) { isRemoving = true }
         }
     }

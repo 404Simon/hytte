@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -89,7 +90,7 @@ fun PageContent(route: Route, pages: Pages, state: CalendarState, wide: Boolean,
         Route.Inbox -> InboxPage(frame) { state.opened = it }
         Route.Settings -> SettingsPage(frame) { pages.open(Route.Project(it)) }
         Route.Search -> SearchPage(frame) { state.opened = it }
-        is Route.Project -> ProjectPage(route.id, frame)
+        is Route.Project -> ProjectPage(route.id, frame) { pages.show(Route.Settings) }
     }
 }
 
@@ -151,6 +152,19 @@ fun LinkRow(label: String, open: () -> Unit) {
     ) {
         Text(label, Modifier.weight(1f), style = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Icon(Lucide.ChevronRight, null, Modifier.size(18.dp), palette.soft)
+    }
+}
+
+@Composable
+fun SlabRow(title: String, color: String, detail: String? = null, open: () -> Unit) {
+    val palette = LocalPalette.current
+    val tones = remember(palette, color) { tones(palette, color) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(tones.slab)
+            .clickable(role = Role.Button, onClick = open).padding(16.dp, 14.dp),
+    ) {
+        Text(title, color = tones.ink, style = poster(30.sp))
+        if (detail != null) Text(detail, color = tones.soft, style = SmallStrong)
     }
 }
 
