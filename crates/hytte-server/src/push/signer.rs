@@ -11,6 +11,7 @@ use url::Url;
 
 use crate::secrets::read_or_create;
 
+pub const KEY_FILE: &str = "push.key";
 const CONTACT: &str = env!("CARGO_PKG_REPOSITORY");
 const VALID_FOR: SignedDuration = SignedDuration::from_hours(12);
 
@@ -18,7 +19,7 @@ pub struct Signer(EcdsaKeyPair);
 
 impl Signer {
     pub fn open(data_dir: &Path) -> anyhow::Result<Self> {
-        let path = data_dir.join("push.key");
+        let path = data_dir.join(KEY_FILE);
         let algorithm = &ECDSA_P256_SHA256_FIXED_SIGNING;
         let key = read_or_create(&path, || {
             let key = EcdsaKeyPair::generate_pkcs8(algorithm, &SystemRandom::new())?;

@@ -1,5 +1,6 @@
 mod app;
 mod auth;
+mod backup;
 mod calendars;
 mod changes;
 mod client_ip;
@@ -75,6 +76,7 @@ async fn main() -> anyhow::Result<()> {
         google.clone(),
     ));
     let push = Push::new(web_client.clone(), &config.data_dir)?;
+    tokio::spawn(backup::run_nightly(db.clone(), config.data_dir));
     tokio::spawn(push::send_reminders(db.clone(), push.clone()));
     let state = AppState {
         db,
