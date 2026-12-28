@@ -927,3 +927,11 @@ fn the_arrow_keys_move_a_project() {
     bench.wait_until("saving", |bench| bench.server.written().len() == 2);
     assert!(is_back(&bench));
 }
+
+#[test]
+fn a_forgotten_password_needs_the_server() {
+    let mut bench = Bench::new(SIZE, false);
+    bench.click("forgot-password");
+    assert!(bench.shows("A server address looks like"));
+    bench.assert_accessible(SIZE, "login");
+}
