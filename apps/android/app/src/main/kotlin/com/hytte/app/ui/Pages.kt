@@ -94,7 +94,7 @@ fun PageContent(route: Route, pages: Pages, state: CalendarState, wide: Boolean,
         Route.Inbox -> InboxPage(frame) { state.opened = it }
         Route.Settings -> SettingsPage(frame, pages::open)
         Route.Search -> SearchPage(frame) { state.opened = it }
-        is Route.Project -> ProjectPage(route.id, frame) { pages.show(Route.Settings) }
+        is Route.Project -> ProjectPage(route.id, frame)
         Route.Admin -> AdminPage(frame, pages::open)
         is Route.SharedProject -> SharedProjectPage(route.id, frame)
     }

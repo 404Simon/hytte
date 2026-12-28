@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,6 +52,7 @@ import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.UserRound
 import com.hytte.app.R
 import com.hytte.app.client.Destination
+import com.hytte.app.mayNotify
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -66,7 +68,17 @@ fun Shell() {
     val hytte = LocalHytte.current
     val scope = rememberCoroutineScope()
     val notices = remember { Notices(scope, hytte) { language } }
-    CompositionLocalProvider(LocalNotices provides notices) { Frame() }
+    val pages = rememberPages()
+    AskForNotifications()
+    CompositionLocalProvider(LocalNotices provides notices, LocalPages provides pages) { Frame(pages) }
+}
+
+@Composable
+private fun AskForNotifications() {
+    val context = LocalContext.current
+    val ask = rememberNotificationRequest {}
+    val remindsHere = LocalCopy.current.overview.reminders
+    LaunchedEffect(Unit) { if (remindsHere && !context.mayNotify()) ask() }
 }
 
 private class NavigationItem(
@@ -78,11 +90,10 @@ private class NavigationItem(
 )
 
 @Composable
-private fun Frame() = Box(Modifier.fillMaxSize()) {
+private fun Frame(pages: Pages) = Box(Modifier.fillMaxSize()) {
     val palette = LocalPalette.current
     val wide = LocalWindowInfo.current.containerDpSize.width >= WideFrom
     val state = rememberCalendarState(wide, LocalNow.current.toLocalDate())
-    val pages = rememberPages()
     val create = rememberCreate(state)
     val links = LocalLinks.current
     LaunchedEffect(links.current) {

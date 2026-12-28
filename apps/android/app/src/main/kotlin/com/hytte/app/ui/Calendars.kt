@@ -20,7 +20,7 @@ import com.hytte.app.client.ProjectView
 import com.hytte.app.client.usualColor
 
 @Composable
-fun Calendars(project: ProjectView, openSettings: () -> Unit) {
+fun Calendars(project: ProjectView) {
     var isCreating by remember { mutableStateOf(false) }
     var openedId by remember { mutableStateOf<CalendarId?>(null) }
     val create: @Composable () -> Unit = {
@@ -33,8 +33,8 @@ fun Calendars(project: ProjectView, openSettings: () -> Unit) {
         project.calendars.forEach { calendar -> SlabRow(calendar.name, calendar.color) { openedId = calendar.id } }
     }
     val opened = project.calendars.find { it.id == openedId }
-    if (isCreating) NewCalendarSheet(project, openSettings) { isCreating = false }
-    if (opened != null) CalendarSheet(project, opened, openSettings) { openedId = null }
+    if (isCreating) NewCalendarSheet(project) { isCreating = false }
+    if (opened != null) CalendarSheet(project, opened) { openedId = null }
 }
 
 @Stable
@@ -51,7 +51,8 @@ private class CalendarForm(calendar: CalendarView?) {
 }
 
 @Composable
-private fun NewCalendarSheet(project: ProjectView, openSettings: () -> Unit, close: () -> Unit) {
+private fun NewCalendarSheet(project: ProjectView, close: () -> Unit) {
+    val pages = LocalPages.current
     val form = remember { CalendarForm(null) }
     val submission = rememberSubmission()
 
@@ -62,20 +63,16 @@ private fun NewCalendarSheet(project: ProjectView, openSettings: () -> Unit, clo
 
     Sheet(stringResource(R.string.calendars_create), close) {
         DetailFields(form)
-        DefaultReminderFields(form)
+        DefaultReminderFields(form, close)
         Problem(submission.problem)
         PrimaryButton(stringResource(R.string.common_save), busy = submission.isBusy, onClick = ::save)
-        TextLink(stringResource(R.string.subscriptions_open), onClick = openSettings)
+        TextLink(stringResource(R.string.subscriptions_open)) { pages.show(Route.Settings) }
     }
 }
 
 @Composable
-private fun CalendarSheet(
-    project: ProjectView,
-    calendar: CalendarView,
-    openSettings: () -> Unit,
-    close: () -> Unit,
-) {
+private fun CalendarSheet(project: ProjectView, calendar: CalendarView, close: () -> Unit) {
+    val pages = LocalPages.current
     val form = remember { CalendarForm(calendar) }
     val submission = rememberSubmission()
     val notices = LocalNotices.current
@@ -106,14 +103,14 @@ private fun CalendarSheet(
             notices.attempt({ listCalendar(calendar.id, isListed) })
         }
         if (isEditable) DetailFields(form)
-        DefaultReminderFields(form)
+        DefaultReminderFields(form, close)
         Problem(submission.problem)
         PrimaryButton(stringResource(R.string.common_save), busy = submission.isBusy, onClick = ::save)
         val danger = LocalPalette.current.danger
         if (isEditable) {
             QuietButton(stringResource(R.string.calendars_delete), enabled = !submission.isBusy, ink = danger, onClick = ::delete)
         } else if (project.isPersonal) {
-            TextLink(stringResource(R.string.subscriptions_manage), onClick = openSettings)
+            TextLink(stringResource(R.string.subscriptions_manage)) { pages.show(Route.Settings) }
         } else if (project.isManaged) {
             QuietButton(stringResource(R.string.subscriptions_remove), ink = danger) { isRemoving = true }
         }
@@ -136,8 +133,9 @@ private fun DetailFields(form: CalendarForm) {
 }
 
 @Composable
-private fun DefaultReminderFields(form: CalendarForm) {
+private fun DefaultReminderFields(form: CalendarForm, close: () -> Unit) {
     val (allDay, timed) = form.before.reminders
     ReminderChips(stringResource(R.string.reminders_timed), timed, false, form.timed) { form.timed = it }
     ReminderChips(stringResource(R.string.reminders_allDay), allDay, true, form.allDay) { form.allDay = it }
+    DeviceHint(close)
 }

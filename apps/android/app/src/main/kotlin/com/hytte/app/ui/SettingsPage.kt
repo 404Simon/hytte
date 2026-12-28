@@ -34,6 +34,7 @@ fun SettingsPage(frame: PageFrame, open: (Route) -> Unit) = Page(
     left = {
         Account()
         Looks()
+        ReminderSwitch()
         Projects { open(Route.Project(it)) }
     },
     right = {

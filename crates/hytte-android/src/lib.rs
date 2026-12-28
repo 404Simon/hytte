@@ -8,6 +8,7 @@ mod google;
 mod hytte;
 mod inbox;
 mod projects;
+mod reminders;
 mod search;
 mod settings;
 mod subscriptions;

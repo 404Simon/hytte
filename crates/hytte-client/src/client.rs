@@ -23,6 +23,7 @@ const USER_AGENT: &str = concat!("Hytte/", env!("CARGO_PKG_VERSION"));
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(45);
 const CATCH_UP: SignedDuration = SignedDuration::from_hours(1);
+const LOOK_AHEAD: SignedDuration = SignedDuration::from_hours(7 * 24);
 const RETRY_AFTER: Duration = Duration::from_secs(5);
 
 pub struct Client {
@@ -155,6 +156,20 @@ impl Client {
         let earliest = now - CATCH_UP;
         let shown_until = self.store().reminders_shown(now)?;
         let after = shown_until.map_or(now, |shown| shown.max(earliest));
+        self.due_reminders(zone, after, now)
+    }
+
+    pub fn next_reminder(&self, now: Timestamp, zone: &Zone) -> Result<Option<Timestamp>> {
+        let due = self.due_reminders(zone, now, now + LOOK_AHEAD)?;
+        Ok(due.first().map(|reminder| reminder.time))
+    }
+
+    fn due_reminders(
+        &self,
+        zone: &Zone,
+        after: Timestamp,
+        until: Timestamp,
+    ) -> Result<Vec<DueReminder>> {
         let State {
             session,
             copy,
@@ -163,7 +178,7 @@ impl Client {
         } = self.state();
         let due = session
             .filter(|_| preferences.reminders)
-            .map(|session| copy.due_reminders(session.user.id, zone, after, now));
+            .map(|session| copy.due_reminders(session.user.id, zone, after, until));
         Ok(due.transpose()?.unwrap_or_default())
     }
 
