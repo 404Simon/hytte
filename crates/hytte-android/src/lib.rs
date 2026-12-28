@@ -3,6 +3,7 @@ mod calendars;
 mod certificates;
 mod editing;
 mod failure;
+mod google;
 mod hytte;
 mod inbox;
 mod projects;

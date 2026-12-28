@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.UserRound
 import com.hytte.app.R
+import com.hytte.app.client.Destination
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -82,6 +84,17 @@ private fun Frame() = Box(Modifier.fillMaxSize()) {
     val state = rememberCalendarState(wide, LocalNow.current.toLocalDate())
     val pages = rememberPages()
     val create = rememberCreate(state)
+    val links = LocalLinks.current
+    LaunchedEffect(links.current) {
+        when (val destination = links.current) {
+            is Destination.Event -> {
+                links.current = null
+                state.opened = destination.v1
+            }
+            is Destination.Google -> pages.show(Route.Settings)
+            null -> {}
+        }
+    }
     val views = CalendarView.entries.map { view ->
         val isSelected = pages.current == null && view == state.view
         NavigationItem(view.icon, stringResource(view.label), isSelected) {

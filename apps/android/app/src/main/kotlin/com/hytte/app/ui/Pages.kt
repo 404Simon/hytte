@@ -142,7 +142,7 @@ fun Section(
 fun Soft(text: String) = Text(text, color = LocalPalette.current.soft)
 
 @Composable
-fun LinkRow(label: String, open: () -> Unit) {
+fun LinkRow(label: String, warning: String? = null, open: () -> Unit) {
     val palette = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(palette.hover)
@@ -150,7 +150,10 @@ fun LinkRow(label: String, open: () -> Unit) {
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), style = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(label, style = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (warning != null) Text(warning, color = palette.danger, style = Small)
+        }
         Icon(Lucide.ChevronRight, null, Modifier.size(18.dp), palette.soft)
     }
 }
