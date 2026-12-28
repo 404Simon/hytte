@@ -1,12 +1,6 @@
 package com.hytte.app.ui
 
-import android.content.ClipData
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,94 +8,93 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.hytte.app.R
 import com.hytte.app.client.Email
 import com.hytte.app.client.Invited
 import com.hytte.app.client.Member
+import com.hytte.app.client.ProjectId
 import com.hytte.app.client.ProjectInvite
 import com.hytte.app.client.ProjectRole
-import com.hytte.app.client.ProjectView
 import java.net.HttpURLConnection.HTTP_BAD_GATEWAY
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
-import kotlinx.coroutines.launch
-
-val ProjectView.isOwner get() = role == ProjectRole.OWNER
 
 @Composable
-fun People(project: ProjectView, leave: () -> Unit) {
+fun People(project: ProjectId, name: String, isManaged: Boolean, leave: () -> Unit) {
     val copy = LocalCopy.current
     var version by remember { mutableIntStateOf(0) }
     var isInviting by remember { mutableStateOf(false) }
-    val members = fetched(copy, version) { members(project.id) }.orEmpty()
-    val invites = fetched(copy, version, project.isOwner) {
-        if (project.isOwner) projectInvites(project.id) else emptyList()
+    val members = fetched(copy, version) { members(project) }.orEmpty()
+    val invites = fetched(copy, version, isManaged) {
+        if (isManaged) projectInvites(project) else emptyList()
     }.orEmpty()
     val refresh: () -> Unit = { version++ }
     Section(
         stringResource(R.string.projects_members),
-        { if (project.isOwner) SmallButton(stringResource(R.string.projects_invite)) { isInviting = true } },
+        { if (isManaged) SmallButton(stringResource(R.string.projects_invite)) { isInviting = true } },
     ) {
-        members.forEach { member -> key(member.id) { MemberEntry(project, member, refresh, leave) } }
+        members.forEach { member -> key(member.id) { MemberEntry(project, name, isManaged, member, refresh, leave) } }
         invites.forEach { invite -> key(invite.id) { InviteEntry(project, invite, refresh) } }
     }
     if (isInviting) InviteSheet(project, { isInviting = false }, refresh)
 }
 
 @Composable
-private fun MemberEntry(project: ProjectView, member: Member, refresh: () -> Unit, leave: () -> Unit) {
+private fun MemberEntry(
+    project: ProjectId,
+    projectName: String,
+    isManaged: Boolean,
+    member: Member,
+    refresh: () -> Unit,
+    leave: () -> Unit,
+) {
     val isSelf = member.id == LocalCopy.current.overview.user?.id
     val messages = mapOf(HTTP_CONFLICT to stringResource(R.string.projects_lastOwner))
     val submission = rememberSubmission()
     var isRemoving by remember { mutableStateOf(false) }
     val remove = stringResource(if (isSelf) R.string.projects_leave else R.string.projects_remove)
     Entry(member.name, member.email) {
-        if (project.isOwner) {
+        if (isManaged) {
             RoleSelect(stringResource(R.string.projects_roleOf, member.name), member.role) { role ->
-                submission.run(messages, { changeRole(project.id, member.id, role) }) { refresh() }
+                submission.run(messages, { changeRole(project, member.id, role) }) { refresh() }
             }
         } else {
             Soft(stringResource(textOf(member.role)))
         }
-        if (project.isOwner || isSelf) SmallButton(remove) { isRemoving = true }
+        if (isManaged || isSelf) SmallButton(remove) { isRemoving = true }
     }
     Problem(submission.problem)
     if (isRemoving) {
         ConfirmSheet(
-            if (isSelf) stringResource(R.string.projects_leaveTitle, project.name)
+            if (isSelf) stringResource(R.string.projects_leaveTitle, projectName)
             else stringResource(R.string.projects_removeTitle, member.name),
             stringResource(R.string.projects_removeText),
             remove,
             { isRemoving = false },
             messages,
-            { removeMember(project.id, member.id) },
+            { removeMember(project, member.id) },
             if (isSelf) leave else refresh,
         )
     }
 }
 
 @Composable
-private fun InviteEntry(project: ProjectView, invite: ProjectInvite, refresh: () -> Unit) {
+private fun InviteEntry(project: ProjectId, invite: ProjectInvite, refresh: () -> Unit) {
     val submission = rememberSubmission()
     val role = stringResource(textOf(invite.role))
     Entry(invite.email, "${stringResource(R.string.projects_invited)} · $role") {
         SmallButton(stringResource(R.string.projects_revoke), enabled = !submission.isBusy) {
-            submission.run(work = { revokeInvite(project.id, invite.id) }) { refresh() }
+            submission.run(work = { revokeInvite(project, invite.id) }) { refresh() }
         }
     }
     Problem(submission.problem)
 }
 
 @Composable
-private fun InviteSheet(project: ProjectView, close: () -> Unit, refresh: () -> Unit) {
+private fun InviteSheet(project: ProjectId, close: () -> Unit, refresh: () -> Unit) {
     var invited by remember { mutableStateOf<Invited?>(null) }
     Sheet(stringResource(R.string.projects_inviteTitle), close) {
         when (val done = invited) {
@@ -115,7 +108,7 @@ private fun InviteSheet(project: ProjectView, close: () -> Unit, refresh: () -> 
 }
 
 @Composable
-private fun InviteForm(project: ProjectView, done: (Invited) -> Unit) {
+private fun InviteForm(project: ProjectId, done: (Invited) -> Unit) {
     val email = remember { TextFieldState() }
     var role by remember { mutableStateOf(ProjectRole.EDITOR) }
     val submission = rememberSubmission()
@@ -127,7 +120,7 @@ private fun InviteForm(project: ProjectView, done: (Invited) -> Unit) {
 
     fun submit() {
         val filled = email.filled() ?: return
-        submission.run(messages, { invite(project.id, filled, role) }, done)
+        submission.run(messages, { invite(project, filled, role) }, done)
     }
 
     Field(email, stringResource(R.string.account_email), keyboard = KeyboardType.Email, onDone = ::submit)
@@ -143,22 +136,6 @@ private fun InviteDone(invited: Invited) {
     val link = invited.link ?: return Text(stringResource(R.string.projects_inviteDone, invited.email))
     Text(stringResource(R.string.projects_linkFor, invited.email))
     LinkField(link)
-}
-
-@Composable
-private fun LinkField(link: String) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    var isCopied by remember { mutableStateOf(false) }
-    SelectionContainer {
-        Text(link, Modifier.fillMaxWidth().background(LocalPalette.current.field, RoundedCornerShape(16.dp)).padding(16.dp, 12.dp))
-    }
-    PrimaryButton(stringResource(if (isCopied) R.string.common_copied else R.string.common_copyLink)) {
-        scope.launch {
-            clipboard.setClipEntry(ClipData.newPlainText(link, link).toClipEntry())
-            isCopied = true
-        }
-    }
 }
 
 @Composable

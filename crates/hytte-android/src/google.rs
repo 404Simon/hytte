@@ -4,7 +4,7 @@ use hytte_client::types::{AccountId, AddCalendar, FinishLogin, GoogleCalendar, G
 use crate::failure::{Failure, Result};
 use crate::hytte::Hytte;
 
-const RETURN_PATH: &str = "/connect-google";
+pub const RETURN_PATH: &str = "/connect-google";
 
 #[uniffi::export]
 #[must_use]
@@ -19,10 +19,9 @@ impl Hytte {
     }
 
     pub async fn start_google_login(&self) -> Result<Option<String>> {
-        let Some(session) = self.client.state().session else {
+        let Some(redirect) = self.page(RETURN_PATH) else {
             return Ok(None);
         };
-        let redirect = session.server.page(RETURN_PATH);
         let started = self.client.api().start_google_login(redirect).await;
         Ok(Some(started.map_err(Failure::new)?.url))
     }

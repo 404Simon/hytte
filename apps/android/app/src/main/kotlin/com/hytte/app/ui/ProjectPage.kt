@@ -10,12 +10,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.hytte.app.R
 import com.hytte.app.client.ProjectId
+import com.hytte.app.client.ProjectRole
 import com.hytte.app.client.ProjectView
 import com.hytte.app.client.TrashView
 
 @Composable
 fun ProjectPage(id: ProjectId, frame: PageFrame, openSettings: () -> Unit) {
     val project = LocalCopy.current.overview.projects.find { it.id == id }
+    val isOwner = project?.role == ProjectRole.OWNER
     Page(
         project?.name.orEmpty(),
         frame,
@@ -23,12 +25,12 @@ fun ProjectPage(id: ProjectId, frame: PageFrame, openSettings: () -> Unit) {
             if (project != null) {
                 Calendars(project, openSettings)
                 Visibility(project)
-                if (project.isOwner && !project.isPersonal) Manage(project, frame.back)
+                if (isOwner && !project.isPersonal) Manage(id, project.name, frame.back)
             }
         },
         right = {
             if (project != null) {
-                if (!project.isPersonal) People(project, frame.back)
+                if (!project.isPersonal) People(id, project.name, isOwner, frame.back)
                 if (project.isManaged) Trash(project)
             }
         },
@@ -45,29 +47,29 @@ private fun Visibility(project: ProjectView) = Section(stringResource(R.string.p
 }
 
 @Composable
-private fun Manage(project: ProjectView, back: () -> Unit) = Section(stringResource(R.string.projects_manage)) {
-    val name = remember { TextFieldState(project.name) }
+fun Manage(id: ProjectId, name: String, back: () -> Unit) = Section(stringResource(R.string.projects_manage)) {
+    val newName = remember { TextFieldState(name) }
     val submission = rememberSubmission()
     val notices = LocalNotices.current
     val saved = stringResource(R.string.projects_saved)
     var isDeleting by remember { mutableStateOf(false) }
 
     fun rename() {
-        val filled = name.filled() ?: return
-        submission.run(work = { renameProject(project.id, filled) }) { notices.show(saved) }
+        val filled = newName.filled() ?: return
+        submission.run(work = { renameProject(id, filled) }) { notices.show(saved) }
     }
 
-    Field(name, stringResource(R.string.projects_rename), onDone = ::rename)
+    Field(newName, stringResource(R.string.projects_rename), onDone = ::rename)
     Problem(submission.problem)
     PrimaryButton(stringResource(R.string.common_save), busy = submission.isBusy, onClick = ::rename)
     QuietButton(stringResource(R.string.projects_delete), ink = LocalPalette.current.danger) { isDeleting = true }
     if (isDeleting) {
         ConfirmSheet(
-            stringResource(R.string.projects_deleteTitle, project.name),
+            stringResource(R.string.projects_deleteTitle, name),
             stringResource(R.string.projects_deleteText),
             stringResource(R.string.projects_delete),
             { isDeleting = false },
-            work = { deleteProject(project.id) },
+            work = { deleteProject(id) },
             done = back,
         )
     }
