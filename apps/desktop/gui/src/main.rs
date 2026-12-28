@@ -55,7 +55,7 @@ const SIZE: (f32, f32) = (1440.0, 900.0);
 const MIN_SIZE: (f32, f32) = (760.0, 560.0);
 
 fn main() -> anyhow::Result<()> {
-    rune::url_schemes([destination::SCHEME]);
+    rune::url_schemes([hytte_client::SCHEME]);
     if !rune::single_instance(APP_ID) {
         return Ok(());
     }

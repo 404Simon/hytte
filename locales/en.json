@@ -248,6 +248,7 @@
   },
   "reminders": {
     "title": "Reminders",
+    "open": "Open event",
     "onThisDevice": "Show reminders on this device",
     "where": "Pick the times in a calendar or in a single event.",
     "unsupported": "This browser cannot show reminders. On an iPhone or iPad, add Hytte to the home screen first.",

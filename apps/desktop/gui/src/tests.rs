@@ -935,3 +935,15 @@ fn a_forgotten_password_needs_the_server() {
     assert!(bench.shows("A server address looks like"));
     bench.assert_accessible(SIZE, "login");
 }
+
+#[test]
+fn a_link_opens_its_event() {
+    let mut bench = Bench::new(SIZE, true);
+    let event = bench.rt.state.occurrences.iter();
+    let concert = event.clone().find(|event| event.wording.title == CONCERT);
+    let link = concert.expect("concert").id().link();
+    bench.act(|s| s.go_to(Page::Settings));
+    bench.follow(&link);
+    assert!(bench.is_open("close-event"));
+    assert!(bench.shows("Sound check at five"));
+}
