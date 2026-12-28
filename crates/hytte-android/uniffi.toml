@@ -1,0 +1,15 @@
+[bindings.kotlin]
+package_name = "com.hytte.app.client"
+cdylib_name = "hytte_android"
+
+[bindings.kotlin.custom_types.Date]
+type_name = "LocalDate"
+imports = ["java.time.LocalDate"]
+lift = "LocalDate.parse({})"
+lower = "{}.toString()"
+
+[bindings.kotlin.custom_types.DateTime]
+type_name = "LocalDateTime"
+imports = ["java.time.LocalDateTime"]
+lift = "LocalDateTime.parse({})"
+lower = "{}.toString()"
