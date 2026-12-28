@@ -5,7 +5,7 @@ use hytte_client::types::{
     Access, Answer, Attachment, Calendar, CalendarId, Call, Color, EventId, Extras, Language,
     Member, ProjectId, ProjectRole, User, UserId,
 };
-use hytte_client::{Occurrence, OccurrenceId, Project, Scope, State, Theme};
+use hytte_client::{LocalCopy, Occurrence, OccurrenceId, Project, Scope, State, Theme};
 use hytte_texts::{Person, Phrases};
 use jiff::ToSpan;
 use jiff::civil::{Date, DateTime};
@@ -27,9 +27,9 @@ pub struct ProjectView {
     pub id: ProjectId,
     pub name: String,
     pub role: ProjectRole,
+    pub is_managed: bool,
     pub is_personal: bool,
     pub is_listed: bool,
-    pub is_folded: bool,
     pub calendars: Vec<CalendarView>,
 }
 
@@ -38,7 +38,6 @@ pub struct CalendarView {
     pub id: CalendarId,
     pub name: String,
     pub color: Color,
-    pub is_shown: bool,
     pub is_listed: bool,
     pub takes_events: bool,
     pub access: Option<Access>,
@@ -149,21 +148,17 @@ pub fn overview(state: &State, language: Language) -> Overview {
         inbox_count: counted(copy.inbox_count()),
         theme: preferences.theme,
         reminders: preferences.reminders,
-        projects: projects(&copy.sorted_projects(), state, phrases),
+        projects: projects(&copy.sorted_projects(), copy, phrases),
     }
 }
 
-pub fn projects(projects: &[Arc<Project>], state: &State, phrases: Phrases) -> Vec<ProjectView> {
-    let State {
-        copy, preferences, ..
-    } = state;
+pub fn projects(projects: &[Arc<Project>], copy: &LocalCopy, phrases: Phrases) -> Vec<ProjectView> {
     let sidebar = &copy.sidebar;
     let project = |project: &Arc<Project>| {
         let calendar = |calendar: &Arc<Calendar>| CalendarView {
             id: calendar.id,
             name: calendar.name.to_string(),
             color: shown_color(calendar),
-            is_shown: preferences.shows(calendar.id),
             is_listed: !sidebar.hidden_calendars.contains(&calendar.id),
             takes_events: project.takes_events(calendar),
             access: calendar.subscription.as_ref().map(|link| link.access),
@@ -172,9 +167,9 @@ pub fn projects(projects: &[Arc<Project>], state: &State, phrases: Phrases) -> V
             id: project.id(),
             name: phrases.project_name(project).to_owned(),
             role: project.details.role,
+            is_managed: project.is_managed(),
             is_personal: project.is_personal(),
             is_listed: !sidebar.hidden_projects.contains(&project.id()),
-            is_folded: preferences.folded_projects.contains(&project.id()),
             calendars: project.calendars.iter().map(calendar).collect(),
         }
     };

@@ -75,12 +75,8 @@ fun Toggle(label: String, isOn: Boolean, change: (Boolean) -> Unit) {
 }
 
 @Composable
-fun ValueButton(label: String, value: String, onClick: () -> Unit) = Text(
-    value,
-    Modifier.clip(CircleShape).background(LocalPalette.current.hover).clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = "$label: $value" }.padding(16.dp, 10.dp),
-    style = Strong,
-)
+fun ValueButton(label: String, value: String, onClick: () -> Unit) =
+    SmallButton(value, Modifier.semantics { contentDescription = "$label: $value" }, onClick = onClick)
 
 @Composable
 fun <T> Select(label: String, value: T, options: List<T>, text: @Composable (T) -> String, choose: (T) -> Unit) = Box {

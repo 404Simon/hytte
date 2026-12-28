@@ -91,14 +91,14 @@ private fun Frame() = Box(Modifier.fillMaxSize()) {
     val inbox = NavigationItem(
         Lucide.Inbox,
         stringResource(R.string.inbox_title),
-        pages.current == Route.INBOX,
+        pages.root == Route.Inbox,
         LocalCopy.current.overview.inboxCount.toInt(),
-    ) { pages.show(Route.INBOX) }
+    ) { pages.show(Route.Inbox) }
     val settings = NavigationItem(
         Lucide.UserRound,
         stringResource(R.string.settings_title),
-        pages.current == Route.SETTINGS,
-    ) { pages.show(Route.SETTINGS) }
+        pages.root == Route.Settings,
+    ) { pages.show(Route.Settings) }
     if (wide) {
         Row(Modifier.fillMaxSize().background(palette.side).systemBarsPadding()) {
             Rail(views, listOf(inbox, settings)) { create(state.day, null) }
@@ -125,10 +125,10 @@ private fun Content(
     create: (LocalDate, LocalDateTime?) -> Unit,
 ) {
     val route = pages.current
-    if (route != null) return PageContent(route, state, pages::back, wide, bottom)
+    if (route != null) return PageContent(route, pages, state, wide, bottom)
     val daysInWeek = if (wide) WEEK else PHONE_DAYS
     Column(Modifier.fillMaxSize().background(LocalPalette.current.panel)) {
-        CalendarHeader(state, wide, daysInWeek) { pages.show(Route.SETTINGS) }
+        CalendarHeader(state, wide, daysInWeek) { pages.show(Route.Settings) }
         when (state.view) {
             CalendarView.MONTH -> MonthView(state, wide, bottom)
             CalendarView.WEEK -> WeekView(state, wide, daysInWeek, bottom) { create(it.toLocalDate(), it) }

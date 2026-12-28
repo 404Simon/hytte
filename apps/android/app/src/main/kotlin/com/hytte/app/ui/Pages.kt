@@ -2,18 +2,24 @@ package com.hytte.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -22,27 +28,43 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.hytte.app.R
+import com.hytte.app.client.ProjectId
 import java.io.Serializable
 
-enum class Route : Serializable { INBOX, SETTINGS }
+sealed interface Route : Serializable {
+    data object Inbox : Route
+
+    data object Settings : Route
+
+    data class Project(val id: ProjectId) : Route
+}
 
 @Stable
 class Pages(routes: List<Route> = emptyList()) {
     private val stack = mutableStateListOf(*routes.toTypedArray())
+    val root get() = stack.firstOrNull()
     val current get() = stack.lastOrNull()
 
     fun show(route: Route?) {
         stack.clear()
         route?.let(stack::add)
+    }
+
+    fun open(route: Route) {
+        stack.add(route)
     }
 
     fun back() {
@@ -58,12 +80,13 @@ class Pages(routes: List<Route> = emptyList()) {
 fun rememberPages() = rememberSaveable(saver = Pages.Saver) { Pages() }
 
 @Composable
-fun PageContent(route: Route, state: CalendarState, back: () -> Unit, wide: Boolean, bottom: Dp) {
-    BackHandler(onBack = back)
-    val frame = PageFrame(back, wide, bottom)
+fun PageContent(route: Route, pages: Pages, state: CalendarState, wide: Boolean, bottom: Dp) {
+    BackHandler(onBack = pages::back)
+    val frame = PageFrame(pages::back, wide, bottom)
     when (route) {
-        Route.INBOX -> InboxPage(frame) { state.opened = it }
-        Route.SETTINGS -> SettingsPage(frame)
+        Route.Inbox -> InboxPage(frame) { state.opened = it }
+        Route.Settings -> SettingsPage(frame) { pages.open(Route.Project(it)) }
+        is Route.Project -> ProjectPage(route.id, frame)
     }
 }
 
@@ -76,9 +99,9 @@ fun Page(
     left: @Composable ColumnScope.() -> Unit,
     right: @Composable ColumnScope.() -> Unit,
 ) = Column(
-    Modifier.fillMaxSize().background(LocalPalette.current.panel).imePadding().verticalScroll(rememberScrollState())
+    Modifier.fillMaxSize().background(LocalPalette.current.panel).imePadding()
         .then(if (frame.wide) Modifier else Modifier.statusBarsPadding())
-        .padding(24.dp, 16.dp, 24.dp, frame.bottom),
+        .verticalScroll(rememberScrollState()).padding(24.dp, 16.dp, 24.dp, frame.bottom),
 ) {
     RoundButton(Lucide.ArrowLeft, stringResource(R.string.common_back), Modifier.padding(bottom = 12.dp), onClick = frame.back)
     Text(title, Modifier.semantics { heading() }, style = poster(64.sp))
@@ -113,3 +136,31 @@ fun Section(
 
 @Composable
 fun Soft(text: String) = Text(text, color = LocalPalette.current.soft)
+
+@Composable
+fun LinkRow(label: String, open: () -> Unit) {
+    val palette = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(palette.hover)
+            .clickable(role = Role.Button, onClick = open).padding(horizontal = 16.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f), style = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Lucide.ChevronRight, null, Modifier.size(18.dp), palette.soft)
+    }
+}
+
+@Composable
+fun Entry(title: String, detail: String, actions: @Composable () -> Unit) = FlowRow(
+    Modifier.fillMaxWidth(),
+    Arrangement.spacedBy(8.dp),
+    Arrangement.spacedBy(8.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).widthIn(min = 160.dp)) {
+        Text(title, style = Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, color = LocalPalette.current.soft, style = Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { actions() }
+}

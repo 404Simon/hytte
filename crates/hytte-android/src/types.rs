@@ -3,7 +3,8 @@ use std::num::NonZeroU32;
 use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
 use hytte_client::types::{
     Access, Answer, Attachment, Audience, CalendarId, Call, CallKind, Color, Email, EventId,
-    Language, Member, Name, NewsId, ProjectId, ProjectInviteId, ProjectRole, Role, User, UserId,
+    Language, Member, Name, NewsId, ProjectId, ProjectInvite, ProjectInviteId, ProjectRole, Role,
+    User, UserId,
 };
 use hytte_client::{Deleted, Draft, OccurrenceId, Scope, ServerAddress, Theme};
 use hytte_texts::Person;
@@ -109,6 +110,13 @@ pub struct Member {
     pub email: Email,
     pub id: UserId,
     pub name: Name,
+    pub role: ProjectRole,
+}
+
+#[uniffi::remote(Record)]
+pub struct ProjectInvite {
+    pub email: Email,
+    pub id: ProjectInviteId,
     pub role: ProjectRole,
 }
 

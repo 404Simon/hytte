@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -35,6 +36,19 @@ class Submission(private val scope: CoroutineScope, private val hytte: Hytte, pr
             }
         }
     }
+}
+
+@Composable
+fun <T> fetched(vararg keys: Any?, load: suspend Hytte.() -> T): T? {
+    val hytte = LocalHytte.current
+    val fetched by produceState<T?>(null, *keys) {
+        value = try {
+            withContext(Dispatchers.Default) { hytte.load() }
+        } catch (_: Failure) {
+            value
+        }
+    }
+    return fetched
 }
 
 @Composable

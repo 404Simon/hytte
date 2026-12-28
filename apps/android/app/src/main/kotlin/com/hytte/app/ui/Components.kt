@@ -78,11 +78,25 @@ fun PrimaryButton(
 }
 
 @Composable
-fun QuietButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) = Box(
+fun QuietButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    ink: Color = LocalPalette.current.ink,
+    onClick: () -> Unit,
+) = Box(
     modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(LocalPalette.current.hover)
         .clickable(enabled, role = Role.Button, onClick = onClick),
     Alignment.Center,
-) { Text(label, style = Bold) }
+) { Text(label, color = ink, style = Bold) }
+
+@Composable
+fun SmallButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) = Text(
+    label,
+    modifier.clip(CircleShape).background(LocalPalette.current.hover)
+        .clickable(enabled, role = Role.Button, onClick = onClick).padding(16.dp, 10.dp),
+    style = Strong,
+)
 
 @Composable
 fun TextLink(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
@@ -100,6 +114,8 @@ fun Problem(message: String?) {
         style = SmallStrong,
     )
 }
+
+fun TextFieldState.filled() = text.trim().toString().ifEmpty { null }
 
 @Composable
 fun Field(
