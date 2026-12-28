@@ -1,5 +1,6 @@
 use hytte_api::{
-    ChangeEvent, ChangeExtras, ChangeFollowing, Changes, CreateEvent, Email, EventId, Text,
+    CalendarId, ChangeEvent, ChangeExtras, ChangeFollowing, Changes, CreateEvent, Email, EventId,
+    ProjectId, Text,
 };
 use hytte_core::{Date, Schedule, Span, Zone};
 use uuid::Uuid;
@@ -18,6 +19,7 @@ pub enum Scope {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deleted {
+    Calendar(ProjectId, CalendarId),
     Event(EventId),
     Occurrence(OccurrenceId),
 }
@@ -131,6 +133,7 @@ impl Api {
 
     pub async fn restore(&self, deleted: Deleted) -> Result<()> {
         match deleted {
+            Deleted::Calendar(project, id) => self.restore_calendar(project, id).await,
             Deleted::Event(id) => self.restore_event(id).await,
             Deleted::Occurrence(OccurrenceId { event, date }) => {
                 self.restore_occurrence(event, date).await

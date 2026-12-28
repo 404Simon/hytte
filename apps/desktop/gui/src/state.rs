@@ -2,9 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use hytte_client::core::{Date, Range, Zone};
-use hytte_client::types::{Member, ProjectId};
+use hytte_client::types::{Member, ProjectId, Sidebar};
 use hytte_client::{
-    self as client, Deleted, DevicePreferences, Error, Occurrence, OccurrenceId, Scope, own_zone,
+    self as client, Deleted, DevicePreferences, Error, LocalCopy, Occurrence, OccurrenceId, Scope,
+    own_zone,
 };
 use hytte_desktop_core::{Daemon, language_of};
 use hytte_texts::{Phrases, Texts, start_of_week};
@@ -13,13 +14,19 @@ use jiff::{Timestamp, ToSpan};
 use rune::Tx;
 
 use crate::action::{Action, Area};
+use crate::calendar_dialog::CalendarDialog;
+use crate::confirm::Confirm;
 use crate::days::{WEEK, is_same_month, weeks_of_month};
 use crate::delete::Deletion;
 use crate::editor::Editor;
+use crate::form::Form;
+use crate::invite::Invite;
 use crate::link::Link;
 use crate::login::Login;
 use crate::pages::{OpenPage, Page};
 use crate::popup::Popup;
+use crate::reminders::EventReminders;
+use crate::shared_link::SharedLink;
 
 const TOAST_SECONDS: f64 = 6.0;
 const SECONDS_PER_MINUTE: i8 = 60;
@@ -73,14 +80,34 @@ pub enum Dialog {
     Day(Date),
     Editor(Box<Editor>),
     Delete(Deletion),
+    Calendar(Box<CalendarDialog>),
+    Confirm(Confirm),
+    Invite(Invite),
+    NewProject(Form),
+    Reminders(EventReminders),
+    SharedLink(SharedLink),
 }
 
 impl Dialog {
     pub const fn action(&mut self) -> Option<&mut Action> {
         match self {
-            Self::Day(_) => None,
+            Self::Day(_) | Self::SharedLink(_) => None,
             Self::Editor(editor) => Some(&mut editor.action),
             Self::Delete(deletion) => Some(&mut deletion.action),
+            Self::Calendar(open) => Some(&mut open.form.action),
+            Self::Confirm(confirm) => Some(&mut confirm.action),
+            Self::Invite(invite) => Some(&mut invite.form.action),
+            Self::NewProject(form) => Some(&mut form.action),
+            Self::Reminders(open) => Some(&mut open.action),
+        }
+    }
+
+    pub const fn form(&mut self) -> Option<&mut Form> {
+        match self {
+            Self::Calendar(open) => Some(&mut open.form),
+            Self::Invite(invite) => Some(&mut invite.form),
+            Self::NewProject(form) => Some(form),
+            _ => None,
         }
     }
 }
@@ -164,6 +191,11 @@ impl State {
         if let Some(occurrences) = self.occurrences_in(self.view, self.day) {
             self.occurrences = occurrences;
         }
+        let copy = &self.data.copy;
+        self.pages.retain(|open| match open.page {
+            Page::Project(id) => copy.project(id).is_some(),
+            Page::Inbox | Page::Settings => true,
+        });
         self.opened = self
             .open_id
             .and_then(|id| self.data.copy.occurrence(id, &self.zone));
@@ -328,6 +360,22 @@ impl State {
                 s.report(&error, &messages, tx);
             }
         });
+    }
+
+    pub fn arrange_sidebar(&mut self, change: impl FnOnce(&mut Sidebar)) {
+        let mut copy = LocalCopy::clone(&self.data.copy);
+        change(&mut copy.sidebar);
+        let sidebar = copy.sidebar.clone();
+        self.data.copy = Arc::new(copy);
+        self.refresh();
+        self.link.run(
+            async move |daemon| daemon.arrange_sidebar(sidebar).await,
+            |s, arranged, tx| {
+                if let Err(error) = arranged {
+                    s.report(&error, &[], tx);
+                }
+            },
+        );
     }
 
     pub const fn takes_shortcuts(&self) -> bool {

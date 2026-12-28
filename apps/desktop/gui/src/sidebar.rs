@@ -9,6 +9,7 @@ use crate::editor::start_creating;
 use crate::icons::Icon;
 use crate::logo::{logo, mark};
 use crate::month_grid::{self, month_grid};
+use crate::new_project;
 use crate::pages::Page;
 use crate::shell::Scene;
 use crate::state::{State, View};
@@ -20,6 +21,7 @@ const WIDE: f32 = 264.0;
 const RAIL: f32 = 76.0;
 const SIDE: f32 = 16.0;
 const RAIL_ITEM: f32 = 52.0;
+const FOLD: f32 = 32.0;
 const BADGE: f32 = 18.0;
 const BADGE_OFFSET: f32 = 12.0;
 const DAY: f32 = (WIDE - SIDE * 2.0) / 7.0;
@@ -143,7 +145,7 @@ fn link_colors(s: &State, p: &Palette, page: Page) -> (Color, Color) {
 fn page_icon(s: &State, p: &Palette, page: Page, ink: Color) -> El {
     let (icon, count) = match page {
         Page::Inbox => (Icon::Inbox, s.data.copy.inbox_count()),
-        Page::Settings => (Icon::Person, 0),
+        Page::Settings | Page::Project(_) => (Icon::Person, 0),
     };
     let badge = (count > 0).then(|| {
         el().pin(Some(BADGE_OFFSET), Some(-6.0), None, None)
@@ -188,7 +190,8 @@ fn sidebar(scene: &Scene) -> El {
                 .min_h(0.0)
                 .gap(16.0)
                 .scroll(ScrollSpec::default())
-                .children(groups),
+                .children(groups)
+                .child(new_project::button(s, p)),
         )
         .child(
             col()
@@ -226,14 +229,22 @@ fn project_group(s: &State, p: &Palette, project: &Arc<Project>) -> El {
     } else {
         Icon::ChevronDown
     };
-    let title = pressable(row().key(format!("fold-{id}")), "button", fold_label)
+    let has_calendars = !project.calendars.is_empty();
+    let fold = has_calendars.then(|| {
+        pressable(el().key(format!("fold-{id}")), "button", fold_label.clone())
+            .help(fold_label)
+            .size(FOLD, 32.0)
+            .center()
+            .child(chevron.draw(14.0).color(p.faint))
+            .on_press(move |s: &mut State| s.change_preferences(|device| device.toggle_folded(id)))
+    });
+    let page = Page::Project(id);
+    let title = pressable(row().key(page.key()), "link", name)
         .grow(1.0)
         .w(0.0)
         .h(32.0)
-        .px(10.0)
-        .gap(10.0)
+        .pl(if has_calendars { 0.0 } else { FOLD })
         .items_center()
-        .child(chevron.draw(14.0).color(p.faint))
         .child(
             text(name)
                 .font(theme::SMALL_BOLD)
@@ -242,7 +253,7 @@ fn project_group(s: &State, p: &Palette, project: &Arc<Project>) -> El {
                 .grow(1.0)
                 .w(0.0),
         )
-        .on_press(move |s: &mut State| s.change_preferences(|device| device.toggle_folded(id)));
+        .on_press(move |s: &mut State| s.go_to(page));
     let eye = if is_shown { Icon::Eye } else { Icon::EyeOff };
     let show_label = fill(texts.show, &[("project", name)]);
     let visibility = pressable(el().key(format!("show-{id}")), "switch", show_label.clone())
@@ -261,11 +272,13 @@ fn project_group(s: &State, p: &Palette, project: &Arc<Project>) -> El {
         });
     let header = row()
         .w_full()
+        .items_center()
         .radius(12.0)
         .hover_group()
         .hover_fill(p.hover)
+        .children(fold)
         .child(title)
-        .child(visibility);
+        .children(has_calendars.then_some(visibility));
     let rows = project
         .calendars
         .iter()

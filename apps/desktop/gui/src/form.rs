@@ -21,6 +21,8 @@ pub struct Input<'a> {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    Text,
+    Email,
     Secret,
     NewPassword,
 }
@@ -28,6 +30,8 @@ pub enum Kind {
 impl Kind {
     fn accepts(self, value: &str) -> bool {
         match self {
+            Self::Text => !value.trim().is_empty(),
+            Self::Email => value.trim().contains('@'),
             Self::Secret => !value.is_empty(),
             Self::NewPassword => value.chars().count() >= SHORTEST_PASSWORD,
         }
@@ -69,13 +73,14 @@ impl Form {
     }
 }
 
-pub fn key(index: usize) -> String {
-    format!("form-{index}")
+pub fn key(area: Area, index: usize) -> String {
+    format!("{}-{index}", area.key())
 }
 
 fn current(s: &mut State, area: Area) -> Option<&mut Form> {
     match area {
-        Area::Login | Area::Dialog => None,
+        Area::Login => None,
+        Area::Dialog => s.dialog.as_mut()?.form(),
         Area::Page => s.pages.last_mut().map(|open| &mut open.form),
     }
 }
@@ -92,11 +97,12 @@ pub fn view(
     let submit = checked(area, inputs, submit);
     let fields = inputs.iter().zip(&form.edits).enumerate();
     let fields = fields.map(|(index, (input, edit))| {
-        let field = field(p, edit, &key(index), input.label)
+        let field = field(p, edit, &key(area, index), input.label)
             .on_edit_opt(move |s| current(s, area)?.edits.get_mut(index))
             .on_submit(submit.clone());
         let field = match input.kind {
             Kind::Secret | Kind::NewPassword => field.secure(),
+            Kind::Text | Kind::Email => field,
         };
         let hint = input
             .hint
@@ -105,7 +111,7 @@ pub fn view(
     });
     let error = form.action.error.as_deref();
     let send = enabled(
-        button(p, "submit", label, Look::Primary).w_full(),
+        button(p, &format!("{}-submit", area.key()), label, Look::Primary).w_full(),
         !form.action.is_running(),
     );
     col()
@@ -113,7 +119,7 @@ pub fn view(
         .gap(16.0)
         .children(fields)
         .children(choices)
-        .children(error.map(|error| error_text(p, error).key("form-error")))
+        .children(error.map(|error| error_text(p, error).key(format!("{}-error", area.key()))))
         .child(send.on_press(submit))
 }
 
@@ -129,7 +135,7 @@ fn checked(
         };
         let mut values = kinds.iter().zip(&form.edits);
         match values.position(|(kind, edit)| !kind.accepts(&edit.text)) {
-            Some(index) => tx.focus(key(index), true),
+            Some(index) => tx.focus(key(area, index), true),
             None => submit(s, tx),
         }
     }

@@ -13,8 +13,11 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::*;
+use crate::pages::Page;
 use crate::state::View;
-use server::{CHOIR, CONCERT as CONCERT_ID, HOME, INVITE, NEWS, Server, WORK};
+use server::{
+    BO, CHOIR, CONCERT as CONCERT_ID, CONCERTS, CREATED, HOME, INVITE, NEWS, Server, WORK,
+};
 
 const SIZES: [(f32, f32); 4] = [MIN_SIZE, (1100.0, 700.0), SIZE, (1920.0, 1080.0)];
 const FRAME: f64 = 1.0 / 60.0;
@@ -117,6 +120,18 @@ impl Bench {
         });
     }
 
+    fn open_project(&mut self) {
+        self.act(|s| s.go_to(Page::Project(CHOIR.parse().expect("id"))));
+        self.wait_until("loading the project", |bench| {
+            bench.shows("mira@example.org") && bench.shows("Old rehearsal") && bench.shows("Bo")
+        });
+    }
+
+    fn assert_accessible(&self, size: (f32, f32), what: &str) {
+        let problems = self.problems(size);
+        assert!(problems.is_empty(), "{what} at {size:?}: {problems:?}");
+    }
+
     fn is_open(&self, key: &str) -> bool {
         let mut elements = self.rt.elements().into_iter();
         elements.any(|element| element.key.as_deref() == Some(key))
@@ -171,11 +186,7 @@ fn every_view_is_accessible_and_fits_the_window() {
 #[test]
 fn logging_in_shows_the_calendar() {
     let mut bench = Bench::new(SIZE, false);
-    assert!(
-        bench.problems(SIZE).is_empty(),
-        "{:?}",
-        bench.problems(SIZE)
-    );
+    bench.assert_accessible(SIZE, "window");
     let server = bench.server.address.to_string();
     for (field, content) in [
         ("server", server.as_str()),
@@ -264,11 +275,7 @@ fn a_full_day_opens_all_its_events() {
     for index in 0..10 {
         assert!(bench.shows(&format!("Meeting {index}")));
     }
-    assert!(
-        bench.problems(SIZE).is_empty(),
-        "{:?}",
-        bench.problems(SIZE)
-    );
+    bench.assert_accessible(SIZE, "window");
     bench.press(Key::Escape);
     assert!(bench.rt.state.dialog.is_none());
 }
@@ -280,11 +287,7 @@ fn a_sentence_becomes_an_event_that_can_be_undone() {
     bench.write("Coffee with Mira tomorrow 15:30");
     let tomorrow = bench.rt.state.today() + 1.day();
     assert!(bench.shows(&bench.rt.state.phrases.dates.long_day(tomorrow)));
-    assert!(
-        bench.problems(SIZE).is_empty(),
-        "{:?}",
-        bench.problems(SIZE)
-    );
+    bench.assert_accessible(SIZE, "window");
     bench.press(Key::Enter);
     bench.wait_until("creating the event", |bench| bench.shows("Added to"));
 
@@ -345,11 +348,7 @@ fn a_deleted_event_can_be_restored() {
     bench.open("Meeting 1");
     bench.click("delete");
     assert!(bench.shows("Delete this event?"));
-    assert!(
-        bench.problems(SIZE).is_empty(),
-        "{:?}",
-        bench.problems(SIZE)
-    );
+    bench.assert_accessible(SIZE, "window");
     bench.click("confirm");
     bench.wait_until("deleting", |bench| bench.shows("Moved to the trash"));
     assert!(!bench.is_open("close-event"));
@@ -372,29 +371,17 @@ fn every_field_of_the_editor_is_accessible_and_fits() {
         bench.click("audience-1");
         for (field, choice) in [("repeats", "choice-1"), ("repeat-end", "choice-2")] {
             bench.click(field);
-            assert!(
-                bench.problems(size).is_empty(),
-                "{:?}",
-                bench.problems(size)
-            );
+            bench.assert_accessible(size, "window");
             bench.click(choice);
         }
         bench.click("start-day");
         assert!(bench.is_open("popup"));
         bench.click("month-forward");
-        assert!(
-            bench.problems(size).is_empty(),
-            "{:?}",
-            bench.problems(size)
-        );
+        bench.assert_accessible(size, "window");
         bench.press(Key::Escape);
         assert!(!bench.is_open("popup"));
         assert!(bench.is_open("save"));
-        assert!(
-            bench.problems(size).is_empty(),
-            "{:?}",
-            bench.problems(size)
-        );
+        bench.assert_accessible(size, "window");
     }
 }
 
@@ -425,9 +412,9 @@ fn a_password_changes_only_with_the_current_one() {
     let mut bench = Bench::new(SIZE, true);
     bench.click("settings");
     let change = |bench: &mut Bench, current: &str| {
-        bench.click("form-0");
+        bench.click("page-0");
         bench.write(current);
-        bench.click("form-1");
+        bench.click("page-1");
         bench.write("battery-staple");
         bench.press(Key::Enter);
     };
@@ -435,7 +422,7 @@ fn a_password_changes_only_with_the_current_one() {
     bench.wait_until("refusing", |bench| {
         bench.shows("Your current password is wrong.")
     });
-    bench.click("form-0");
+    bench.click("page-0");
     for _ in "wrong".chars() {
         bench.press(Key::Backspace);
     }
@@ -469,8 +456,124 @@ fn every_page_is_accessible_and_fits() {
         let mut bench = Bench::new(size, true);
         for page in ["inbox", "settings"] {
             bench.click(page);
-            let problems = bench.problems(size);
-            assert!(problems.is_empty(), "{page} at {size:?}: {problems:?}");
+            bench.assert_accessible(size, page);
+        }
+        bench.open_project();
+        bench.assert_accessible(size, "project");
+    }
+}
+
+#[test]
+fn every_dialog_of_a_project_is_accessible_and_fits() {
+    for size in SIZES {
+        let mut bench = Bench::new(size, true);
+        bench.click("settings");
+        bench.click("settings-new-project");
+        bench.assert_accessible(size, "new project");
+        bench.press(Key::Escape);
+        bench.open_project();
+        let remove = format!("remove-{BO}");
+        let calendar = format!("edit-calendar-{CONCERTS}");
+        for dialog in [
+            "new-calendar",
+            &calendar,
+            "invite",
+            "delete-project",
+            &remove,
+        ] {
+            bench.click(dialog);
+            assert!(bench.is_open("dialog"));
+            bench.assert_accessible(size, dialog);
+            bench.press(Key::Escape);
+            assert!(!bench.is_open("dialog"));
         }
     }
+}
+
+#[test]
+fn a_new_calendar_keeps_its_color_and_reminders() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_project();
+    bench.click("new-calendar");
+    bench.click("dialog-0");
+    bench.write("Tours");
+    bench.click("color-#2f9e5c");
+    bench.click("remind-false-30");
+    bench.click("dialog-submit");
+    bench.wait_until("creating", |bench| !bench.is_open("dialog"));
+    let written = bench.server.written();
+    let [.., (create, details), (set, preferences)] = &written[..] else {
+        panic!("two requests expected");
+    };
+    assert_eq!(create, &format!("POST /projects/{CHOIR}/calendars"));
+    assert_eq!(details, &json!({"color": "#2f9e5c", "name": "Tours"}));
+    assert_eq!(
+        set,
+        &format!("PUT /projects/{CHOIR}/calendars/{CREATED}/preferences")
+    );
+    assert_eq!(
+        preferences["reminders"],
+        json!({"allDay": [], "timed": [30]})
+    );
+}
+
+#[test]
+fn an_invite_without_an_account_shows_a_link() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_project();
+    bench.click("invite");
+    bench.click("dialog-0");
+    bench.write("nobody");
+    bench.press(Key::Enter);
+    assert_eq!(bench.server.written(), []);
+    bench.write("@example.org");
+    bench.click("invite-role");
+    bench.click("choice-0");
+    bench.click("dialog-submit");
+    bench.wait_until("inviting", |bench| bench.shows("/invite#secret"));
+    let (_, invite) = bench.server.written().pop().expect("a request");
+    assert_eq!(
+        invite,
+        json!({"email": "nobody@example.org", "role": "viewer"})
+    );
+    bench.click("copy-link");
+    assert!(bench.shows("Copied"));
+}
+
+#[test]
+fn a_member_gets_another_role() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_project();
+    bench.click(&format!("role-{BO}"));
+    bench.click("choice-0");
+    bench.wait_until("changing", |bench| !bench.server.written().is_empty());
+    let (request, change) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, format!("PATCH /projects/{CHOIR}/members/{BO}"));
+    assert_eq!(change, json!({"role": "viewer"}));
+}
+
+#[test]
+fn a_project_can_leave_the_sidebar() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_project();
+    let fold = format!("fold-{CHOIR}");
+    bench.click("sidebar-shown");
+    assert!(!bench.is_open(&fold));
+    bench.wait_until("saving", |bench| !bench.server.written().is_empty());
+    bench.click("sidebar-shown");
+    assert!(bench.is_open(&fold));
+}
+
+#[test]
+fn an_event_gets_its_own_reminders() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open(CONCERT);
+    assert!(bench.shows("No reminder"));
+    bench.click("reminders");
+    bench.click("remind-false-60");
+    bench.click("save");
+    bench.wait_until("saving", |bench| !bench.is_open("dialog"));
+    let (request, reminders) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, format!("PUT /events/{CONCERT_ID}/reminders"));
+    assert_eq!(reminders, json!([60]));
 }

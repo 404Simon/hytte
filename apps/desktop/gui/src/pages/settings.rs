@@ -2,9 +2,10 @@ use hytte_client::Theme;
 use hytte_client::types::{ChangePassword, ChangeProfile, Language, NewPassword};
 use rune::{El, Tx, col, row, text};
 
-use super::{OpenPage, section, soft};
+use super::{OpenPage, Page, page_link, section, soft};
 use crate::action::Area;
 use crate::form::{self, Input, Kind};
+use crate::new_project;
 use crate::state::State;
 use crate::theme::{self, Palette};
 use crate::widgets::{Look, button, choice, enabled, labelled, toggle};
@@ -18,12 +19,14 @@ pub fn columns(s: &State, p: &Palette, open: &OpenPage) -> [El; 2] {
         .children(account(s, p))
         .child(looks(s, p))
         .child(section(p, texts.reminders.title, None, reminders(s, p)));
-    let right = col().child(section(
-        p,
-        texts.settings.change_password,
-        None,
-        password(s, p, open),
-    ));
+    let right = col()
+        .child(section(p, texts.projects.title, None, projects(s, p)))
+        .child(section(
+            p,
+            texts.settings.change_password,
+            None,
+            password(s, p, open),
+        ));
     [left, right]
 }
 
@@ -100,6 +103,19 @@ fn reminders(s: &State, p: &Palette) -> El {
     let switch = toggle(p, "reminders", texts.on_this_device, is_on)
         .on_press(move |s: &mut State| s.change_preferences(|device| device.reminders = !is_on));
     col().w_full().child(switch).child(soft(p, texts.r#where))
+}
+
+fn projects(s: &State, p: &Palette) -> El {
+    let projects = s.data.copy.sorted_projects();
+    let links = projects.iter().map(|project| {
+        let page = Page::Project(project.id());
+        page_link(p, page, s.phrases.project_name(project))
+    });
+    col()
+        .w_full()
+        .gap(8.0)
+        .children(links)
+        .child(new_project::button(s, p).key("settings-new-project"))
 }
 
 fn password(s: &State, p: &Palette, open: &OpenPage) -> El {

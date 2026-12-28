@@ -27,6 +27,7 @@ icons! {
     Agenda => LuList,
     Attachment => LuPaperclip,
     Back => LuArrowLeft,
+    Bell => LuBell,
     Calendar => LuCalendarDays,
     Check => LuCheck,
     ChevronDown => LuChevronDown,

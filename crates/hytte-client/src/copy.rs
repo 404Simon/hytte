@@ -171,12 +171,17 @@ impl Project {
     }
 
     #[must_use]
+    pub fn is_managed(&self) -> bool {
+        self.details.role != ProjectRole::Viewer
+    }
+
+    #[must_use]
     pub fn takes_events(&self, calendar: &Calendar) -> bool {
         let editable = calendar
             .subscription
             .as_ref()
             .is_none_or(|subscription| subscription.access == Access::Edit);
-        self.details.role != ProjectRole::Viewer && editable
+        self.is_managed() && editable
     }
 
     #[must_use]
