@@ -218,7 +218,6 @@ fn read(event: Resource, changed: &[Resource], zone: &Zone) -> Result<SourceEven
         details: event.details(),
         busy: !event.is_free()
             && answers.as_ref().and_then(|answers| answers.get("")) != Some(&Answer::No),
-        private: event.is_private(),
         locked: event.locked
             || has_other_dates
             || !["", "default"].contains(&event.event_type.as_str())

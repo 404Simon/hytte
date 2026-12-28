@@ -285,7 +285,7 @@
       "details": "Details",
       "edit": "Edit"
     },
-    "accessHint": "With busy times, others see when you are busy, but no titles, places or notes. Invitations and private events never show their details in shared projects.",
+    "accessHint": "With busy times, others see when you are busy, but no titles, places or notes. With details or edit, they see everything, including guests, invitations and private events.",
     "delete": "Delete subscription",
     "deleteTitle": "Delete {calendar}?",
     "deleteText": "The calendar disappears from all projects.",

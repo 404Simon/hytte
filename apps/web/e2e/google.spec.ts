@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { eventOn, openBand } from "./band";
 import { at, googleOf } from "./google";
-import { ADMIN, apiOf, uniqueEmail } from "./people";
+import { ADMIN, apiOf, logIn, uniqueEmail } from "./people";
 import { expect, test } from "./test";
 
 const TUESDAY = "Tuesday 29 December";
@@ -105,9 +105,21 @@ test("an invitation from Google is answered in the inbox", async ({ page }) => {
   await expect(event.getByRole("button", { name: "Edit" })).toBeHidden();
 });
 
-test("a Google calendar can be edited from a shared project", async ({ page }) => {
+test("a Google calendar can be edited from a shared project", async ({ page, browser }) => {
   const email = uniqueEmail("nina");
-  await openBand(page);
+  const { addMember } = await openBand(page);
+  const mira = await addMember("Mira", "editor");
+  await googleOf(email).add({
+    id: "lecture",
+    summary: "Statistics",
+    start: at("10:00"),
+    end: at("12:00"),
+    organizer: { email: "team@example.org", displayName: "Team" },
+    attendees: [
+      { email: mira.email, responseStatus: "accepted" },
+      { email: "oskar@example.org", displayName: "Oskar", responseStatus: "declined" },
+    ],
+  });
   await showPrivateCalendar(page, email);
   await page
     .getByRole("region", { name: "Subscribed calendars" })
@@ -124,6 +136,25 @@ test("a Google calendar can be edited from a shared project", async ({ page }) =
     .getByRole("button", { name: "Private" })
     .click();
   await expect(access).toHaveValue("edit");
+
+  const theirs = await (await browser.newContext()).newPage();
+  await theirs.clock.setFixedTime("2026-12-26T12:00:00Z");
+  await theirs.goto("/login");
+  await logIn(theirs, mira);
+  await expect(theirs.getByRole("heading", { level: 1 })).toContainText("December");
+  await theirs.goto("/?view=agenda");
+  await eventOn(theirs, TUESDAY, "Statistics").click();
+  const event = theirs.getByRole("dialog", { name: "Statistics" });
+  await expect(event).toContainText("Organized by Team");
+  await expect(event.getByRole("listitem").filter({ hasText: "Mira" })).toContainText(["Coming"]);
+  await expect(event.getByRole("listitem").filter({ hasText: "Oskar" })).toContainText(
+    "Not coming",
+  );
+  await event.getByRole("button", { name: "Edit" }).click();
+  await expect(
+    theirs.getByRole("dialog", { name: "Edit event" }).getByRole("list", { name: "Guests" }),
+  ).toContainText("oskar@example.org");
+  await theirs.context().close();
 });
 
 test("an account without access to its calendars is explained", async ({ page }) => {
