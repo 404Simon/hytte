@@ -1,9 +1,11 @@
 use std::fmt;
 use std::str::FromStr;
 
+use serde::{Deserialize, Serialize};
 use url::Url;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct ServerAddress(Url);
 
 #[derive(Debug, thiserror::Error)]
@@ -39,6 +41,20 @@ impl FromStr for ServerAddress {
         url.set_query(None);
         url.set_fragment(None);
         Ok(Self(url))
+    }
+}
+
+impl TryFrom<String> for ServerAddress {
+    type Error = InvalidAddress;
+
+    fn try_from(address: String) -> Result<Self, Self::Error> {
+        address.parse()
+    }
+}
+
+impl From<ServerAddress> for String {
+    fn from(address: ServerAddress) -> Self {
+        address.to_string()
     }
 }
 

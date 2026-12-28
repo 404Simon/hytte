@@ -2,8 +2,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use hytte_client::core::{Range, Zone};
-use hytte_client::types::{Answer, CalendarDetails, Color, Email, LoginRequest, Name};
+use hytte_client::types::{
+    Answer, CalendarDetails, Color, Email, LoginRequest, Name, ProjectDetails, Sidebar,
+};
 use hytte_client::{Client, Deleted, Draft, Error, Occurrence, Scope, ServerAddress, State};
+use hytte_desktop_core::{Daemon, Place, Socket};
 use jiff::civil::date;
 use tempfile::TempDir;
 use tokio::time::timeout;
@@ -22,15 +25,15 @@ impl Desk {
         Self { server, dir }
     }
 
-    fn client(&self, name: &str) -> Client {
-        Client::open(&self.dir.path().join(name)).unwrap()
+    fn client(&self, name: &str) -> Arc<Client> {
+        Arc::new(Client::open(&self.dir.path().join(name)).unwrap())
     }
 
     fn address(&self) -> ServerAddress {
         self.server.address().parse().unwrap()
     }
 
-    async fn logged_in(&self, name: &str) -> Client {
+    async fn logged_in(&self, name: &str) -> Arc<Client> {
         let client = self.client(name);
         log_in(&client, self.address(), PASSWORD).await.unwrap();
         let project = Arc::clone(&client.state().copy.projects[0]);
@@ -39,9 +42,9 @@ impl Desk {
                 name: Name("Personal".to_owned()),
                 color: Color("#33b679".to_owned()),
             };
-            let api = client.api().unwrap();
-            let created = client.change(api.create_calendar(project.id(), &details));
-            created.await.unwrap();
+            let api = client.api();
+            let created = api.create_calendar(project.id(), &details).await;
+            created.unwrap();
         }
         client
     }
@@ -56,8 +59,7 @@ async fn log_in(
         email: Email(EMAIL.to_owned()),
         password: password.to_owned(),
     };
-    let response = client.visit(server.clone()).log_in(&request).await?;
-    client.start_session(server, response).await
+    client.log_in(server, &request).await
 }
 
 fn zone() -> Zone {
@@ -120,27 +122,12 @@ async fn a_wrong_password_starts_no_session() {
 }
 
 #[tokio::test]
-async fn processes_that_share_a_copy_leave_no_deleted_events_behind() {
-    let desk = Desk::new();
-    let daemon = desk.logged_in("copy.db").await;
-    let window = desk.client("copy.db");
-    let coffee = draft(&daemon, "Coffee");
-    let id = daemon.create_event(&coffee, &zone()).await.unwrap();
-    let elsewhere = desk.logged_in("other.db").await;
-    let api = elsewhere.api().unwrap();
-    elsewhere.change(api.delete_event(id)).await.unwrap();
-
-    window.sync().await.unwrap();
-
-    assert_eq!(starts(&desk.client("copy.db")), [""; 0]);
-}
-
-#[tokio::test]
 async fn the_copy_is_there_after_a_restart_without_the_server() {
     let desk = Desk::new();
     let client = desk.logged_in("copy.db").await;
     client
-        .create_event(&draft(&client, "Coffee"), &zone())
+        .api()
+        .create(&draft(&client, "Coffee"), &zone())
         .await
         .unwrap();
     drop(client);
@@ -165,14 +152,16 @@ async fn a_change_on_one_device_arrives_on_another() {
     let live = tokio::spawn(async move { syncing.keep_synced().await });
 
     phone
-        .create_event(&draft(&phone, "Coffee"), &zone())
+        .api()
+        .create(&draft(&phone, "Coffee"), &zone())
         .await
         .unwrap();
     eventually(&computer, |state| march(state).len() == 1).await;
 
     let occurrence = march(&phone.state()).remove(0);
     phone
-        .delete_event(occurrence.id(), Scope::All)
+        .api()
+        .delete(occurrence.id(), Scope::All)
         .await
         .unwrap();
     eventually(&computer, |state| march(state).is_empty()).await;
@@ -185,7 +174,8 @@ async fn one_date_of_a_series_moves_alone() {
     let desk = Desk::new();
     let client = desk.logged_in("copy.db").await;
     client
-        .create_event(&weekly(&client), &zone())
+        .api()
+        .create(&weekly(&client), &zone())
         .await
         .unwrap();
     let second = march(&client.state()).remove(1);
@@ -193,7 +183,8 @@ async fn one_date_of_a_series_moves_alone() {
     after.move_to(date(2026, 3, 10).at(18, 30, 0, 0));
 
     let changed = client
-        .change_event(&second, &after, Scope::This, &zone())
+        .api()
+        .change(&second, &after, Scope::This, &zone())
         .await
         .unwrap();
 
@@ -215,7 +206,8 @@ async fn later_dates_of_a_series_change_together() {
     let desk = Desk::new();
     let client = desk.logged_in("copy.db").await;
     client
-        .create_event(&weekly(&client), &zone())
+        .api()
+        .create(&weekly(&client), &zone())
         .await
         .unwrap();
     let third = march(&client.state()).remove(2);
@@ -224,7 +216,8 @@ async fn later_dates_of_a_series_change_together() {
     after.move_to(date(2026, 3, 17).at(20, 0, 0, 0));
 
     let changed = client
-        .change_event(&third, &after, Scope::Following, &zone())
+        .api()
+        .change(&third, &after, Scope::Following, &zone())
         .await
         .unwrap();
 
@@ -249,7 +242,7 @@ async fn a_whole_series_gets_a_new_rule_and_a_new_day() {
     before.repeat = Some(
         serde_json::from_str(r#"{"rule":"FREQ=WEEKLY;BYDAY=MO","end":{"kind":"never"}}"#).unwrap(),
     );
-    client.create_event(&before, &zone()).await.unwrap();
+    client.api().create(&before, &zone()).await.unwrap();
     let first = march(&client.state()).remove(0);
     let mut after = Draft::of(&first);
     after.move_to(date(2026, 3, 3).at(10, 0, 0, 0));
@@ -261,7 +254,8 @@ async fn a_whole_series_gets_a_new_rule_and_a_new_day() {
     );
 
     client
-        .change_event(&first, &after, Scope::All, &zone())
+        .api()
+        .change(&first, &after, Scope::All, &zone())
         .await
         .unwrap();
 
@@ -276,16 +270,17 @@ async fn deleted_dates_come_back() {
     let desk = Desk::new();
     let client = desk.logged_in("copy.db").await;
     client
-        .create_event(&weekly(&client), &zone())
+        .api()
+        .create(&weekly(&client), &zone())
         .await
         .unwrap();
     let before = starts(&client);
     let second = march(&client.state()).remove(1);
 
     for (scope, left) in [(Scope::This, 4), (Scope::All, 0), (Scope::Following, 1)] {
-        let deleted: Deleted = client.delete_event(second.id(), scope).await.unwrap();
+        let deleted: Deleted = client.api().delete(second.id(), scope).await.unwrap();
         assert_eq!(starts(&client).len(), left, "{scope:?}");
-        client.restore(deleted).await.unwrap();
+        client.api().restore(deleted).await.unwrap();
         assert_eq!(starts(&client), before, "{scope:?}");
     }
 }
@@ -295,13 +290,15 @@ async fn an_answer_for_one_date_does_not_count_for_the_others() {
     let desk = Desk::new();
     let client = desk.logged_in("copy.db").await;
     client
-        .create_event(&weekly(&client), &zone())
+        .api()
+        .create(&weekly(&client), &zone())
         .await
         .unwrap();
     let user = client.state().user().unwrap().id;
     let second = march(&client.state()).remove(1);
 
     client
+        .api()
         .answer(second.id().event, second.answered_date(), Answer::No)
         .await
         .unwrap();
@@ -317,11 +314,9 @@ async fn an_answer_for_one_date_does_not_count_for_the_others() {
 async fn an_ended_session_clears_the_copy() {
     let desk = Desk::new();
     let client = desk.logged_in("copy.db").await;
-    client.api().unwrap().log_out().await.unwrap();
 
-    let refused = client.sync().await;
+    client.api().log_out().await.unwrap();
 
-    assert_eq!(refused.unwrap_err().status().unwrap(), 401);
     assert!(client.state().session.is_none());
     assert!(client.state().copy.projects.is_empty());
     drop(client);
@@ -329,35 +324,61 @@ async fn an_ended_session_clears_the_copy() {
 }
 
 #[tokio::test]
-async fn a_login_in_one_program_reaches_the_other() {
-    let desk = Desk::new();
-    let daemon = desk.client("copy.db");
-    let window = desk.logged_in("copy.db").await;
-
-    daemon.reload().unwrap();
-    assert_eq!(daemon.state().user(), window.state().user());
-    daemon.sync().await.unwrap();
-
-    window.log_out().await.unwrap();
-    daemon.reload().unwrap();
-    assert!(daemon.state().session.is_none());
-    assert!(daemon.state().copy.projects.is_empty());
-}
-
-#[tokio::test]
 async fn a_failed_arrangement_of_the_sidebar_is_taken_back() {
     let desk = Desk::new();
     let client = desk.logged_in("copy.db").await;
     let project = client.state().copy.projects[0].id();
-    let hide = |sidebar: &mut hytte_client::types::Sidebar| sidebar.hidden_projects.push(project);
-    client.arrange_sidebar(hide).await.unwrap();
+    let shown = client.state().copy.sidebar.clone();
+    let hidden = Sidebar {
+        hidden_projects: vec![project],
+        ..shown.clone()
+    };
+    client.arrange_sidebar(hidden).await.unwrap();
     assert!(client.state().copy.listed_projects().is_empty());
 
     drop(desk.server);
-    let failed = client
-        .arrange_sidebar(|sidebar| sidebar.hidden_projects.clear())
-        .await;
+    let failed = client.arrange_sidebar(shown).await;
 
     assert!(matches!(failed, Err(Error::Offline(_))));
     assert!(client.state().copy.listed_projects().is_empty());
+}
+
+#[tokio::test]
+async fn programs_share_what_the_daemon_knows() {
+    let desk = Desk::new();
+    let place = Place::new(desk.dir.path().join("programs"));
+    place.create().unwrap();
+    let client = desk.logged_in("programs/hytte.db").await;
+    tokio::spawn(Socket::bind(&place).unwrap().serve(client));
+    let window = Daemon::connect_or_start(&place).await.unwrap();
+    let command = Daemon::connect_or_start(&place).await.unwrap();
+    let calendar = window.state().copy.projects[0].calendars[0].id;
+    let coffee = Draft {
+        title: "Coffee".to_owned(),
+        ..Draft::new(date(2026, 3, 2).at(10, 0, 0, 0), false, calendar)
+    };
+
+    let id = command.api().create(&coffee, &zone()).await.unwrap();
+    assert!(command.state().copy.source(id).is_some());
+    let mut seen = window.subscribe();
+    let arrival = seen.wait_for(|state| state.copy.source(id).is_some());
+    timeout(Duration::from_secs(10), arrival)
+        .await
+        .expect("the change arrives in time")
+        .unwrap();
+
+    let project = window.state().copy.projects[0].id();
+    let nameless = ProjectDetails {
+        name: Name(String::new()),
+    };
+    let refused = window.api().rename_project(project, &nameless).await;
+    assert!(matches!(refused, Err(Error::Refused { .. })));
+
+    window.log_out().await.unwrap();
+    let mut left = command.subscribe();
+    let farewell = left.wait_for(|state| state.session.is_none());
+    timeout(Duration::from_secs(10), farewell)
+        .await
+        .expect("the logout arrives in time")
+        .unwrap();
 }

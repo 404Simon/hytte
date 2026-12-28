@@ -7,6 +7,7 @@ use hytte_api::{
     SyncedEvent,
 };
 use hytte_core::{Date, Exception};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Default)]
@@ -16,17 +17,24 @@ pub struct LocalCopy {
     pub sidebar: Sidebar,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Project {
     pub details: hytte_api::Project,
     pub calendars: Vec<Arc<Calendar>>,
     pub events: Vec<Arc<Event>>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(from = "SyncedEvent", into = "SyncedEvent")]
 pub struct Event {
     pub data: SyncedEvent,
     pub(crate) exceptions: BTreeMap<Date, Exception>,
+}
+
+impl From<Event> for SyncedEvent {
+    fn from(event: Event) -> Self {
+        event.data
+    }
 }
 
 impl From<SyncedEvent> for Event {
@@ -64,6 +72,34 @@ impl LocalCopy {
                 })
             })
             .collect()
+    }
+
+    #[must_use]
+    pub fn editable_projects(&self) -> Vec<Arc<Project>> {
+        self.sorted_projects()
+            .iter()
+            .map(|project| project.with_calendars(|calendar| project.takes_events(calendar)))
+            .collect()
+    }
+
+    #[must_use]
+    pub fn default_calendar(&self) -> Option<Arc<Calendar>> {
+        let projects = self.editable_projects();
+        let mut calendars = projects.iter().flat_map(|project| {
+            project
+                .calendars
+                .iter()
+                .map(move |calendar| (project.id(), calendar))
+        });
+        let is_listed = |(project, calendar): &(ProjectId, &Arc<Calendar>)| {
+            !self.sidebar.hidden_projects.contains(project)
+                && !self.sidebar.hidden_calendars.contains(&calendar.id)
+        };
+        calendars
+            .clone()
+            .find(is_listed)
+            .or_else(|| calendars.next())
+            .map(|(_, calendar)| Arc::clone(calendar))
     }
 
     #[must_use]

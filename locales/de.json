@@ -263,7 +263,21 @@
     "before": "{length} vorher",
     "sameDay": "Am selben Tag um {time}",
     "dayBefore": "Am Tag davor um {time}",
-    "daysBefore": "{length} vorher um {time}"
+    "daysBefore": "{length} vorher um {time}",
+    "lengths": {
+      "minute": {
+        "one": "1 Minute",
+        "other": "{count} Minuten"
+      },
+      "hour": {
+        "one": "1 Stunde",
+        "other": "{count} Stunden"
+      },
+      "day": {
+        "one": "1 Tag",
+        "other": "{count} Tage"
+      }
+    }
   },
   "subscriptions": {
     "title": "Abonnierte Kalender",

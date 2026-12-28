@@ -263,7 +263,21 @@
     "before": "{length} before",
     "sameDay": "Same day at {time}",
     "dayBefore": "The day before at {time}",
-    "daysBefore": "{length} before at {time}"
+    "daysBefore": "{length} before at {time}",
+    "lengths": {
+      "minute": {
+        "one": "1 minute",
+        "other": "{count} minutes"
+      },
+      "hour": {
+        "one": "1 hour",
+        "other": "{count} hours"
+      },
+      "day": {
+        "one": "1 day",
+        "other": "{count} days"
+      }
+    }
   },
   "subscriptions": {
     "title": "Subscribed calendars",

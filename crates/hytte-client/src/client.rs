@@ -2,8 +2,11 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use futures_util::future::try_join_all;
-use hytte_api::{Language, LoginResponse, Sidebar, User};
+use futures_util::future::{BoxFuture, try_join_all};
+use hytte_api::{Language, LoginRequest, LoginResponse, Sidebar, User};
+use hytte_core::Zone;
+use jiff::{SignedDuration, Timestamp};
+use serde_json::value::RawValue;
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
@@ -11,12 +14,15 @@ use crate::api::Api;
 use crate::copy::{LocalCopy, Project};
 use crate::error::{Error, Result};
 use crate::preferences::DevicePreferences;
+use crate::reminders::DueReminder;
 use crate::server::ServerAddress;
 use crate::store::{Session, Store};
+use crate::transport::{Call, Http, Method, Transport};
 
 const USER_AGENT: &str = concat!("Hytte/", env!("CARGO_PKG_VERSION"));
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(45);
+const CATCH_UP: SignedDuration = SignedDuration::from_hours(1);
 const RETRY_AFTER: Duration = Duration::from_secs(5);
 
 pub struct Client {
@@ -56,7 +62,7 @@ impl Client {
             online: true,
         };
         Ok(Self {
-            http: http_client().map_err(Error::Offline)?,
+            http: http_client()?,
             store: Mutex::new(store),
             state: watch::Sender::new(state),
             last_sync: tokio::sync::Mutex::new(None),
@@ -74,18 +80,13 @@ impl Client {
     }
 
     #[must_use]
-    pub fn visit(&self, server: ServerAddress) -> Api {
-        Api::new(self.http.clone(), server, None)
+    pub fn api(self: &Arc<Self>) -> Api {
+        Api::new(Arc::<Self>::clone(self))
     }
 
-    pub fn api(&self) -> Result<Api> {
-        let session = self.session()?;
-        Ok(self.api_of(&session))
-    }
-
-    fn api_of(&self, session: &Session) -> Api {
+    fn connection_of(&self, session: &Session) -> Http {
         let token = Some(session.token.clone());
-        Api::new(self.http.clone(), session.server.clone(), token)
+        Http::new(self.http.clone(), session.server.clone(), token)
     }
 
     fn session(&self) -> Result<Arc<Session>> {
@@ -94,6 +95,12 @@ impl Client {
 
     fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub async fn log_in(&self, server: ServerAddress, request: &LoginRequest) -> Result<()> {
+        let visit = Http::new(self.http.clone(), server.clone(), None);
+        let answer = Api::new(Arc::new(visit)).log_in(request).await?;
+        self.start_session(server, answer).await
     }
 
     pub async fn start_session(
@@ -117,7 +124,8 @@ impl Client {
 
     pub async fn log_out(&self) -> Result<()> {
         let session = self.session()?;
-        match self.api_of(&session).log_out().await {
+        let api = Api::new(Arc::new(self.connection_of(&session)));
+        match api.log_out().await {
             Err(error) if !error.is_unauthorized() => Err(error),
             _ => self.end_session(&session),
         }
@@ -136,60 +144,47 @@ impl Client {
         Ok(())
     }
 
-    pub fn reload(&self) -> Result<()> {
-        let store = self.store();
-        let session = store.session()?;
-        let preferences = store.preferences()?;
-        let known = self.state();
-        let same_session = match (&session, &known.session) {
-            (Some(stored), Some(known)) => stored.token == known.token,
-            (None, None) => true,
-            _ => false,
-        };
-        if same_session && preferences == *known.preferences {
-            return Ok(());
-        }
-        let copy = if same_session {
-            known.copy
-        } else {
-            Arc::new(store.load()?)
-        };
-        drop(store);
-        self.state.send_modify(|state| {
-            if !same_session {
-                state.session = session.map(Arc::new);
-            }
-            state.copy = copy;
-            state.preferences = Arc::new(preferences);
-        });
-        Ok(())
-    }
-
-    pub fn change_preferences(&self, change: impl FnOnce(&mut DevicePreferences)) -> Result<()> {
-        let mut preferences = DevicePreferences::clone(&self.state().preferences);
-        change(&mut preferences);
+    pub fn save_preferences(&self, preferences: DevicePreferences) -> Result<()> {
         self.store().save_preferences(&preferences)?;
         self.state
             .send_modify(|state| state.preferences = Arc::new(preferences));
         Ok(())
     }
 
-    pub async fn change<T>(&self, request: impl Future<Output = Result<T>>) -> Result<T> {
+    pub fn take_due_reminders(&self, now: Timestamp, zone: &Zone) -> Result<Vec<DueReminder>> {
+        let earliest = now - CATCH_UP;
+        let shown_until = self.store().reminders_shown(now)?;
+        let after = shown_until.map_or(now, |shown| shown.max(earliest));
+        let State {
+            session,
+            copy,
+            preferences,
+            ..
+        } = self.state();
+        let due = session
+            .filter(|_| preferences.reminders)
+            .map(|session| copy.due_reminders(session.user.id, zone, after, now));
+        Ok(due.transpose()?.unwrap_or_default())
+    }
+
+    async fn forward(&self, call: Call) -> Result<Box<RawValue>> {
         let session = self.session()?;
-        let answer = self.checked(&session, request.await)?;
+        let writes = call.method != Method::Get;
+        let connection = self.connection_of(&session);
+        let answer = self.checked(&session, connection.send(call).await)?;
+        if !writes {
+            return Ok(answer);
+        }
         match self.sync().await {
             Ok(()) | Err(Error::Offline(_) | Error::Refused { .. }) => Ok(answer),
             Err(error) => Err(error),
         }
     }
 
-    pub async fn arrange_sidebar(&self, change: impl FnOnce(&mut Sidebar)) -> Result<()> {
+    pub async fn arrange_sidebar(self: &Arc<Self>, sidebar: Sidebar) -> Result<()> {
         let before = self.state().copy.sidebar.clone();
-        let mut sidebar = before.clone();
-        change(&mut sidebar);
         self.show_sidebar(sidebar.clone());
-        let api = self.api()?;
-        let arranged = self.change(api.arrange_sidebar(&sidebar)).await;
+        let arranged = self.api().arrange_sidebar(&sidebar).await;
         if arranged.is_err() {
             self.show_sidebar(before);
         }
@@ -232,7 +227,7 @@ impl Client {
     }
 
     async fn pull(&self, session: &Session) -> Result<()> {
-        let api = self.api_of(session);
+        let api = Api::new(Arc::new(self.connection_of(session)));
         let previous = self.state().copy;
         let (user, projects, inbox, sidebar) =
             tokio::try_join!(api.me(), api.projects(), api.inbox(), api.sidebar())?;
@@ -291,8 +286,8 @@ impl Client {
     }
 
     async fn listen(&self, session: &Session) {
-        let api = self.api_of(session);
-        let Ok(mut updates) = self.checked(session, api.live().await) else {
+        let connection = self.connection_of(session);
+        let Ok(mut updates) = self.checked(session, connection.live().await) else {
             return;
         };
         let mut unfinished = Vec::new();
@@ -307,6 +302,12 @@ impl Client {
                 }
             }
         }
+    }
+}
+
+impl Transport for Client {
+    fn send(&self, call: Call) -> BoxFuture<'_, Result<Box<RawValue>>> {
+        Box::pin(self.forward(call))
     }
 }
 

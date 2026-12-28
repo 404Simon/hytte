@@ -16,6 +16,8 @@ pub struct Zone(TimeZone);
 pub struct UnknownZone;
 
 impl Zone {
+    pub const UTC: Self = Self(TimeZone::UTC);
+
     pub(crate) fn timestamp(&self, local: DateTime) -> Result<Timestamp, jiff::Error> {
         self.0.to_timestamp(local)
     }
