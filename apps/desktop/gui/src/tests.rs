@@ -16,8 +16,8 @@ use super::*;
 use crate::pages::Page;
 use crate::state::View;
 use server::{
-    ACCOUNT, BO, CHOIR, CONCERT as CONCERT_ID, CONCERTS, CREATED, FEED, HOME, INVITE, NEWS, Server,
-    WORK,
+    ACCOUNT, ADA, BO, CHOIR, CONCERT as CONCERT_ID, CONCERTS, CREATED, FEED, GARDEN, HOME, INVITE,
+    NEWS, Server, WORK,
 };
 
 const SIZES: [(f32, f32); 4] = [MIN_SIZE, (1100.0, 700.0), SIZE, (1920.0, 1080.0)];
@@ -132,6 +132,21 @@ impl Bench {
         self.act(|s| s.go_to(Page::Settings));
         self.wait_until("loading the settings", |bench| {
             bench.shows("Holidays") && bench.shows("ada@example.com")
+        });
+    }
+
+    fn open_admin(&mut self) {
+        self.act(|s| s.go_to(Page::Admin));
+        self.wait_until("loading the admin page", |bench| {
+            [
+                "Bo",
+                "Invite link",
+                "Garden",
+                "Project owners may",
+                "How to create",
+            ]
+            .iter()
+            .all(|content| bench.shows(content))
         });
     }
 
@@ -737,5 +752,111 @@ fn subscriptions_and_google_are_accessible_and_fit() {
             bench.assert_accessible(size, &dialog);
             bench.act(|s| s.dialog = None);
         }
+    }
+}
+
+#[test]
+fn an_admin_changes_roles_but_stays_admin() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_admin();
+    bench.click(&format!("role-{BO}"));
+    bench.click("choice-1");
+    bench.wait_until("changing", |bench| !bench.server.written().is_empty());
+    let (request, change) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, format!("PATCH /users/{BO}"));
+    assert_eq!(change, json!({"role": "admin"}));
+    bench.click(&format!("role-{ADA}"));
+    bench.click("choice-0");
+    bench.wait_until("refusing", |bench| bench.shows("Hytte needs an admin."));
+}
+
+#[test]
+fn an_admin_resets_a_password() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_admin();
+    bench.click(&format!("reset-{BO}"));
+    bench.wait_until("creating a link", |bench| {
+        bench.shows("/reset-password#secret")
+    });
+    assert!(bench.shows("With this link Bo can choose"));
+}
+
+#[test]
+fn an_admin_invites_with_a_link() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_admin();
+    bench.click("invite");
+    bench.write("mira@example.org");
+    bench.click("dialog-submit");
+    bench.wait_until("refusing", |bench| {
+        bench.shows("This server sends no email.")
+    });
+    for _ in "mira@example.org".chars() {
+        bench.press(Key::Backspace);
+    }
+    bench.click("dialog-submit");
+    bench.wait_until("inviting", |bench| bench.shows("/invite#secret"));
+}
+
+#[test]
+fn an_admin_lets_owners_invite() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_admin();
+    bench.click("owners-invite");
+    bench.wait_until("saving", |bench| !bench.server.written().is_empty());
+    let (_, settings) = bench.server.written().pop().expect("a request");
+    assert_eq!(settings, json!({"ownersInviteNewPeople": true}));
+}
+
+#[test]
+fn an_admin_sets_up_google() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_admin();
+    bench.click("google-client");
+    assert!(bench.shows("/connect-google"));
+    bench.click("dialog-0");
+    bench.write("client");
+    bench.click("dialog-1");
+    bench.write("secret");
+    bench.click("dialog-submit");
+    bench.wait_until("saving", |bench| !bench.is_open("dialog"));
+    let (_, client) = bench.server.written().pop().expect("a request");
+    assert_eq!(
+        client,
+        json!({"clientId": "client", "clientSecret": "secret"})
+    );
+}
+
+#[test]
+fn an_admin_deletes_the_project_of_others() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_admin();
+    bench.click(&format!("open-shared-project-{GARDEN}"));
+    bench.wait_until("loading the members", |bench| {
+        bench.shows("mira@example.org")
+    });
+    bench.click("delete-project");
+    bench.click("confirm");
+    bench.wait_until("deleting", |bench| {
+        bench.is_open(&format!("open-shared-project-{GARDEN}"))
+    });
+    let (request, _) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, format!("DELETE /projects/{GARDEN}"));
+}
+
+#[test]
+fn the_admin_pages_are_accessible_and_fit() {
+    for size in SIZES {
+        let mut bench = Bench::new(size, true);
+        bench.open_admin();
+        bench.assert_accessible(size, "admin");
+        for dialog in ["invite", "google-client"] {
+            bench.click(dialog);
+            bench.assert_accessible(size, dialog);
+            bench.act(|s| s.dialog = None);
+        }
+        bench.click(&format!("open-shared-project-{GARDEN}"));
+        bench.wait_until("loading", |bench| bench.shows("mira@example.org"));
+        bench.assert_accessible(size, "shared project");
     }
 }

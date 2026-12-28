@@ -1,5 +1,5 @@
 use hytte_client::Theme;
-use hytte_client::types::{ChangePassword, ChangeProfile, Language, NewPassword};
+use hytte_client::types::{ChangePassword, ChangeProfile, Language, NewPassword, Role};
 use rune::{El, Tx, col, row, text};
 
 use super::{OpenPage, Page, page_link, section, soft};
@@ -33,6 +33,11 @@ pub fn load(s: &State) {
 
 pub fn columns(s: &State, p: &Palette, open: &OpenPage) -> [El; 2] {
     let texts = s.phrases.texts;
+    let is_admin = s.data.user().is_some_and(|user| user.role == Role::Admin);
+    let admin = is_admin.then(|| {
+        let link = page_link(p, Page::Admin, texts.admin.open);
+        section(p, texts.admin.title, None, link)
+    });
     let left = col()
         .children(account(s, p))
         .child(looks(s, p))
@@ -41,6 +46,7 @@ pub fn columns(s: &State, p: &Palette, open: &OpenPage) -> [El; 2] {
         .child(section(p, texts.projects.title, None, projects(s, p)))
         .child(google_accounts(s, p, open))
         .child(subscribed(s, p, open))
+        .children(admin)
         .child(section(
             p,
             texts.settings.change_password,

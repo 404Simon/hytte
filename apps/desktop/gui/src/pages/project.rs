@@ -7,7 +7,7 @@ use hytte_client::{Deleted, OccurrenceId, Project};
 use hytte_texts::fill;
 use rune::{El, Tx, col, text};
 
-use super::{OpenPage, person, section, soft};
+use super::{OpenPage, Page, person, section, soft};
 use crate::action::Area;
 use crate::calendar_dialog::{CalendarDialog, toggle_in};
 use crate::confirm::Confirm;
@@ -27,21 +27,25 @@ pub fn load(s: &State, id: ProjectId) {
         return;
     };
     if !project.is_personal() {
-        s.fetch(
-            async move |daemon| daemon.api().members(id).await,
-            |remote, members| remote.members = members,
-        );
-        if project.is_owner() {
-            s.fetch(
-                async move |daemon| daemon.api().project_invites(id).await,
-                |remote, invites| remote.invites = invites,
-            );
-        }
+        load_people(s, id, project.is_owner());
     }
     if project.is_managed() {
         s.fetch(
             async move |daemon| daemon.api().trash(id).await,
             |remote, trash| remote.trash = Some(trash),
+        );
+    }
+}
+
+pub fn load_people(s: &State, id: ProjectId, manages: bool) {
+    s.fetch(
+        async move |daemon| daemon.api().members(id).await,
+        |remote, members| remote.members = members,
+    );
+    if manages {
+        s.fetch(
+            async move |daemon| daemon.api().project_invites(id).await,
+            |remote, invites| remote.invites = invites,
         );
     }
 }
@@ -120,7 +124,7 @@ fn visibility(s: &State, p: &Palette, id: ProjectId) -> El {
     section(p, texts.projects.only_for_you, None, toggle)
 }
 
-fn manage(s: &State, p: &Palette, open: &OpenPage, id: ProjectId, name: &str) -> El {
+pub fn manage(s: &State, p: &Palette, open: &OpenPage, id: ProjectId, name: &str) -> El {
     let texts = s.phrases.texts;
     let rename = form::view(
         p,
@@ -147,7 +151,7 @@ fn manage(s: &State, p: &Palette, open: &OpenPage, id: ProjectId, name: &str) ->
                     Area::Dialog,
                     &[],
                     async move |daemon| daemon.api().delete_project(id).await,
-                    |_, (), _| {},
+                    move |s, (), _| s.leave(Page::SharedProject(id)),
                 );
             };
             s.dialog = Some(Confirm::open(title, texts.delete_text, texts.delete, run));
@@ -174,7 +178,7 @@ fn rename(s: &mut State, id: ProjectId) {
     );
 }
 
-fn members(
+pub fn members(
     s: &State,
     p: &Palette,
     open: &OpenPage,

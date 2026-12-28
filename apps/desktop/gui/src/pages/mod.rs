@@ -1,14 +1,17 @@
+mod admin;
 mod inbox;
 mod project;
 mod settings;
+
+pub use admin::google_client;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use hytte_client::Result;
 use hytte_client::types::{
-    AccountId, GoogleCalendar, GoogleOverview, Member, NewsId, ProjectId, ProjectInvite,
-    Subscription, Trash,
+    AccountId, GoogleCalendar, GoogleOverview, Invite, Member, NewsId, ProjectId, ProjectInvite,
+    Settings, SharedProject, ShownClient, Subscription, Trash, User,
 };
 use hytte_desktop_core::Daemon;
 use rune::{El, ScrollSpec, col, row, text};
@@ -28,9 +31,11 @@ const TWO_COLUMNS_FROM: f32 = 760.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
+    Admin,
     Inbox,
     Settings,
     Project(ProjectId),
+    SharedProject(ProjectId),
 }
 
 impl Page {
@@ -38,20 +43,30 @@ impl Page {
 
     pub fn key(self) -> String {
         match self {
+            Self::Admin => "admin".to_owned(),
             Self::Inbox => "inbox".to_owned(),
             Self::Settings => "settings".to_owned(),
             Self::Project(id) => format!("project-{id}"),
+            Self::SharedProject(id) => format!("shared-project-{id}"),
         }
     }
 
     pub fn title(self, s: &State) -> &str {
         let texts = s.phrases.texts;
         match self {
+            Self::Admin => texts.admin.title,
             Self::Inbox => texts.inbox.title,
             Self::Settings => texts.settings.title,
             Self::Project(id) => {
                 let project = s.data.copy.project(id);
                 project.map_or("", |project| s.phrases.project_name(project))
+            }
+            Self::SharedProject(id) => {
+                let pages = s.pages.iter().rev();
+                let mut projects =
+                    pages.flat_map(|open| open.remote.shared_projects.iter().flatten());
+                let project = projects.find(|project| project.id == id);
+                project.map_or("", |project| &project.name)
             }
         }
     }
@@ -70,6 +85,11 @@ pub struct Remote {
     members: Vec<Member>,
     invites: Vec<ProjectInvite>,
     trash: Option<Trash>,
+    people: Vec<User>,
+    open_invites: Vec<Invite>,
+    settings: Option<Settings>,
+    shared_projects: Option<Vec<SharedProject>>,
+    google_client: Option<ShownClient>,
     pub subscriptions: Vec<Subscription>,
     pub google: Option<GoogleOverview>,
     pub google_calendars: Option<(AccountId, Vec<GoogleCalendar>)>,
@@ -78,9 +98,9 @@ pub struct Remote {
 impl OpenPage {
     pub fn new(s: &State, page: Page) -> Self {
         let form = match page {
-            Page::Inbox => Form::default(),
+            Page::Admin | Page::Inbox => Form::default(),
             Page::Settings => Form::new(["", ""]),
-            Page::Project(_) => Form::new([page.title(s)]),
+            Page::Project(_) | Page::SharedProject(_) => Form::new([page.title(s)]),
         };
         let news = s.data.copy.inbox.news.iter();
         Self {
@@ -100,9 +120,11 @@ impl State {
         };
         open.error = None;
         match open.page {
+            Page::Admin => admin::load(self),
             Page::Inbox => inbox::mark_read(self),
             Page::Settings => settings::load(self),
             Page::Project(id) => project::load(self, id),
+            Page::SharedProject(id) => admin::load_project(self, id),
         }
     }
 
@@ -128,6 +150,12 @@ impl State {
         });
     }
 
+    fn leave(&mut self, page: Page) {
+        if self.pages.pop_if(|open| open.page == page).is_some() {
+            self.load_page();
+        }
+    }
+
     pub fn page_back(&mut self) {
         self.pages.pop();
         self.load_page();
@@ -143,9 +171,11 @@ pub fn view(scene: &Scene, open: &OpenPage, width: f32, height: f32) -> El {
     let texts = s.phrases.texts;
     let title = open.page.title(s);
     let columns = match open.page {
+        Page::Admin => admin::columns(s, p, open),
         Page::Inbox => inbox::columns(s, p, open),
         Page::Settings => settings::columns(s, p, open),
         Page::Project(id) => project::columns(s, p, open, id),
+        Page::SharedProject(id) => admin::project_columns(s, p, open, id),
     };
     let inner = (width - MARGIN * 2.0).min(WIDEST);
     let is_wide = inner >= TWO_COLUMNS_FROM;
@@ -229,7 +259,7 @@ fn person(p: &Palette, name: &str, detail: &str, actions: Vec<El>) -> El {
                 .child(line(name, theme::BODY_BOLD, p.ink))
                 .child(line(detail, theme::SMALL, p.soft)),
         )
-        .children(actions)
+        .child(row().gap(8.0).items_center().children(actions))
 }
 
 fn page_link(p: &Palette, page: Page, label: &str) -> El {

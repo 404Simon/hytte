@@ -19,6 +19,7 @@ pub const CONCERT: &str = "01a2bd49-0000-7000-8000-000000000201";
 pub const CREATED: &str = "01a2bd49-0000-7000-8000-000000000012";
 pub const CONCERTS: &str = "01a2bd49-0000-7000-8000-000000000011";
 pub const FEED: &str = "01a2bd49-0000-7000-8000-000000000401";
+pub const GARDEN: &str = "01a2bd49-0000-7000-8000-000000000404";
 pub const ACCOUNT: &str = "01a2bd49-0000-7000-8000-000000000402";
 const GOOGLE_FEED: &str = "01a2bd49-0000-7000-8000-000000000403";
 const PERSONAL: &str = "01a2bd49-0000-7000-8000-000000000020";
@@ -118,6 +119,12 @@ impl Content {
             .any(|path| route.1.starts_with(path))
         {
             return connected(route, body);
+        }
+        if ["/users", "/invites", "/admin"]
+            .iter()
+            .any(|path| route.1.starts_with(path))
+        {
+            return administered(route, body);
         }
         let answer = match route {
             ("POST", "/auth/login") if body["password"] != PASSWORD => return (401, Value::Null),
@@ -326,6 +333,30 @@ fn connected(route: (&str, &str), body: &Value) -> (u16, Value) {
             return (422, Value::Null);
         }
         ("POST" | "PUT" | "DELETE", _) => Value::Null,
+        _ => return (404, Value::Null),
+    };
+    (200, answer)
+}
+
+fn administered(route: (&str, &str), body: &Value) -> (u16, Value) {
+    let answer = match route {
+        ("GET", "/users") => json!([
+            {"id": ADA, "name": "Ada", "email": "ada@example.org", "language": "en", "role": "admin"},
+            {"id": BO, "name": "Bo", "email": "bo@example.org", "language": "de", "role": "member"},
+        ]),
+        ("POST", path) if path.ends_with("/password-reset") => {
+            json!({"token": "secret", "expiresAt": 1_767_000_000})
+        }
+        ("PATCH" | "DELETE", path) if path.ends_with(ADA) => return (409, Value::Null),
+        ("GET", "/invites") => json!([{"id": INVITE, "expiresAt": 1_767_000_000}]),
+        ("POST", "/invites") if !body["email"].is_null() => return (501, Value::Null),
+        ("POST", "/invites") => {
+            json!({"id": INVITE, "token": "secret", "expiresAt": 1_767_000_000})
+        }
+        ("GET", "/admin/settings") => json!({"ownersInviteNewPeople": false}),
+        ("GET", "/admin/projects") => json!([{"id": GARDEN, "name": "Garden"}]),
+        ("GET", "/admin/google") => json!({}),
+        ("PUT" | "PATCH" | "DELETE", _) => Value::Null,
         _ => return (404, Value::Null),
     };
     (200, answer)

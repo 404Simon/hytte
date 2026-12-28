@@ -58,9 +58,9 @@ pub fn small_button(p: &Palette, key: &str, label: &str) -> El {
 }
 
 pub fn text_link(p: &Palette, key: &str, label: &str) -> El {
-    pressable(el().key(key), "link", label)
+    pressable(col().key(key), "link", label)
         .min_h(28.0)
-        .center()
+        .justify_center()
         .child(
             text(label)
                 .font(theme::SMALL_STRONG)

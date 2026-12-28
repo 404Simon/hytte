@@ -85,7 +85,9 @@ pub enum Dialog {
     Calendar(Box<CalendarDialog>),
     Confirm(Confirm),
     Google(AccountId),
+    GoogleClient(Form),
     Invite(Invite),
+    InvitePerson(Form),
     NewProject(Form),
     NewSubscription(NewSubscription),
     Reminders(EventReminders),
@@ -103,7 +105,9 @@ impl Dialog {
             Self::Calendar(open) => Some(&mut open.form.action),
             Self::Confirm(confirm) => Some(&mut confirm.action),
             Self::Invite(invite) => Some(&mut invite.form.action),
-            Self::NewProject(form) => Some(&mut form.action),
+            Self::GoogleClient(form) | Self::InvitePerson(form) | Self::NewProject(form) => {
+                Some(&mut form.action)
+            }
             Self::NewSubscription(open) => Some(&mut open.form.action),
             Self::Reminders(open) => Some(&mut open.action),
             Self::Subscription(open) => Some(&mut open.form.action),
@@ -114,7 +118,9 @@ impl Dialog {
         match self {
             Self::Calendar(open) => Some(&mut open.form),
             Self::Invite(invite) => Some(&mut invite.form),
-            Self::NewProject(form) => Some(form),
+            Self::GoogleClient(form) | Self::InvitePerson(form) | Self::NewProject(form) => {
+                Some(form)
+            }
             Self::NewSubscription(open) => Some(&mut open.form),
             Self::Subscription(open) => Some(&mut open.form),
             _ => None,
@@ -227,7 +233,7 @@ impl State {
         let copy = &self.data.copy;
         self.pages.retain(|open| match open.page {
             Page::Project(id) => copy.project(id).is_some(),
-            Page::Inbox | Page::Settings => true,
+            Page::Admin | Page::Inbox | Page::Settings | Page::SharedProject(_) => true,
         });
         self.opened = self
             .open_id

@@ -15,6 +15,7 @@ mod form;
 mod google;
 mod icons;
 mod invite;
+mod invite_person;
 mod keys;
 mod landscape;
 mod link;
