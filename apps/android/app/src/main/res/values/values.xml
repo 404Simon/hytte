@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">Hytte</string>
+    <color name="launcher_background">#C8321E</color>
+</resources>

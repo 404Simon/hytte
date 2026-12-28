@@ -1538,6 +1538,8 @@ dependencies = [
  "hytte-client",
  "hytte-texts",
  "jiff",
+ "jni",
+ "rustls-platform-verifier",
  "tempfile",
  "thiserror",
  "tokio",
