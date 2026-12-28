@@ -3,8 +3,8 @@ use std::hash::Hash;
 use std::sync::Arc;
 
 use hytte_api::{
-    Access, Calendar, Inbox, ProjectChanges, ProjectId, ProjectKind, ProjectRole, Sidebar,
-    SyncedEvent,
+    Access, Calendar, CalendarId, Inbox, ProjectChanges, ProjectId, ProjectKind, ProjectRole,
+    Sidebar, SyncedEvent,
 };
 use hytte_core::{Date, Exception};
 use serde::{Deserialize, Serialize};
@@ -86,6 +86,33 @@ impl LocalCopy {
     }
 
     #[must_use]
+    pub fn with_project_at(&self, project: ProjectId, position: usize) -> Sidebar {
+        let projects = self.listed_projects();
+        let listed = projects.iter().map(|project| project.id());
+        Sidebar {
+            project_order: with_item_at(&self.sidebar.project_order, listed, project, position),
+            ..self.sidebar.clone()
+        }
+    }
+
+    #[must_use]
+    pub fn with_calendar_at(
+        &self,
+        project: ProjectId,
+        calendar: CalendarId,
+        position: usize,
+    ) -> Sidebar {
+        let projects = self.listed_projects();
+        let project = projects.iter().filter(|listed| listed.id() == project);
+        let calendars = project.flat_map(|project| &project.calendars);
+        let listed = calendars.map(|calendar| calendar.id);
+        Sidebar {
+            calendar_order: with_item_at(&self.sidebar.calendar_order, listed, calendar, position),
+            ..self.sidebar.clone()
+        }
+    }
+
+    #[must_use]
     pub fn editable_projects(&self) -> Vec<Arc<Project>> {
         self.sorted_projects()
             .iter()
@@ -137,6 +164,20 @@ impl LocalCopy {
         });
         projects
     }
+}
+
+fn with_item_at<Id: Copy + PartialEq>(
+    order: &[Id],
+    listed: impl Iterator<Item = Id>,
+    item: Id,
+    position: usize,
+) -> Vec<Id> {
+    let mut moved: Vec<_> = listed.filter(|id| *id != item).collect();
+    moved.insert(position.min(moved.len()), item);
+    let others = order.iter().filter(|id| !moved.contains(id)).copied();
+    let others: Vec<_> = others.collect();
+    moved.extend(others);
+    moved
 }
 
 fn position_in<Id: PartialEq>(order: &[Id], id: &Id) -> usize {

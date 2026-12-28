@@ -39,6 +39,7 @@ icons! {
     EyeOff => LuEyeOff,
     Filter => LuListFilter,
     Free => LuCircleDashed,
+    Grip => LuGripVertical,
     Inbox => LuInbox,
     Link => LuExternalLink,
     Lock => LuLock,
