@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.1.0](https://github.com/404Simon/hytte/compare/v1.0.0...v1.1.0) (2026-12-28)
+
+
+### Features
+
+* **android:** add an agenda widget ([36812d3](https://github.com/404Simon/hytte/commit/36812d3b657d2eafa5948b93100f974f480f02b0))
+* **android:** add the admin page ([e825ae5](https://github.com/404Simon/hytte/commit/e825ae50452d3f39c8d7b4de7bf5fd065f6726a9))
+* **android:** add the app with login and views ([e9eb9d3](https://github.com/404Simon/hytte/commit/e9eb9d391b599da478412c3a0c9d738fc031ccc4))
+* **android:** add the inbox and settings ([2bda7e2](https://github.com/404Simon/hytte/commit/2bda7e2d73a05ce117e1410e7ba406e9dd5672ac))
+* **android:** add the Kotlin bridge ([49619d1](https://github.com/404Simon/hytte/commit/49619d1a366e208331dfac4ca1598edce5dc2292))
+* **android:** connect Google accounts ([a6137ac](https://github.com/404Simon/hytte/commit/a6137ac7a74dc101161459dc086f66a066bd76c4))
+* **android:** create, change and delete events ([1cb476f](https://github.com/404Simon/hytte/commit/1cb476f18c86fef1badce6acbe085fcb66c65cc5))
+* **android:** manage calendars ([22a6f76](https://github.com/404Simon/hytte/commit/22a6f7686fe17e8be28e550a92bbb8703be1c762))
+* **android:** manage projects and people ([373d39e](https://github.com/404Simon/hytte/commit/373d39eef2ce8223e8c52c106d9a678b0fcd7cf7))
+* **android:** remind of events ([93652b4](https://github.com/404Simon/hytte/commit/93652b463992bf09ca9402599ab06145a449c1c7))
+* **android:** search events ([5f95bf6](https://github.com/404Simon/hytte/commit/5f95bf6d9a4bc2d220cb7a5d1a3db8bedea9022b))
+* **android:** subscribe to calendars ([568f46b](https://github.com/404Simon/hytte/commit/568f46bf03520ff99bac854548bcf766358acea1))
+* ask about project invites on opening ([8efff06](https://github.com/404Simon/hytte/commit/8efff068e60012aba67e3ea93b140dbf3538009c))
+* **cli:** add the hytte command and daemon ([b93c82b](https://github.com/404Simon/hytte/commit/b93c82b3e69444d23e21d95cbbf3d6f2299a942a))
+* **client:** add a shared Rust client ([ab54a87](https://github.com/404Simon/hytte/commit/ab54a870f8b074addf2b5694b9b4cfa30847efd9))
+* **desktop:** add deb and rpm packages ([67fe895](https://github.com/404Simon/hytte/commit/67fe895506a888649be9a81535aa72c176639c1a))
+* **desktop:** add subscriptions and Google ([ac99003](https://github.com/404Simon/hytte/commit/ac99003a66f983afde4e36c6b366c34a7b6d3e72))
+* **desktop:** add the admin pages ([2c03a58](https://github.com/404Simon/hytte/commit/2c03a5886f999ab593f280f858596d2fffd12fd6))
+* **desktop:** add the inbox and settings ([64a53c0](https://github.com/404Simon/hytte/commit/64a53c0d5a2eecf03ef9c5a5ad17208a15ad1264))
+* **desktop:** add the window ([0c6b5b7](https://github.com/404Simon/hytte/commit/0c6b5b7ea432d20442d02fe6c2f30a0ba9ee2eeb))
+* **desktop:** create and edit events ([87cdbd0](https://github.com/404Simon/hytte/commit/87cdbd022a92e5d5c64e680510c3d768aa6c6d8b))
+* **desktop:** link to the password reset ([aa8dc41](https://github.com/404Simon/hytte/commit/aa8dc41e2b8208f2517e01b2f562b5ac3ab249b4))
+* **desktop:** manage projects and calendars ([f39296e](https://github.com/404Simon/hytte/commit/f39296e27440267ba4f43dbcfc635ed3906adf39))
+* **desktop:** open events from reminders ([2f9321e](https://github.com/404Simon/hytte/commit/2f9321edca901aa325ea58f2bf015d33b0bccc75))
+* **desktop:** package it with Nix ([e76c7e0](https://github.com/404Simon/hytte/commit/e76c7e081fb9f77ed8c3fd4333cb7fd82f9d46a0))
+* **desktop:** search events ([8ccf1fc](https://github.com/404Simon/hytte/commit/8ccf1fcc08c52de896e06de1bde22eb131968428))
+* **desktop:** sort the sidebar ([88dc879](https://github.com/404Simon/hytte/commit/88dc8796865f2b2eeb4cb1d9fd912c1533195005))
+* **server:** lead Google logins back to the app ([0f2fa07](https://github.com/404Simon/hytte/commit/0f2fa07b7d9439245ccbbf04a679be24798ee0d8))
+
+
+### Bug Fixes
+
+* **desktop:** click only the topmost dialog ([60335d7](https://github.com/404Simon/hytte/commit/60335d73c894b00de992ddecb5f2c9dc3e4eae1a))
+* **desktop:** retry the font download ([3e696a2](https://github.com/404Simon/hytte/commit/3e696a2697a71294f5ecee89963c0be7ffd669ea))
+* **server:** share all event details with members ([b271806](https://github.com/404Simon/hytte/commit/b271806767b1350e0efc9f811a822163a48618bd))
+
+
+### Performance Improvements
+
+* **android:** keep work off the main thread ([d734e52](https://github.com/404Simon/hytte/commit/d734e527ad45d55b0acabd31087b79838ae8a5e2))
+* **android:** shrink the app ([d4a6519](https://github.com/404Simon/hytte/commit/d4a65196ab16d0a6e06d2ecc67392530fb471508))
+* **texts:** name days and months without chrono ([bf2e5d6](https://github.com/404Simon/hytte/commit/bf2e5d693bc07740cd93b706b9ff52fb353aee0d))
+
 ## 1.0.0 (2026-12-28)
 
 
