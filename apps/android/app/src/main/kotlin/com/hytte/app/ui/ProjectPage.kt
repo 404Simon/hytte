@@ -21,6 +21,7 @@ fun ProjectPage(id: ProjectId, frame: PageFrame) {
         frame,
         left = {
             if (project != null) {
+                Calendars(project)
                 Visibility(project)
                 if (project.isOwner && !project.isPersonal) Manage(project, frame.back)
             }

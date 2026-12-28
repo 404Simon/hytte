@@ -3,7 +3,7 @@ use std::sync::Arc;
 use hytte_client::core::{SeenOccurrence, place_in_columns, place_in_lanes};
 use hytte_client::types::{
     Access, Answer, Attachment, Calendar, CalendarId, Call, Color, EventId, Extras, Language,
-    Member, ProjectId, ProjectRole, User, UserId,
+    Member, Preferences, ProjectId, ProjectRole, User, UserId,
 };
 use hytte_client::{LocalCopy, Occurrence, OccurrenceId, Project, Scope, State, Theme};
 use hytte_texts::{Person, Phrases};
@@ -38,6 +38,8 @@ pub struct CalendarView {
     pub id: CalendarId,
     pub name: String,
     pub color: Color,
+    pub shared_color: Color,
+    pub preferences: Preferences,
     pub is_listed: bool,
     pub takes_events: bool,
     pub access: Option<Access>,
@@ -159,6 +161,8 @@ pub fn projects(projects: &[Arc<Project>], copy: &LocalCopy, phrases: Phrases) -
             id: calendar.id,
             name: calendar.name.to_string(),
             color: shown_color(calendar),
+            shared_color: calendar.color.clone(),
+            preferences: calendar.preferences.clone(),
             is_listed: !sidebar.hidden_calendars.contains(&calendar.id),
             takes_events: project.takes_events(calendar),
             access: calendar.subscription.as_ref().map(|link| link.access),

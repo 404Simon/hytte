@@ -1,5 +1,6 @@
 mod api;
 mod client;
+mod colors;
 mod copy;
 mod destination;
 mod draft;
@@ -17,6 +18,7 @@ mod zone;
 
 pub use api::Api;
 pub use client::{Client, State};
+pub use colors::{offered_colors, usual_color};
 pub use copy::{Event, LocalCopy, Project};
 pub use destination::{Destination, SCHEME};
 pub use draft::{Draft, USUAL_RULES, next_hour};

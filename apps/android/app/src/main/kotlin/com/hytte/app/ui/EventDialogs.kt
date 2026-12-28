@@ -1,8 +1,5 @@
 package com.hytte.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,15 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import com.hytte.app.R
 import com.hytte.app.client.EventView
 import com.hytte.app.client.Hytte
 import com.hytte.app.client.Scope
 import com.hytte.app.client.TitleReader
-import com.hytte.app.client.offeredReminders
-import com.hytte.app.client.reminderText
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -100,29 +93,14 @@ private fun DeleteSheet(state: CalendarState, event: EventView, close: () -> Uni
 
 @Composable
 private fun ReminderSheet(event: EventView, close: () -> Unit) {
-    val language = LocalCopy.current.overview.language
     val submission = rememberSubmission()
     val (minutes, isAllDay, isOwn) = event.reminders
-    val offered = remember { (offeredReminders(isAllDay) + minutes).toSortedSet() }
     var picked by remember { mutableStateOf(minutes.toSet()) }
 
     fun save(minutes: List<Int>?) = submission.run(work = { setReminders(event.event, minutes) }) { close() }
 
     Sheet(stringResource(R.string.reminders_title), close) {
-        Labelled(stringResource(R.string.reminders_when)) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                offered.forEach { minutes ->
-                    val isPicked = minutes in picked
-                    val pick = Modifier.toggleable(isPicked, role = Role.Checkbox) {
-                        picked = if (it) picked + minutes else picked - minutes
-                    }
-                    Chip(reminderText(minutes, isAllDay, language), isPicked, pick)
-                }
-            }
-        }
+        ReminderChips(stringResource(R.string.reminders_when), minutes, isAllDay, picked) { picked = it }
         Problem(submission.problem)
         PrimaryButton(stringResource(R.string.common_save), busy = submission.isBusy) { save(picked.sorted()) }
         if (isOwn) {

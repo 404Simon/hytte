@@ -1,3 +1,4 @@
+mod calendars;
 #[cfg(target_os = "android")]
 mod certificates;
 mod editing;

@@ -22,7 +22,7 @@ pub struct TrashView {
 }
 
 impl Hytte {
-    async fn arrange_sidebar(&self, change: impl FnOnce(&mut Sidebar)) -> Result<()> {
+    pub(crate) async fn arrange_sidebar(&self, change: impl FnOnce(&mut Sidebar)) -> Result<()> {
         let mut sidebar = self.client.state().copy.sidebar.clone();
         change(&mut sidebar);
         let arranged = self.client.arrange_sidebar(sidebar).await;
@@ -113,7 +113,7 @@ impl Hytte {
     }
 }
 
-fn list<Id: PartialEq>(hidden: &mut Vec<Id>, id: Id, is_listed: bool) {
+pub fn list<Id: PartialEq>(hidden: &mut Vec<Id>, id: Id, is_listed: bool) {
     hidden.retain(|other| *other != id);
     if !is_listed {
         hidden.push(id);
