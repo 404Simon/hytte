@@ -6,7 +6,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use hytte_client::Result;
-use hytte_client::types::{Member, NewsId, ProjectId, ProjectInvite, Trash};
+use hytte_client::types::{
+    AccountId, GoogleCalendar, GoogleOverview, Member, NewsId, ProjectId, ProjectInvite,
+    Subscription, Trash,
+};
 use hytte_desktop_core::Daemon;
 use rune::{El, ScrollSpec, col, row, text};
 
@@ -57,7 +60,7 @@ impl Page {
 pub struct OpenPage {
     pub page: Page,
     pub form: Form,
-    remote: Remote,
+    pub remote: Remote,
     error: Option<String>,
     read_before: HashSet<NewsId>,
 }
@@ -67,6 +70,9 @@ pub struct Remote {
     members: Vec<Member>,
     invites: Vec<ProjectInvite>,
     trash: Option<Trash>,
+    pub subscriptions: Vec<Subscription>,
+    pub google: Option<GoogleOverview>,
+    pub google_calendars: Option<(AccountId, Vec<GoogleCalendar>)>,
 }
 
 impl OpenPage {
@@ -95,7 +101,7 @@ impl State {
         open.error = None;
         match open.page {
             Page::Inbox => inbox::mark_read(self),
-            Page::Settings => {}
+            Page::Settings => settings::load(self),
             Page::Project(id) => project::load(self, id),
         }
     }
@@ -205,7 +211,7 @@ fn section(p: &Palette, title: &str, action: Option<El>, content: El) -> El {
         .child(content)
 }
 
-fn soft(p: &Palette, content: &str) -> El {
+pub fn soft(p: &Palette, content: &str) -> El {
     text(content).font(theme::BODY).color(p.soft).wrap()
 }
 
@@ -227,7 +233,13 @@ fn person(p: &Palette, name: &str, detail: &str, actions: Vec<El>) -> El {
 }
 
 fn page_link(p: &Palette, page: Page, label: &str) -> El {
-    pressable(row().key(format!("open-{}", page.key())), "link", label)
+    let key = format!("open-{}", page.key());
+    link_row(p, &key, label, None).on_press(move |s: &mut State| s.go_to(page))
+}
+
+pub fn link_row(p: &Palette, key: &str, label: &str, warning: Option<&str>) -> El {
+    let warning = warning.map(|warning| text(warning).font(theme::SMALL).color(p.danger));
+    pressable(row().key(key), "link", label)
         .w_full()
         .h(LARGE_CONTROL)
         .px(16.0)
@@ -244,6 +256,6 @@ fn page_link(p: &Palette, page: Page, label: &str) -> El {
                 .grow(1.0)
                 .w(0.0),
         )
+        .children(warning)
         .child(Icon::ChevronRight.draw(SMALL_ICON).color(p.soft))
-        .on_press(move |s: &mut State| s.go_to(page))
 }

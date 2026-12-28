@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use hytte_client::core::{Date, Range, Zone};
-use hytte_client::types::{Member, ProjectId, Sidebar};
+use hytte_client::types::{AccountId, Member, ProjectId, Sidebar};
 use hytte_client::{
     self as client, Deleted, DevicePreferences, Error, LocalCopy, Occurrence, OccurrenceId, Scope,
     Search, own_zone,
@@ -28,6 +28,7 @@ use crate::popup::Popup;
 use crate::reminders::EventReminders;
 use crate::search::{Context, SearchPanel};
 use crate::shared_link::SharedLink;
+use crate::subscriptions::{NewSubscription, OpenSubscription};
 
 const TOAST_SECONDS: f64 = 6.0;
 const SECONDS_PER_MINUTE: i8 = 60;
@@ -83,24 +84,29 @@ pub enum Dialog {
     Delete(Deletion),
     Calendar(Box<CalendarDialog>),
     Confirm(Confirm),
+    Google(AccountId),
     Invite(Invite),
     NewProject(Form),
+    NewSubscription(NewSubscription),
     Reminders(EventReminders),
     Search(Box<SearchPanel>),
     SharedLink(SharedLink),
+    Subscription(OpenSubscription),
 }
 
 impl Dialog {
     pub const fn action(&mut self) -> Option<&mut Action> {
         match self {
-            Self::Day(_) | Self::Search(_) | Self::SharedLink(_) => None,
+            Self::Day(_) | Self::Google(_) | Self::Search(_) | Self::SharedLink(_) => None,
             Self::Editor(editor) => Some(&mut editor.action),
             Self::Delete(deletion) => Some(&mut deletion.action),
             Self::Calendar(open) => Some(&mut open.form.action),
             Self::Confirm(confirm) => Some(&mut confirm.action),
             Self::Invite(invite) => Some(&mut invite.form.action),
             Self::NewProject(form) => Some(&mut form.action),
+            Self::NewSubscription(open) => Some(&mut open.form.action),
             Self::Reminders(open) => Some(&mut open.action),
+            Self::Subscription(open) => Some(&mut open.form.action),
         }
     }
 
@@ -109,6 +115,8 @@ impl Dialog {
             Self::Calendar(open) => Some(&mut open.form),
             Self::Invite(invite) => Some(&mut invite.form),
             Self::NewProject(form) => Some(form),
+            Self::NewSubscription(open) => Some(&mut open.form),
+            Self::Subscription(open) => Some(&mut open.form),
             _ => None,
         }
     }
@@ -292,6 +300,11 @@ impl State {
         self.load_page();
     }
 
+    pub fn leave_for_settings(&mut self) {
+        self.dialog = None;
+        self.go_to(Page::Settings);
+    }
+
     pub fn close_event(&mut self) {
         self.open_id = None;
         self.opened = None;
@@ -376,16 +389,36 @@ impl State {
     ) where
         Work: Future<Output = client::Result<()>> + Send + 'static,
     {
+        self.run_once_then(key, messages, work, |_, (), _| {});
+    }
+
+    pub fn run_once_then<T, Work>(
+        &mut self,
+        key: &str,
+        messages: &[(u16, &'static str)],
+        work: impl FnOnce(Arc<Daemon>) -> Work,
+        done: impl FnOnce(&mut Self, T, &mut Tx) + Send + 'static,
+    ) where
+        T: Send + 'static,
+        Work: Future<Output = client::Result<T>> + Send + 'static,
+    {
         if !self.running.insert(key.to_owned()) {
             return;
         }
         let (key, messages) = (key.to_owned(), messages.to_vec());
         self.link.run(work, move |s, result, tx| {
             s.running.remove(&key);
-            if let Err(error) = result {
-                s.report(&error, &messages, tx);
+            match result {
+                Ok(value) => done(s, value, tx),
+                Err(error) => s.report(&error, &messages, tx),
             }
         });
+    }
+
+    pub fn open_link(&mut self, url: &str, tx: &mut Tx) {
+        if tx.open_url(url).is_err() {
+            self.toast(self.phrases.texts.errors.unexpected.to_owned(), tx);
+        }
     }
 
     pub fn arrange_sidebar(&mut self, change: impl FnOnce(&mut Sidebar)) {

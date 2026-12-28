@@ -5,13 +5,31 @@ use rune::{El, Tx, col, row, text};
 use super::{OpenPage, Page, page_link, section, soft};
 use crate::action::Area;
 use crate::form::{self, Input, Kind};
-use crate::new_project;
-use crate::state::State;
+use crate::icons::Icon;
+use crate::state::{Dialog, State};
 use crate::theme::{self, Palette};
-use crate::widgets::{Look, button, choice, enabled, labelled, toggle};
+use crate::widgets::{Look, button, choice, enabled, labelled, round_button, toggle};
+use crate::{google, new_project, subscriptions};
 
 const FORBIDDEN: u16 = 403;
 const LANGUAGES: [(Language, &str); 2] = [(Language::De, "Deutsch"), (Language::En, "English")];
+
+pub fn load(s: &State) {
+    s.fetch(
+        async |daemon| daemon.api().subscriptions().await,
+        |remote, subscriptions| remote.subscriptions = subscriptions,
+    );
+    s.fetch(
+        async |daemon| daemon.api().google().await,
+        |remote, google| remote.google = Some(google),
+    );
+    if let Some(Dialog::Google(id)) = s.dialog {
+        s.fetch(
+            async move |daemon| daemon.api().google_calendars(id).await,
+            move |remote, calendars| remote.google_calendars = Some((id, calendars)),
+        );
+    }
+}
 
 pub fn columns(s: &State, p: &Palette, open: &OpenPage) -> [El; 2] {
     let texts = s.phrases.texts;
@@ -21,6 +39,8 @@ pub fn columns(s: &State, p: &Palette, open: &OpenPage) -> [El; 2] {
         .child(section(p, texts.reminders.title, None, reminders(s, p)));
     let right = col()
         .child(section(p, texts.projects.title, None, projects(s, p)))
+        .child(google_accounts(s, p, open))
+        .child(subscribed(s, p, open))
         .child(section(
             p,
             texts.settings.change_password,
@@ -103,6 +123,24 @@ fn reminders(s: &State, p: &Palette) -> El {
     let switch = toggle(p, "reminders", texts.on_this_device, is_on)
         .on_press(move |s: &mut State| s.change_preferences(|device| device.reminders = !is_on));
     col().w_full().child(switch).child(soft(p, texts.r#where))
+}
+
+fn google_accounts(s: &State, p: &Palette, open: &OpenPage) -> El {
+    let texts = &s.phrases.texts.google;
+    let google = open.remote.google.as_ref();
+    let connect = google.is_some_and(|google| google.configured).then(|| {
+        let connect = round_button(p, google::LOGIN, Icon::Plus, texts.connect, p.hover);
+        enabled(connect, !s.is_running(google::LOGIN)).on_press(google::log_in)
+    });
+    section(p, texts.title, connect, google::accounts(s, p, google))
+}
+
+fn subscribed(s: &State, p: &Palette, open: &OpenPage) -> El {
+    let texts = &s.phrases.texts.subscriptions;
+    let create = round_button(p, "subscribe", Icon::Plus, texts.create, p.hover)
+        .on_press(subscriptions::subscribe);
+    let list = subscriptions::list(s, p, &open.remote.subscriptions);
+    section(p, texts.title, Some(create), list)
 }
 
 fn projects(s: &State, p: &Palette) -> El {

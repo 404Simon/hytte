@@ -16,7 +16,8 @@ use super::*;
 use crate::pages::Page;
 use crate::state::View;
 use server::{
-    BO, CHOIR, CONCERT as CONCERT_ID, CONCERTS, CREATED, HOME, INVITE, NEWS, Server, WORK,
+    ACCOUNT, BO, CHOIR, CONCERT as CONCERT_ID, CONCERTS, CREATED, FEED, HOME, INVITE, NEWS, Server,
+    WORK,
 };
 
 const SIZES: [(f32, f32); 4] = [MIN_SIZE, (1100.0, 700.0), SIZE, (1920.0, 1080.0)];
@@ -125,6 +126,18 @@ impl Bench {
         self.wait_until("loading the project", |bench| {
             bench.shows("mira@example.org") && bench.shows("Old rehearsal") && bench.shows("Bo")
         });
+    }
+
+    fn open_settings(&mut self) {
+        self.act(|s| s.go_to(Page::Settings));
+        self.wait_until("loading the settings", |bench| {
+            bench.shows("Holidays") && bench.shows("ada@example.com")
+        });
+    }
+
+    fn follow(&mut self, link: &str) {
+        self.rt.update(|s, tx| destination::open(s, link, tx));
+        self.settle();
     }
 
     fn assert_accessible(&self, size: (f32, f32), what: &str) {
@@ -631,5 +644,98 @@ fn search_is_accessible_and_fits() {
         }
         bench.click("from");
         bench.assert_accessible(size, "from");
+    }
+}
+
+#[test]
+fn subscribing_needs_a_calendar_address() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_settings();
+    bench.click("subscribe");
+    bench.write("https://example.org");
+    bench.click("dialog-1");
+    bench.write("Moon");
+    bench.click("dialog-submit");
+    bench.wait_until("refusing", |bench| {
+        bench.shows("There is no calendar at this address.")
+    });
+    bench.click("dialog-0");
+    bench.write("/moon.ics");
+    bench.click("dialog-submit");
+    bench.wait_until("subscribing", |bench| !bench.is_open("dialog"));
+    let (request, subscription) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, "POST /subscriptions");
+    assert_eq!(subscription["address"], "https://example.org/moon.ics");
+    assert_eq!(subscription["name"], "Moon");
+}
+
+#[test]
+fn a_subscription_is_shown_in_a_project() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_settings();
+    bench.click(&format!("subscription-{FEED}"));
+    bench.click(&format!("access-{CHOIR}"));
+    assert!(!bench.is_open("choice-3"));
+    bench.click("choice-1");
+    bench.wait_until("linking", |bench| !bench.server.written().is_empty());
+    let (request, link) = bench.server.written().pop().expect("a request");
+    assert_eq!(
+        request,
+        format!("PUT /subscriptions/{FEED}/projects/{CHOIR}")
+    );
+    assert_eq!(link, json!({"access": "busy"}));
+}
+
+#[test]
+fn a_google_calendar_can_be_added() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_settings();
+    bench.click(&format!("google-{ACCOUNT}"));
+    bench.wait_until("loading the calendars", |bench| bench.shows("Family"));
+    bench.click("google-calendar-family");
+    bench.wait_until("adding", |bench| !bench.server.written().is_empty());
+    let (request, calendar) = bench.server.written().pop().expect("a request");
+    assert_eq!(
+        request,
+        format!("POST /google/accounts/{ACCOUNT}/calendars")
+    );
+    assert_eq!(calendar, json!({"calendarId": "family"}));
+}
+
+#[test]
+fn a_google_login_ends_in_the_window() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.follow("hytte://connect-google?state=app.secret&code=4%2F0A");
+    bench.wait_until("connecting", |bench| bench.shows("Family"));
+    let (request, login) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, "POST /google/accounts");
+    assert_eq!(login, json!({"state": "app.secret", "code": "4/0A"}));
+}
+
+#[test]
+fn a_google_login_without_access_is_explained() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.follow("hytte://connect-google?state=app.secret&error=access_denied");
+    assert!(bench.shows("The Google account is not connected."));
+    bench.follow("hytte://connect-google?state=app.secret&code=partial");
+    bench.wait_until("refusing", |bench| bench.shows("Hytte needs access"));
+}
+
+#[test]
+fn subscriptions_and_google_are_accessible_and_fit() {
+    for size in SIZES {
+        let mut bench = Bench::new(size, true);
+        bench.open_settings();
+        bench.assert_accessible(size, "settings");
+        for dialog in [
+            "subscribe".to_owned(),
+            format!("subscription-{FEED}"),
+            format!("google-{ACCOUNT}"),
+        ] {
+            bench.click(&dialog);
+            bench.wait_until("opening", |bench| bench.is_open("dialog"));
+            bench.assert_accessible(size, &dialog);
+            bench.act(|s| s.dialog = None);
+        }
     }
 }
