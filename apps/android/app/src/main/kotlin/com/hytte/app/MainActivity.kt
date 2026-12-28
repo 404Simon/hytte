@@ -7,11 +7,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.os.LocaleListCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -24,30 +28,42 @@ import com.hytte.app.ui.LoginScreen
 import com.hytte.app.ui.Shell
 import com.hytte.app.ui.isDark
 import com.hytte.app.ui.rememberNow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        var opened by mutableStateOf<Opened?>(null)
+        splash.setKeepOnScreenCondition { opened == null }
+        splash.setOnExitAnimationListener { it.remove() }
+        lifecycleScope.launch { opened = app.opened.await() }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { app.hytte.keepSynced() }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                withContext(Dispatchers.Default) { app.opened.await().hytte.keepSynced() }
+            }
         }
-        setContent {
-            val copy by app.copy.collectAsStateWithLifecycle()
-            val now by rememberNow()
-            val user = copy.overview.user
-            val dark = isDark(copy.overview.theme)
-            LaunchedEffect(dark, LocalConfiguration.current) {
-                val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
-                enableEdgeToEdge(bars, bars)
-            }
-            LaunchedEffect(user?.language) {
-                user?.run { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.name)) }
-            }
-            HytteTheme(dark) {
-                CompositionLocalProvider(LocalNow provides now, LocalHytte provides app.hytte, LocalCopy provides copy) {
-                    if (user == null) LoginScreen() else Shell()
-                }
+        setContent { opened?.let { Content(it) } }
+    }
+
+    @Composable
+    private fun Content(opened: Opened) {
+        val copy by opened.copy.collectAsStateWithLifecycle()
+        val now by rememberNow()
+        val user = copy.overview.user
+        val dark = isDark(copy.overview.theme)
+        LaunchedEffect(dark, LocalConfiguration.current) {
+            val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+            enableEdgeToEdge(bars, bars)
+        }
+        LaunchedEffect(user?.language) {
+            user?.run { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.name)) }
+        }
+        HytteTheme(dark) {
+            CompositionLocalProvider(LocalNow provides now, LocalHytte provides opened.hytte, LocalCopy provides copy) {
+                if (user == null) LoginScreen() else Shell()
             }
         }
     }

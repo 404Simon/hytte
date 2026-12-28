@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -85,15 +86,17 @@ import com.hytte.app.client.Member
 import com.hytte.app.client.Person
 import com.hytte.app.client.ProjectId
 import com.hytte.app.client.reminderText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BoxScope.EventSheet(state: CalendarState, wide: Boolean) {
     val copy = LocalCopy.current
-    val project = state.opened?.let { copy.event(it, emptyList()) }?.projectId
-    val members = membersOf(project)
-    val event = remember(copy, state.opened, members) { state.opened?.let { copy.event(it, members) } }
-    var shown by remember { mutableStateOf(event) }
-    if (event != null) shown = event
+    var event by remember { mutableStateOf<EventView?>(null) }
+    val members = membersOf(event?.projectId)
+    LaunchedEffect(copy, state.opened, members) { event = state.opened?.let { copy.event(it, members) } }
+    var shown by remember { mutableStateOf<EventView?>(null) }
+    event?.let { shown = it }
     val close = { state.opened = null }
     BackHandler(event != null, close)
     if (wide) {
@@ -125,7 +128,7 @@ fun membersOf(project: ProjectId?): List<Member> {
     val members by produceState(emptyList(), project) {
         value = emptyList()
         value = try {
-            project?.let { hytte.members(it) }.orEmpty()
+            withContext(Dispatchers.Default) { project?.let { hytte.members(it) }.orEmpty() }
         } catch (_: Failure) {
             emptyList()
         }
@@ -193,7 +196,6 @@ private fun Code(call: Call) {
 
 @Composable
 private fun Answers(event: EventView, tones: Tones) {
-    val hytte = LocalHytte.current
     val submission = rememberSubmission()
     val free = LocalPalette.current.panel.copy(alpha = 0.55f)
     Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(8.dp)) {
@@ -203,7 +205,7 @@ private fun Answers(event: EventView, tones: Tones) {
                 Box(
                     Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (isGiven) tones.ink else free)
                         .selectable(isGiven, !submission.isBusy, Role.RadioButton) {
-                            submission.run { hytte.answer(event.event, event.answeredDate, answer) }
+                            submission.run(work = { answer(event.event, event.answeredDate, answer) })
                         },
                     Alignment.Center,
                 ) {

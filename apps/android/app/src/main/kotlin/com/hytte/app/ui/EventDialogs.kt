@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.hytte.app.R
 import com.hytte.app.client.EventView
+import com.hytte.app.client.Hytte
 import com.hytte.app.client.Scope
 import com.hytte.app.client.TitleReader
 import com.hytte.app.client.offeredReminders
@@ -40,50 +41,42 @@ fun EventDialogs(state: CalendarState) {
 
 @Composable
 fun rememberCreate(state: CalendarState): (LocalDate, LocalDateTime?) -> Unit {
-    val hytte = LocalHytte.current
     val notices = LocalNotices.current
     val language = LocalCopy.current.overview.language
     val now = LocalNow.current
     val noCalendar = stringResource(R.string.editor_noCalendar)
     return { day, start ->
-        notices.attempt {
-            val draft = hytte.newDraft(day, start, now)
-            if (draft == null) {
-                notices.show(noCalendar)
-            } else {
-                val targets = hytte.targets(null, language)
-                val editor = Editor(null, draft, targets, hytte.knownGuests(), TitleReader(language))
-                state.dialog = EventDialog.Edit(editor)
+        val editor: Hytte.() -> Editor? = {
+            newDraft(day, start, now)?.let {
+                Editor(null, it, targets(null, language), knownGuests(), TitleReader(language))
             }
+        }
+        notices.attempt(editor) {
+            if (it == null) notices.show(noCalendar) else state.dialog = EventDialog.Edit(it)
         }
     }
 }
 
 @Composable
 fun rememberEdit(state: CalendarState): (EventView) -> Unit {
-    val hytte = LocalHytte.current
     val notices = LocalNotices.current
     val language = LocalCopy.current.overview.language
     return { event ->
-        notices.attempt {
-            val targets = hytte.targets(event.id, language)
-            val editor = Editor(event, hytte.draftOf(event.id), targets, hytte.knownGuests(), null)
-            state.dialog = EventDialog.Edit(editor)
+        notices.attempt({ Editor(event, draftOf(event.id), targets(event.id, language), knownGuests(), null) }) {
+            state.dialog = EventDialog.Edit(it)
         }
     }
 }
 
 @Composable
 private fun DeleteSheet(state: CalendarState, event: EventView, close: () -> Unit) {
-    val hytte = LocalHytte.current
     val notices = LocalNotices.current
     val submission = rememberSubmission()
     val text = stringResource(R.string.event_deleted)
 
-    fun delete(scope: Scope) = submission.run {
-        val deleted = hytte.delete(event.id, scope)
+    fun moveToTrash(scope: Scope) = submission.run(work = { delete(event.id, scope) }) { deleted ->
         state.opened = null
-        notices.show(text) { hytte.restore(deleted) }
+        notices.show(text) { restore(deleted) }
         close()
     }
 
@@ -95,29 +88,25 @@ private fun DeleteSheet(state: CalendarState, event: EventView, close: () -> Uni
             QuietButton(stringResource(R.string.common_cancel), Modifier.weight(1f), onClick = close)
             if (!repeats) {
                 PrimaryButton(stringResource(R.string.event_delete), Modifier.weight(1f), submission.isBusy) {
-                    delete(Scope.ALL)
+                    moveToTrash(Scope.ALL)
                 }
             }
         },
     ) {
-        if (repeats) ScopeButtons(event.scopes, !submission.isBusy, ::delete)
+        if (repeats) ScopeButtons(event.scopes, !submission.isBusy, ::moveToTrash)
         Problem(submission.problem)
     }
 }
 
 @Composable
 private fun ReminderSheet(event: EventView, close: () -> Unit) {
-    val hytte = LocalHytte.current
     val language = LocalCopy.current.overview.language
     val submission = rememberSubmission()
     val (minutes, isAllDay, isOwn) = event.reminders
     val offered = remember { (offeredReminders(isAllDay) + minutes).toSortedSet() }
     var picked by remember { mutableStateOf(minutes.toSet()) }
 
-    fun save(minutes: List<Int>?) = submission.run {
-        hytte.setReminders(event.event, minutes)
-        close()
-    }
+    fun save(minutes: List<Int>?) = submission.run(work = { setReminders(event.event, minutes) }) { close() }
 
     Sheet(stringResource(R.string.reminders_title), close) {
         Labelled(stringResource(R.string.reminders_when)) {

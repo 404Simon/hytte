@@ -11,6 +11,7 @@ import com.hytte.app.client.CalendarId
 import com.hytte.app.client.Draft
 import com.hytte.app.client.Email
 import com.hytte.app.client.EventView
+import com.hytte.app.client.OccurrenceId
 import com.hytte.app.client.ProjectView
 import com.hytte.app.client.Repeat
 import com.hytte.app.client.RepeatEnd
@@ -37,6 +38,8 @@ val RepeatEnd.kind
         is RepeatEnd.Count -> EndKind.COUNT
     }
 
+class ScopeChoice(val event: OccurrenceId, val draft: Draft, val scopes: List<Scope>)
+
 @Stable
 class Editor(
     val event: EventView?,
@@ -49,7 +52,7 @@ class Editor(
         private set
     var found by mutableStateOf<When?>(null)
         private set
-    var scopes by mutableStateOf(emptyList<Scope>())
+    var choice by mutableStateOf<ScopeChoice?>(null)
     val title = TextFieldState(initial.title)
     val location = TextFieldState(initial.location)
     val description = TextFieldState(initial.description)

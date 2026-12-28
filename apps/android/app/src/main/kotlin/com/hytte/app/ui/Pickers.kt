@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +28,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
@@ -67,35 +63,31 @@ fun TimeButton(label: String, time: LocalTime, choose: (LocalTime) -> Unit) {
 }
 
 @Composable
-private fun DayDialog(chosen: LocalDate, close: () -> Unit, choose: (LocalDate) -> Unit) = Dialog(close) {
+private fun DayDialog(chosen: LocalDate, close: () -> Unit, choose: (LocalDate) -> Unit) = Card(close) {
     val palette = LocalPalette.current
     val today = LocalNow.current.toLocalDate()
     var month by remember { mutableStateOf(startOfMonth(chosen)) }
-    Column(
-        Modifier.widthIn(max = 360.dp).clip(RoundedCornerShape(28.dp)).background(palette.popup).padding(12.dp, 16.dp),
-    ) {
-        Row(Modifier.padding(start = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "${dayFormat().month(month)} ${month.year}",
-                Modifier.weight(1f).semantics { heading() },
-                style = poster(30.sp),
-            )
-            RoundButton(Lucide.ChevronLeft, stringResource(R.string.calendar_back)) { month = month.minusMonths(1) }
-            RoundButton(Lucide.ChevronRight, stringResource(R.string.calendar_forward)) { month = month.plusMonths(1) }
-        }
-        WeekdayRow(today, month == startOfMonth(today))
-        Column(Modifier.height(DayRow * MOST_WEEKS).padding(horizontal = 8.dp)) {
-            repeat(weeksOfMonth(month)) { week ->
-                Row(Modifier.height(DayRow)) {
-                    daysFrom(startOfWeek(month).plusWeeks(week.toLong()), WEEK).forEach { day ->
-                        val ink = when {
-                            day == chosen -> palette.onAccent
-                            day == today -> palette.accentText
-                            startOfMonth(day) == month -> palette.ink
-                            else -> palette.faint
-                        }
-                        PickedDay(day, day == chosen, ink, Modifier.weight(1f)) { choose(day) }
+    Row(Modifier.padding(start = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "${dayFormat().month(month)} ${month.year}",
+            Modifier.weight(1f).semantics { heading() },
+            style = poster(30.sp),
+        )
+        RoundButton(Lucide.ChevronLeft, stringResource(R.string.calendar_back)) { month = month.minusMonths(1) }
+        RoundButton(Lucide.ChevronRight, stringResource(R.string.calendar_forward)) { month = month.plusMonths(1) }
+    }
+    WeekdayRow(today, month == startOfMonth(today))
+    Column(Modifier.height(DayRow * MOST_WEEKS).padding(horizontal = 8.dp)) {
+        repeat(weeksOfMonth(month)) { week ->
+            Row(Modifier.height(DayRow)) {
+                daysFrom(startOfWeek(month).plusWeeks(week.toLong()), WEEK).forEach { day ->
+                    val ink = when {
+                        day == chosen -> palette.onAccent
+                        day == today -> palette.accentText
+                        startOfMonth(day) == month -> palette.ink
+                        else -> palette.faint
                     }
+                    PickedDay(day, day == chosen, ink, Modifier.weight(1f)) { choose(day) }
                 }
             }
         }
@@ -115,14 +107,12 @@ private fun PickedDay(day: LocalDate, isChosen: Boolean, ink: Color, modifier: M
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(label: String, time: LocalTime, close: () -> Unit, choose: (LocalTime) -> Unit) {
+private fun TimeDialog(label: String, time: LocalTime, close: () -> Unit, choose: (LocalTime) -> Unit) = Card(close) {
     val state = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
-    TimePickerDialog(
-        close,
-        confirmButton = {
-            TextLink(stringResource(android.R.string.ok)) { choose(LocalTime.of(state.hour, state.minute)) }
-        },
-        title = { Text(label, Modifier.padding(bottom = 20.dp), style = Bold) },
-        dismissButton = { TextLink(stringResource(R.string.common_cancel), onClick = close) },
-    ) { TimePicker(state) }
+    Text(label, Modifier.padding(8.dp, 0.dp, 8.dp, 20.dp).semantics { heading() }, style = poster(30.sp))
+    TimePicker(state, Modifier.align(Alignment.CenterHorizontally))
+    Row(Modifier.align(Alignment.End)) {
+        TextLink(stringResource(R.string.common_cancel), onClick = close)
+        TextLink(stringResource(android.R.string.ok)) { choose(LocalTime.of(state.hour, state.minute)) }
+    }
 }

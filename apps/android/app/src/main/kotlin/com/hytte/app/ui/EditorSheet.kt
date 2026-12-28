@@ -38,7 +38,9 @@ import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.X
 import com.hytte.app.R
 import com.hytte.app.client.Audience
+import com.hytte.app.client.Draft
 import com.hytte.app.client.Member
+import com.hytte.app.client.OccurrenceId
 import com.hytte.app.client.Repeat
 import com.hytte.app.client.RepeatEnd
 import com.hytte.app.client.Rule
@@ -51,7 +53,6 @@ private const val HTTP_UNPROCESSABLE = 422
 
 @Composable
 fun EditorSheet(state: CalendarState, editor: Editor, close: () -> Unit) {
-    val hytte = LocalHytte.current
     val notices = LocalNotices.current
     val today = LocalNow.current.toLocalDate()
     val submission = rememberSubmission()
@@ -61,19 +62,18 @@ fun EditorSheet(state: CalendarState, editor: Editor, close: () -> Unit) {
     val created = stringResource(R.string.editor_created, editor.calendar?.name.orEmpty())
     val changed = stringResource(R.string.editor_changed)
 
-    fun save(scope: Scope) = submission.run(messages) {
-        val draft = editor.finished() ?: return@run
-        val event = editor.event
-        if (event == null) {
-            val id = hytte.create(draft)
-            state.day = draft.start.toLocalDate()
-            notices.show(created) { hytte.delete(id, Scope.ALL) }
-        } else {
-            state.opened = hytte.change(event.id, draft, scope)
-            notices.show(changed)
-        }
+    fun saveNew(draft: Draft) = submission.run(messages, { create(draft) }) { id ->
+        state.day = draft.start.toLocalDate()
+        notices.show(created) { delete(id, Scope.ALL) }
         close()
     }
+
+    fun saveChange(id: OccurrenceId, draft: Draft, scope: Scope) =
+        submission.run(messages, { change(id, draft, scope) }) { changedId ->
+            state.opened = changedId
+            notices.show(changed)
+            close()
+        }
 
     fun submit() {
         editor.readTitle(today)
@@ -83,8 +83,9 @@ fun EditorSheet(state: CalendarState, editor: Editor, close: () -> Unit) {
             editor.draft.title.isEmpty() -> focus.requestFocus()
             draft == null -> submission.problem = invalid
             editor.isUnchanged(draft) -> close()
-            event?.repeat == null -> save(Scope.ALL)
-            else -> submission.run { editor.scopes = hytte.scopesFor(event.id, draft) }
+            event == null -> saveNew(draft)
+            event.repeat == null -> saveChange(event.id, draft, Scope.ALL)
+            else -> submission.run(work = { scopesFor(event.id, draft) }) { editor.choice = ScopeChoice(event.id, draft, it) }
         }
     }
 
@@ -94,12 +95,13 @@ fun EditorSheet(state: CalendarState, editor: Editor, close: () -> Unit) {
     LaunchedEffect(editor.title.text) { editor.readTitle(today) }
 
     val title = stringResource(if (editor.event == null) R.string.editor_create else R.string.editor_change)
-    if (editor.scopes.isNotEmpty()) {
+    val choice = editor.choice
+    if (choice != null) {
         Sheet(title, close) {
             Text(stringResource(R.string.editor_whichOnes), color = LocalPalette.current.soft)
-            ScopeButtons(editor.scopes, !submission.isBusy, ::save)
+            ScopeButtons(choice.scopes, !submission.isBusy) { saveChange(choice.event, choice.draft, it) }
             Problem(submission.problem)
-            QuietButton(stringResource(R.string.common_back)) { editor.scopes = emptyList() }
+            QuietButton(stringResource(R.string.common_back)) { editor.choice = null }
         }
     } else {
         Sheet(

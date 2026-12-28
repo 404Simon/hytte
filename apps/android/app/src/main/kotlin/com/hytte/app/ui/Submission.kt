@@ -8,23 +8,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.hytte.app.client.Failure
+import com.hytte.app.client.Hytte
 import com.hytte.app.client.Language
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Stable
-class Submission(private val scope: CoroutineScope, private val language: Language) {
+class Submission(private val scope: CoroutineScope, private val hytte: Hytte, private val language: Language) {
     var isBusy by mutableStateOf(false)
         private set
     var problem by mutableStateOf<String?>(null)
 
-    fun run(messages: Map<Int, String> = emptyMap(), action: suspend () -> Unit) {
+    fun <T> run(messages: Map<Int, String> = emptyMap(), work: suspend Hytte.() -> T, done: (T) -> Unit = {}) {
         if (isBusy) return
         isBusy = true
         problem = null
         scope.launch {
             try {
-                action()
+                done(withContext(Dispatchers.Default) { hytte.work() })
             } catch (failure: Failure) {
                 problem = failure.explain(language, messages.mapKeys { (status, _) -> status.toUShort() })
             } finally {
@@ -38,5 +41,6 @@ class Submission(private val scope: CoroutineScope, private val language: Langua
 fun rememberSubmission(): Submission {
     val scope = rememberCoroutineScope()
     val language = LocalCopy.current.overview.language
-    return remember(language) { Submission(scope, language) }
+    val hytte = LocalHytte.current
+    return remember(language) { Submission(scope, hytte, language) }
 }

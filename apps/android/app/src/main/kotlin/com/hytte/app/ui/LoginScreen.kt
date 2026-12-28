@@ -50,7 +50,6 @@ fun LoginScreen() = Column(
 
 @Composable
 private fun LoginForm() {
-    val hytte = LocalHytte.current
     val submission = rememberSubmission()
     val uris = LocalUriHandler.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -69,9 +68,10 @@ private fun LoginForm() {
     fun submit() {
         keyboard?.hide()
         val address = address() ?: return
-        submission.run(mapOf(HTTP_UNAUTHORIZED to wrong)) {
-            hytte.logIn(address, email.text.trim().toString(), password.text.toString())
-        }
+        submission.run(
+            mapOf(HTTP_UNAUTHORIZED to wrong),
+            work = { logIn(address, email.text.trim().toString(), password.text.toString()) },
+        )
     }
 
     Column(
