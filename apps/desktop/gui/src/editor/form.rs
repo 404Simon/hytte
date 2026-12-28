@@ -120,7 +120,7 @@ fn form(s: &State, p: &Palette, editor: &Editor, is_wide: bool) -> El {
         .child(
             enabled(
                 button(p, "save", confirm, Look::Primary).grow(1.0),
-                !editor.action.busy,
+                !editor.action.is_running(),
             )
             .on_press(submit),
         );
@@ -565,7 +565,13 @@ fn scopes(s: &State, p: &Palette, editor: &Editor) -> El {
                 .color(p.soft)
                 .wrap(),
         )
-        .child(scope_buttons(s, p, &scopes, !editor.action.busy, save))
+        .child(scope_buttons(
+            s,
+            p,
+            &scopes,
+            !editor.action.is_running(),
+            save,
+        ))
         .children(error.map(|error| error_text(p, error)))
         .child(
             button(p, "form-back", texts.common.back, Look::Quiet).on_press(|s: &mut State| {

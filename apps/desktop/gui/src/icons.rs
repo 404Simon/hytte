@@ -26,6 +26,7 @@ macro_rules! icons {
 icons! {
     Agenda => LuList,
     Attachment => LuPaperclip,
+    Back => LuArrowLeft,
     Calendar => LuCalendarDays,
     Check => LuCheck,
     ChevronDown => LuChevronDown,
@@ -36,6 +37,7 @@ icons! {
     Eye => LuEye,
     EyeOff => LuEyeOff,
     Free => LuCircleDashed,
+    Inbox => LuInbox,
     Link => LuExternalLink,
     Lock => LuLock,
     Person => LuUserRound,

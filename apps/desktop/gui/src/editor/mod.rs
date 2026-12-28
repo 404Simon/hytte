@@ -12,7 +12,7 @@ use jiff::ToSpan;
 use jiff::civil::DateTime;
 use rune::{TextEdit, Tx};
 
-use crate::action::Action;
+use crate::action::{Action, Area};
 use crate::state::{Dialog, State, Undo};
 use time_input::TimeInput;
 
@@ -37,7 +37,7 @@ pub struct Editor {
     ends: TimeInput,
     count: TextEdit,
     choosing: bool,
-    action: Action,
+    pub action: Action,
 }
 
 impl Editor {
@@ -302,49 +302,33 @@ fn save(s: &mut State, scope: Scope) {
     let Some(draft) = finished(s) else {
         return;
     };
-    let Some(editor) = current(s) else {
-        return;
-    };
-    if !editor.action.start() {
-        return;
-    }
-    if let Some(occurrence) = editor.before.clone() {
-        s.link().run(
+    let before = current(s).and_then(|editor| editor.before.clone());
+    let texts = &s.phrases.texts.editor;
+    let messages = [(CONFLICT, texts.cannot_move), (INVALID, texts.invalid)];
+    if let Some(occurrence) = before {
+        s.perform(
+            Area::Dialog,
+            &messages,
             async move |daemon| daemon.api().change(&occurrence, &draft, scope, &zone).await,
-            |s, changed, tx| match changed {
-                Ok(id) => {
-                    s.dialog = None;
-                    s.open(id);
-                    s.toast(s.phrases.texts.editor.changed.to_owned(), tx);
-                }
-                Err(error) => fail(s, &error),
+            |s, id, tx| {
+                s.open(id);
+                s.toast(s.phrases.texts.editor.changed.to_owned(), tx);
             },
         );
     } else {
         let (day, calendar) = (draft.start.date(), draft.calendar);
-        s.link().run(
+        s.perform(
+            Area::Dialog,
+            &messages,
             async move |daemon| daemon.api().create(&draft, &zone).await,
-            move |s, created, tx| match created {
-                Ok(event) => {
-                    s.dialog = None;
-                    s.show(day);
-                    let name = calendar_name(s, calendar);
-                    let text = fill(s.phrases.texts.editor.created, &[("calendar", &name)]);
-                    let undo = Undo::Create(OccurrenceId { event, date: day });
-                    s.toast_with_undo(text, undo, tx);
-                }
-                Err(error) => fail(s, &error),
+            move |s, event, tx| {
+                s.show(day);
+                let name = calendar_name(s, calendar);
+                let text = fill(s.phrases.texts.editor.created, &[("calendar", &name)]);
+                let undo = Undo::Create(OccurrenceId { event, date: day });
+                s.toast_with_undo(text, undo, tx);
             },
         );
-    }
-}
-
-fn fail(s: &mut State, error: &hytte_client::Error) {
-    let texts = &s.phrases.texts.editor;
-    let messages = [(CONFLICT, texts.cannot_move), (INVALID, texts.invalid)];
-    let message = s.phrases.error(error, &messages);
-    if let Some(editor) = current(s) {
-        editor.action.fail(message);
     }
 }
 

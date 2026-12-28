@@ -13,6 +13,9 @@ pub const BO: &str = "01a2bd49-0000-7000-8000-000000000002";
 pub const CHOIR: &str = "01a2bd49-0000-7000-8000-000000000010";
 pub const WORK: &str = "01a2bd49-0000-7000-8000-000000000021";
 pub const HOME: &str = "01a2bd49-0000-7000-8000-000000000022";
+pub const INVITE: &str = "01a2bd49-0000-7000-8000-000000000301";
+pub const NEWS: &str = "01a2bd49-0000-7000-8000-000000000302";
+pub const CONCERT: &str = "01a2bd49-0000-7000-8000-000000000201";
 const CONCERTS: &str = "01a2bd49-0000-7000-8000-000000000011";
 const PERSONAL: &str = "01a2bd49-0000-7000-8000-000000000020";
 const PASSWORD: &str = "correct-horse";
@@ -28,6 +31,8 @@ struct Content {
     answers: Vec<Value>,
     written: Vec<(String, Value)>,
     created: Vec<Value>,
+    is_invited: bool,
+    is_read: bool,
 }
 
 impl Server {
@@ -40,6 +45,8 @@ impl Server {
             answers: Vec::new(),
             written: Vec::new(),
             created: Vec::new(),
+            is_invited: true,
+            is_read: false,
         }));
         let served = Arc::clone(&content);
         thread::spawn(move || {
@@ -106,7 +113,19 @@ impl Content {
                 {"id": PERSONAL, "revision": self.revision, "role": "owner", "kind": "personal"},
                 {"id": CHOIR, "revision": self.revision, "role": "editor", "kind": "shared", "name": "Choir"},
             ]),
-            ("GET", "/inbox") => json!({"eventInvites": [], "news": [], "projectInvites": []}),
+            ("GET", "/inbox") => self.inbox(),
+            ("POST", "/inbox/read") => {
+                self.is_read = true;
+                Value::Null
+            }
+            ("POST", "/auth/password") if body["currentPassword"] != PASSWORD => {
+                return (403, Value::Null);
+            }
+            ("POST", "/auth/password" | "/auth/logout") => Value::Null,
+            ("POST", path) if path.starts_with("/project-invites/") => {
+                self.is_invited = false;
+                Value::Null
+            }
             ("GET", "/sidebar") => json!({
                 "calendarOrder": [], "hiddenCalendars": [], "hiddenProjects": [], "projectOrder": [],
             }),
@@ -140,6 +159,31 @@ impl Content {
         (200, answer)
     }
 
+    fn inbox(&self) -> Value {
+        let invite = json!({
+            "id": INVITE, "projectName": "Garden", "role": "editor", "invitedBy": "Mira",
+        });
+        let schedule = |hours| self.event(CONCERT, CONCERTS, "", hours)["schedule"].clone();
+        let details =
+            |hours| json!({"cancelled": false, "location": "", "schedule": schedule(hours)});
+        json!({
+            "projectInvites": if self.is_invited { vec![invite] } else { Vec::new() },
+            "eventInvites": [{
+                "eventId": CONCERT, "projectId": CHOIR, "title": "Concert in the lighthouse",
+                "invitedBy": "Bo", "schedule": schedule([19, 21]),
+            }],
+            "news": [{
+                "id": NEWS, "projectId": CHOIR,
+                "itemId": CONCERT, "causedBy": "Bo", "createdAt": 1_767_000_000,
+                "read": self.is_read,
+                "content": {
+                    "kind": "eventChanged", "title": "Concert in the lighthouse",
+                    "before": details([18, 20]), "after": details([19, 21]),
+                },
+            }],
+        })
+    }
+
     fn personal(&self) -> Value {
         let morning = |index: u8| {
             let id = format!("01a2bd49-0000-7000-8000-0000000001{index:02}");
@@ -163,12 +207,7 @@ impl Content {
     }
 
     fn choir(&self) -> Value {
-        let mut concert = self.event(
-            "01a2bd49-0000-7000-8000-000000000201",
-            CONCERTS,
-            "Concert in the lighthouse",
-            [19, 21],
-        );
+        let mut concert = self.event(CONCERT, CONCERTS, "Concert in the lighthouse", [19, 21]);
         concert["location"] = json!("Lighthouse, https://example.org/map");
         concert["description"] = json!("Sound check at five");
         concert["audience"] = json!({"kind": "chosen", "members": [ADA, BO]});

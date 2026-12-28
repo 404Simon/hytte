@@ -1,0 +1,149 @@
+use hytte_client::Theme;
+use hytte_client::types::{ChangePassword, ChangeProfile, Language, NewPassword};
+use rune::{El, Tx, col, row, text};
+
+use super::{OpenPage, section, soft};
+use crate::action::Area;
+use crate::form::{self, Input, Kind};
+use crate::state::State;
+use crate::theme::{self, Palette};
+use crate::widgets::{Look, button, choice, enabled, labelled, toggle};
+
+const FORBIDDEN: u16 = 403;
+const LANGUAGES: [(Language, &str); 2] = [(Language::De, "Deutsch"), (Language::En, "English")];
+
+pub fn columns(s: &State, p: &Palette, open: &OpenPage) -> [El; 2] {
+    let texts = s.phrases.texts;
+    let left = col()
+        .children(account(s, p))
+        .child(looks(s, p))
+        .child(section(p, texts.reminders.title, None, reminders(s, p)));
+    let right = col().child(section(
+        p,
+        texts.settings.change_password,
+        None,
+        password(s, p, open),
+    ));
+    [left, right]
+}
+
+fn account(s: &State, p: &Palette) -> Option<El> {
+    const KEY: &str = "log-out";
+    let user = s.data.user()?;
+    let log_out = button(p, KEY, s.phrases.texts.account.log_out, Look::Quiet);
+    let log_out = enabled(log_out, !s.is_running(KEY)).on_press(|s: &mut State| {
+        s.run_once(KEY, &[], async |daemon| daemon.log_out().await);
+    });
+    let line = |content: &str, font, color| text(content).font(font).color(color).truncate();
+    Some(
+        row()
+            .w_full()
+            .gap(16.0)
+            .items_center()
+            .child(
+                col()
+                    .grow(1.0)
+                    .w(0.0)
+                    .child(line(&user.name, theme::BODY_BOLD, p.ink))
+                    .child(line(&user.email, theme::BODY, p.soft)),
+            )
+            .child(log_out),
+    )
+}
+
+fn looks(s: &State, p: &Palette) -> El {
+    let texts = &s.phrases.texts.settings;
+    let languages = LANGUAGES.map(|(language, name)| (name, language == s.phrases.language));
+    let language = choice(
+        p,
+        "language",
+        texts.language,
+        &languages,
+        |s: &mut State, index| {
+            if let Some((language, _)) = LANGUAGES.get(index) {
+                let profile = ChangeProfile {
+                    language: *language,
+                };
+                s.run_once("language", &[], async move |daemon| {
+                    daemon.api().change_profile(&profile).await
+                });
+            }
+        },
+    );
+    let themes = [
+        (Theme::System, texts.themes.system),
+        (Theme::Light, texts.themes.light),
+        (Theme::Dark, texts.themes.dark),
+    ];
+    let options = themes.map(|(theme, name)| (name, theme == s.data.preferences.theme));
+    let appearance = choice(
+        p,
+        "appearance",
+        texts.appearance,
+        &options,
+        move |s: &mut State, index| {
+            if let Some((theme, _)) = themes.get(index) {
+                s.change_preferences(|device| device.theme = *theme);
+            }
+        },
+    );
+    col()
+        .w_full()
+        .gap(20.0)
+        .child(labelled(p, texts.language, language))
+        .child(labelled(p, texts.appearance, appearance))
+}
+
+fn reminders(s: &State, p: &Palette) -> El {
+    let texts = &s.phrases.texts.reminders;
+    let is_on = s.data.preferences.reminders;
+    let switch = toggle(p, "reminders", texts.on_this_device, is_on)
+        .on_press(move |s: &mut State| s.change_preferences(|device| device.reminders = !is_on));
+    col().w_full().child(switch).child(soft(p, texts.r#where))
+}
+
+fn password(s: &State, p: &Palette, open: &OpenPage) -> El {
+    let texts = s.phrases.texts;
+    let inputs = [
+        Input::new(texts.settings.current_password, Kind::Secret),
+        Input::new(texts.account.new_password, Kind::NewPassword).hint(texts.account.password_hint),
+    ];
+    let label = texts.account.save_password;
+    let form = form::view(
+        p,
+        &open.form,
+        Area::Page,
+        &inputs,
+        None,
+        label,
+        change_password,
+    );
+    let done = open
+        .form
+        .action
+        .done
+        .then(|| soft(p, texts.settings.password_changed).role("status"));
+    col().w_full().gap(16.0).child(form).children(done)
+}
+
+fn change_password(s: &mut State, _: &mut Tx) {
+    let values = s.pages.last().and_then(|open| open.form.values());
+    let Some([current_password, new_password]) = values else {
+        return;
+    };
+    let change = ChangePassword {
+        current_password,
+        new_password: NewPassword(new_password),
+    };
+    let wrong = s.phrases.texts.settings.wrong_password;
+    s.perform(
+        Area::Page,
+        &[(FORBIDDEN, wrong)],
+        async move |daemon| daemon.api().change_password(&change).await,
+        |s, (), _| {
+            if let Some(open) = s.pages.last_mut() {
+                open.form.clear();
+            }
+        },
+    );
+}

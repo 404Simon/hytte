@@ -3,13 +3,13 @@ use hytte_client::types::{Answer, Call, CallKind, Extras, Member};
 use hytte_texts::fill;
 use rune::{El, ScrollSpec, Span, Tx, col, el, rich, row, text};
 
-use crate::delete;
 use crate::editor::start_changing;
 use crate::icons::Icon;
 use crate::shell::Scene;
 use crate::state::State;
 use crate::theme::{self, PANEL_RADIUS, Palette, Tones, poster};
-use crate::widgets::{Look, backdrop, button, icon_row, pressable, round_button, shadow};
+use crate::widgets::{Look, backdrop, button, icon_row, round_button, shadow};
+use crate::{answers, delete};
 
 pub const DOCKED: f32 = 368.0;
 const COVERING: f32 = 400.0;
@@ -140,55 +140,15 @@ fn answers(s: &State, p: &Palette, tones: &Tones, opened: &Occurrence) -> Option
     if !asked.iter().any(|member| member.id == user) {
         return None;
     }
-    let current = opened.answer_of(user);
-    let texts = &s.phrases.texts.event.answers;
-    let choices = [
-        (Answer::Yes, texts.yes),
-        (Answer::Maybe, texts.maybe),
-        (Answer::No, texts.no),
-    ];
-    let buttons = choices.map(|(answer, label)| {
-        let is_given = current == Some(answer);
-        let (fill, hover, ink) = if is_given {
-            (tones.ink, tones.ink, tones.slab)
-        } else {
-            (p.panel.alpha(0.55), p.panel.alpha(0.75), p.ink)
-        };
-        pressable(el().key(format!("answer-{answer}")), "radio", label)
-            .checked(is_given)
-            .h(44.0)
-            .grow(1.0)
-            .center()
-            .radius(22.0)
-            .fill(fill)
-            .hover_fill(hover)
-            .press_scale(0.97)
-            .child(text(label).font(theme::BODY_BOLD).color(ink))
-            .on_press(move |s: &mut State| give(s, answer))
-    });
-    Some(
-        row()
-            .key("answers")
-            .w_full()
-            .mt(24.0)
-            .gap(8.0)
-            .children(buttons),
-    )
-}
-
-fn give(s: &mut State, answer: Answer) {
-    let Some(opened) = &s.opened else {
-        return;
-    };
-    let (event, date) = (opened.id().event, opened.answered_date());
-    s.link().run(
-        async move |daemon| daemon.api().answer(event, date, answer).await,
-        |s, answered, tx| {
-            if let Err(error) = answered {
-                s.report(&error, &[], tx);
-            }
-        },
+    let buttons = answers::buttons(
+        s,
+        p,
+        tones,
+        opened.id().event,
+        opened.answered_date(),
+        opened.answer_of(user),
     );
+    Some(buttons.key("answers"))
 }
 
 struct Person<'a> {
