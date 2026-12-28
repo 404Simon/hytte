@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use hytte_client::core::Date;
+use hytte_client::types::Calendar;
 use rune::{
     Align, Color, Cursor, El, Shadow, TextEdit, Transition, auto_grow, col, el, row, text,
     text_input,
@@ -9,7 +10,8 @@ use rune::{
 use crate::icons::Icon;
 use crate::state::State;
 use crate::theme::{
-    self, CONTROL, DIALOG_RADIUS, FIELD_RADIUS, ICON, LARGE_CONTROL, Palette, SMALL_ICON, poster,
+    self, CONTROL, DIALOG_RADIUS, FIELD_RADIUS, ICON, LARGE_CONTROL, Palette, SMALL_ICON, Tones,
+    poster,
 };
 
 pub const DIALOG_WIDTH: f32 = 448.0;
@@ -124,6 +126,49 @@ pub fn select(p: &Palette, key: &str, label: &str, shown: &str) -> El {
         .hover_fill(p.lifted)
         .child(text(shown).font(theme::BODY_STRONG).color(p.ink))
         .child(Icon::ChevronDown.draw(SMALL_ICON).color(p.soft))
+}
+
+pub fn calendar_chip(
+    p: &Palette,
+    key: &str,
+    role: &'static str,
+    calendar: &Calendar,
+    is_chosen: bool,
+) -> El {
+    let tones = Tones::new(p, calendar);
+    let name = calendar.name.as_str();
+    let (fill, hover, ink) = if is_chosen {
+        (tones.slab, tones.slab, tones.ink)
+    } else {
+        (p.hover, p.lifted, p.ink)
+    };
+    pressable(row().key(key), role, name)
+        .checked(is_chosen)
+        .h(CONTROL)
+        .max_w_frac(1.0)
+        .px(16.0)
+        .gap(8.0)
+        .items_center()
+        .radius(CONTROL / 2.0)
+        .fill(fill)
+        .hover_fill(hover)
+        .child(el().size(12.0, 12.0).radius(4.0).fill(tones.bar))
+        .child(text(name).font(theme::BODY_STRONG).color(ink).truncate())
+}
+
+pub fn badge(p: &Palette, count: usize) -> El {
+    const SIZE: f32 = 18.0;
+    el().min_w(SIZE)
+        .h(SIZE)
+        .px(4.0)
+        .center()
+        .radius(SIZE / 2.0)
+        .fill(p.accent)
+        .child(
+            text(count.to_string())
+                .font(theme::TINY_STRONG)
+                .color(p.on_accent),
+        )
 }
 
 pub fn toggle(p: &Palette, key: &str, label: &str, is_on: bool) -> El {

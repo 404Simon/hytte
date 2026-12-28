@@ -5,7 +5,7 @@ use hytte_client::core::{Date, Range, Zone};
 use hytte_client::types::{Member, ProjectId, Sidebar};
 use hytte_client::{
     self as client, Deleted, DevicePreferences, Error, LocalCopy, Occurrence, OccurrenceId, Scope,
-    own_zone,
+    Search, own_zone,
 };
 use hytte_desktop_core::{Daemon, language_of};
 use hytte_texts::{Phrases, Texts, start_of_week};
@@ -26,6 +26,7 @@ use crate::login::Login;
 use crate::pages::{OpenPage, Page};
 use crate::popup::Popup;
 use crate::reminders::EventReminders;
+use crate::search::{Context, SearchPanel};
 use crate::shared_link::SharedLink;
 
 const TOAST_SECONDS: f64 = 6.0;
@@ -85,13 +86,14 @@ pub enum Dialog {
     Invite(Invite),
     NewProject(Form),
     Reminders(EventReminders),
+    Search(Box<SearchPanel>),
     SharedLink(SharedLink),
 }
 
 impl Dialog {
     pub const fn action(&mut self) -> Option<&mut Action> {
         match self {
-            Self::Day(_) | Self::SharedLink(_) => None,
+            Self::Day(_) | Self::Search(_) | Self::SharedLink(_) => None,
             Self::Editor(editor) => Some(&mut editor.action),
             Self::Delete(deletion) => Some(&mut deletion.action),
             Self::Calendar(open) => Some(&mut open.form.action),
@@ -185,6 +187,29 @@ impl State {
             self.load_members(opened.source.project.id());
         }
         self.load_page();
+        if matches!(self.dialog, Some(Dialog::Search(_))) {
+            let index = self.search_index();
+            if let Some(Dialog::Search(panel)) = &mut self.dialog {
+                panel.index(index);
+            }
+            self.search_again();
+        }
+    }
+
+    pub fn search_index(&self) -> Search {
+        let projects = self.data.copy.projects.clone();
+        Search::new(projects, self.phrases.texts.projects.personal)
+    }
+
+    pub fn search_again(&mut self) {
+        if let Some(Dialog::Search(panel)) = &mut self.dialog {
+            panel.search(&Context {
+                own_email: self.data.user().map_or("", |user| &user.email),
+                members: &self.members,
+                now: self.now,
+                zone: &self.zone,
+            });
+        }
     }
 
     fn refresh(&mut self) {
@@ -278,6 +303,7 @@ impl State {
             move |s, members, _| {
                 if let Ok(members) = members {
                     s.members.insert(project, members);
+                    s.search_again();
                 }
             },
         );
@@ -422,6 +448,12 @@ impl State {
         let today = self.today();
         if let Some(Dialog::Editor(editor)) = &mut self.dialog {
             changed |= editor.follow_typing(today, &self.phrases);
+        }
+        if let Some(Dialog::Search(panel)) = &self.dialog
+            && panel.has_new_text()
+        {
+            self.search_again();
+            changed = true;
         }
         let now = self.zone.local(Timestamp::now());
         if (now.date(), now.hour(), now.minute())

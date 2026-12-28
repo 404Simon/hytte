@@ -7,6 +7,8 @@ mod month;
 mod tile;
 mod week;
 
+pub use tile::{dated as dated_tile, key as tile_key};
+
 use hytte_client::Occurrence;
 use hytte_client::core::Date;
 use jiff::civil::DateTime;
@@ -115,6 +117,6 @@ fn weekday_row(scene: &Scene, column: f32) -> El {
     }))
 }
 
-fn nothing(p: &Palette, message: &str) -> El {
+pub fn nothing(p: &Palette, message: &str) -> El {
     text(message).font(theme::BODY).color(p.faint).py(12.0)
 }

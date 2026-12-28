@@ -22,6 +22,7 @@ mod new_project;
 mod pages;
 mod popup;
 mod reminders;
+mod search;
 mod shared_link;
 mod shell;
 mod sidebar;
