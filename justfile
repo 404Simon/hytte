@@ -41,6 +41,13 @@ check:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo test --workspace --locked
 
+[working-directory: "apps/desktop"]
+check-desktop:
+    cargo fmt --all -- --check
+    cargo deny check
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo test --workspace --locked
+
 [working-directory: "apps/web"]
 check-web: prepare-web
     pnpm typecheck

@@ -63,7 +63,7 @@ impl LocalCopy {
 
     #[must_use]
     pub fn listed_projects(&self) -> Vec<Arc<Project>> {
-        self.projects
+        self.sorted_projects()
             .iter()
             .filter(|project| !self.sidebar.hidden_projects.contains(&project.id()))
             .map(|project| {

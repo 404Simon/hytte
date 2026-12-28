@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["gui"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+repository = "https://github.com/404Simon/hytte"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+let_underscore_drop = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_lifetimes = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+allow_attributes = "warn"
+as_conversions = "warn"
+dbg_macro = "warn"
+indexing_slicing = "warn"
+or_fun_call = "warn"
+panic = "warn"
+redundant_clone = "warn"
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+use_self = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = true

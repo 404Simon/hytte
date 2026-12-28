@@ -21,7 +21,9 @@
     "title": "Come on in",
     "submit": "Log in",
     "forgot": "Forgot your password?",
-    "wrong": "The email or password is wrong."
+    "wrong": "The email or password is wrong.",
+    "server": "Server",
+    "invalidServer": "A server address looks like hytte.example.org."
   },
   "account": {
     "email": "Email",
