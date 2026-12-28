@@ -23,7 +23,14 @@
     "forgot": "Forgot your password?",
     "wrong": "The email or password is wrong.",
     "server": "Server",
-    "invalidServer": "A server address looks like hytte.example.org."
+    "invalidServer": "A server address looks like hytte.example.org.",
+    "next": "Next",
+    "changeServer": "Change server",
+    "addHeader": "Add HTTP header",
+    "headerName": "Header name",
+    "headerValue": "Header value",
+    "removeHeader": "Remove header",
+    "invalidHeader": "Check the names and values of the HTTP headers. Hytte already uses Authorization."
   },
   "account": {
     "email": "Email",
@@ -76,6 +83,8 @@
     "title": "That didn't work",
     "retry": "Try again",
     "offline": "Hytte can't reach the server. Check your connection and try again.",
+    "gateway": "The proxy in front of the server refused access. Check the HTTP headers.",
+    "noServer": "No Hytte server answers at this address.",
     "tooManyAttempts": "Too many attempts. Try again in {minutes} min.",
     "unexpected": "Something went wrong. Please try again."
   },

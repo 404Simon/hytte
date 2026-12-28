@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU32;
 
 use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
@@ -10,8 +10,8 @@ use hytte_client::types::{
     User, UserId,
 };
 use hytte_client::{
-    AnswerFilter, Deleted, Destination, Draft, Filters, KnownPerson, OccurrenceId, Repetition,
-    Scope, ServerAddress, Theme,
+    AnswerFilter, Deleted, Destination, Draft, Filters, Headers, KnownPerson, OccurrenceId,
+    Repetition, Scope, ServerAddress, Theme,
 };
 use hytte_texts::Person;
 use jiff::civil::{Date, DateTime};
@@ -69,6 +69,12 @@ uniffi::custom_type!(NonZeroU32, u32, {
     remote,
     lower: |count| count.get(),
     try_lift: |count| Ok(count.try_into()?),
+});
+
+uniffi::custom_type!(Headers, HashMap<String, String>, {
+    remote,
+    lower: |headers| headers.into(),
+    try_lift: |typed| Ok(typed.try_into()?),
 });
 
 #[uniffi::remote(Enum)]

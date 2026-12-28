@@ -42,6 +42,14 @@ The server reads the admin login only while the database has no users. Changing 
 
 Create a public resource for your domain with the target `http://hytte:4800`, and turn off its platform SSO. Hytte has its own login, and people you invite have no Pangolin account.
 
+If you keep Pangolin's login on, the apps can still get through with custom HTTP headers. Create an access token for the resource and add its `P-Access-Token-Id` and `P-Access-Token` headers on the login screen, or on the command line:
+
+```sh
+hytte login hytte.example.org -H 'P-Access-Token-Id: id' -H 'P-Access-Token: token'
+```
+
+The headers go only to the host you log in to. To change them, log out and log in again.
+
 ## Email
 
 Hytte can send invites and password reset links by email. Without email, you copy invite links by hand. To turn it on, add your SMTP server to `.env` and run `docker compose up -d`:

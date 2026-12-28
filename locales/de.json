@@ -23,7 +23,14 @@
     "forgot": "Passwort vergessen?",
     "wrong": "E-Mail oder Passwort stimmt nicht.",
     "server": "Server",
-    "invalidServer": "Eine Serveradresse sieht so aus: hytte.example.org."
+    "invalidServer": "Eine Serveradresse sieht so aus: hytte.example.org.",
+    "next": "Weiter",
+    "changeServer": "Server ändern",
+    "addHeader": "HTTP-Header hinzufügen",
+    "headerName": "Name des Headers",
+    "headerValue": "Wert des Headers",
+    "removeHeader": "Header entfernen",
+    "invalidHeader": "Prüfe die Namen und Werte der HTTP-Header. Authorization benutzt Hytte schon selbst."
   },
   "account": {
     "email": "E-Mail",
@@ -76,6 +83,8 @@
     "title": "Das hat nicht geklappt",
     "retry": "Noch einmal versuchen",
     "offline": "Hytte erreicht den Server nicht. Prüfe deine Verbindung und versuche es noch einmal.",
+    "gateway": "Der Proxy vor dem Server hat den Zugriff verweigert. Prüfe die HTTP-Header.",
+    "noServer": "Unter dieser Adresse antwortet kein Hytte-Server.",
     "tooManyAttempts": "Zu viele Versuche. Versuche es in {minutes} Min. noch einmal.",
     "unexpected": "Das hat nicht geklappt. Bitte versuche es noch einmal."
   },

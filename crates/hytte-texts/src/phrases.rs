@@ -215,6 +215,8 @@ impl Phrases {
         let texts = &self.texts.errors;
         match error {
             Error::Offline(_) => texts.offline.to_owned(),
+            Error::Gateway => texts.gateway.to_owned(),
+            Error::NoServer => texts.no_server.to_owned(),
             Error::Schedule(_) | Error::Span(_) => self.texts.editor.invalid.to_owned(),
             Error::Refused {
                 status,

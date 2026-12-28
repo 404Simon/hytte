@@ -36,6 +36,9 @@ enum Ask {
         server: String,
         #[arg(long)]
         email: Option<String>,
+        /// Send an HTTP header with every request, for example 'P-Access-Token: secret'
+        #[arg(short = 'H', long = "header", value_name = "NAME: VALUE", value_parser = login::parse_header)]
+        headers: Vec<(String, String)>,
     },
     /// Log out and remove the copy of your calendars from this computer
     Logout,
@@ -83,7 +86,11 @@ async fn answer(ask: Ask, daemon: &Arc<Daemon>) -> anyhow::Result<()> {
     let zone = own_zone();
     let now = zone.local(Timestamp::now());
     match ask {
-        Ask::Login { server, email } => login::log_in(daemon, &server, email).await,
+        Ask::Login {
+            server,
+            email,
+            headers,
+        } => login::log_in(daemon, &server, headers, email).await,
         Ask::Logout => Ok(daemon.log_out().await?),
         Ask::Agenda { days, output } => {
             let found = list::agenda(logged_in(&state)?, now, days, &zone)?;

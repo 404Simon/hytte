@@ -1,11 +1,12 @@
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use reqwest::Response;
+use reqwest::{Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 use crate::error::{Error, Result};
+use crate::headers::Headers;
 use crate::server::ServerAddress;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -45,6 +46,7 @@ impl From<Method> for reqwest::Method {
 pub struct Http {
     client: reqwest::Client,
     server: ServerAddress,
+    headers: Headers,
     token: Option<String>,
 }
 
@@ -52,11 +54,13 @@ impl Http {
     pub const fn new(
         client: reqwest::Client,
         server: ServerAddress,
+        headers: Headers,
         token: Option<String>,
     ) -> Self {
         Self {
             client,
             server,
+            headers,
             token,
         }
     }
@@ -64,7 +68,8 @@ impl Http {
     fn request(&self, method: Method, path: &str) -> reqwest::RequestBuilder {
         let request = self
             .client
-            .request(method.into(), self.server.endpoint(path));
+            .request(method.into(), self.server.endpoint(path))
+            .headers(self.headers.to_map());
         match &self.token {
             Some(token) => request.bearer_auth(token),
             None => request,
@@ -95,9 +100,17 @@ impl Transport for Http {
 
 async fn accepted(request: reqwest::RequestBuilder) -> Result<Response> {
     let response = request.send().await?;
-    if response.status().is_success() {
-        Ok(response)
-    } else {
-        Err(Error::refused(&response))
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
     }
+    if status.is_redirection() {
+        return Err(Error::Gateway);
+    }
+    let refused = Error::refused(&response);
+    let denies_access = matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN);
+    if denies_access && !response.bytes().await?.is_empty() {
+        return Err(Error::Gateway);
+    }
+    Err(refused)
 }

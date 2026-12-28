@@ -5,7 +5,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use hytte_client::types::{Email, LoginRequest};
-use hytte_client::{Client, own_zone};
+use hytte_client::{Client, Headers, own_zone};
 use hytte_desktop_core::Socket;
 use jiff::{Timestamp, ToSpan};
 use rune::{A11yAuditOptions, A11yAuditRule, ElementInfo, Env, Key, KeyEvent, Mods};
@@ -43,7 +43,7 @@ impl Bench {
                     email: Email("ada@example.org".to_owned()),
                     password: "correct-horse".to_owned(),
                 };
-                let login = client.log_in(server.address.clone(), &request);
+                let login = client.log_in(server.address.clone(), Headers::default(), &request);
                 login.await.expect("login");
             }
             let socket = Socket::bind(&place).expect("socket");
@@ -94,6 +94,12 @@ impl Bench {
         for letter in text.chars() {
             self.press(Key::Text(letter.to_string()));
         }
+    }
+
+    fn enter_server(&mut self) {
+        let server = self.server.address.to_string();
+        self.click("server");
+        self.write(&server);
     }
 
     fn press(&mut self, key: Key) {
@@ -258,15 +264,13 @@ fn every_view_is_accessible_and_fits_the_window() {
 fn logging_in_shows_the_calendar() {
     let mut bench = Bench::new(SIZE, false);
     bench.assert_accessible(SIZE, "window");
-    let server = bench.server.address.to_string();
-    for (field, content) in [
-        ("server", server.as_str()),
-        ("email", "ada@example.org"),
-        ("password", "wrong"),
-    ] {
-        bench.click(field);
-        bench.write(content);
-    }
+    bench.enter_server();
+    bench.press(Key::Enter);
+    bench.wait_until("finding the server", |bench| bench.is_open("log-in"));
+    bench.assert_accessible(SIZE, "login");
+    bench.write("ada@example.org");
+    bench.click("password");
+    bench.write("wrong");
     bench.press(Key::Enter);
     bench.wait_until("refusing the password", |bench| {
         bench.shows("The email or password is wrong.")
@@ -521,7 +525,7 @@ fn logging_out_returns_to_the_login() {
     let mut bench = Bench::new(SIZE, true);
     bench.open_settings();
     bench.click("log-out");
-    bench.wait_until("logging out", |bench| bench.is_open("log-in"));
+    bench.wait_until("logging out", |bench| bench.is_open("next"));
 }
 
 #[test]
@@ -956,11 +960,51 @@ fn the_arrow_keys_move_a_project() {
 }
 
 #[test]
-fn a_forgotten_password_needs_the_server() {
+fn an_address_without_a_server_is_explained() {
     let mut bench = Bench::new(SIZE, false);
-    bench.click("forgot-password");
+    bench.click("next");
     assert!(bench.shows("A server address looks like"));
     bench.assert_accessible(SIZE, "login");
+
+    bench.click("server");
+    bench.write("http://127.0.0.1:1");
+    bench.press(Key::Enter);
+    bench.wait_until("failing", |bench| bench.shows("can't reach the server"));
+    assert!(bench.is_open("next"));
+}
+
+#[test]
+fn login_sends_the_http_headers() {
+    let mut bench = Bench::new(SIZE, false);
+    bench.enter_server();
+    for (index, name) in ["Authorization", "X-Token"].into_iter().enumerate() {
+        bench.click("add-header");
+        bench.click(&format!("header-name-{index}"));
+        bench.write(name);
+        bench.press(Key::Tab);
+        bench.write("secret");
+    }
+    bench.assert_accessible(SIZE, "login");
+    bench.click("next");
+    assert!(bench.shows("Check the names and values"));
+
+    bench.click("remove-header-0");
+    bench.click("next");
+    bench.wait_until("finding the server", |bench| bench.is_open("log-in"));
+    bench.click("change-server");
+    assert!(bench.is_open("header-name-0"));
+    bench.click("next");
+    bench.wait_until("finding the server", |bench| bench.is_open("log-in"));
+    bench.write("ada@example.org");
+    bench.click("password");
+    bench.write("correct-horse");
+    bench.click("log-in");
+    bench.wait_until("logging in", |bench| bench.shows("Choir"));
+    let requests = bench.server.requests();
+    assert!(requests.len() > 3);
+    for request in requests {
+        assert!(request.contains("x-token: secret"), "{request}");
+    }
 }
 
 #[test]

@@ -12,6 +12,10 @@ pub enum Error {
         status: u16,
         retry_after_seconds: Option<u64>,
     },
+    #[error("the proxy in front of the server refused access, check the HTTP headers")]
+    Gateway,
+    #[error("no Hytte server answers at this address")]
+    NoServer,
     #[error("nobody is logged in")]
     LoggedOut,
     #[error("the server sent an answer that this version cannot read")]
@@ -52,6 +56,8 @@ impl Error {
         match self {
             Self::Refused { status, .. } => Some(*status),
             Self::Offline(_)
+            | Self::Gateway
+            | Self::NoServer
             | Self::LoggedOut
             | Self::Unreadable(_)
             | Self::Gone

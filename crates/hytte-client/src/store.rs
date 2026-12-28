@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::copy::{Event, LocalCopy, Project};
 use crate::error::{Error, Result};
+use crate::headers::Headers;
 use crate::preferences::DevicePreferences;
 use crate::server::ServerAddress;
 
@@ -20,7 +21,8 @@ const ACCOUNT_TABLES: &str = "
         only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
         server TEXT NOT NULL,
         token TEXT NOT NULL,
-        user TEXT NOT NULL
+        user TEXT NOT NULL,
+        headers TEXT NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS preferences (
         only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
@@ -61,6 +63,7 @@ const COPY_TABLES: &str = "
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Session {
     pub server: ServerAddress,
+    pub(crate) headers: Headers,
     pub(crate) token: String,
     pub user: User,
 }
@@ -78,6 +81,9 @@ impl Store {
         db.pragma_update(None, "foreign_keys", true)?;
         let tx = db.transaction()?;
         tx.execute_batch(ACCOUNT_TABLES)?;
+        if !tx.column_exists(None, "session", "headers")? {
+            tx.execute_batch("ALTER TABLE session ADD headers TEXT NOT NULL DEFAULT '{}'")?;
+        }
         let copied_by: Option<String> = tx
             .query_row("SELECT version FROM copy_version", [], |row| row.get(0))
             .optional()?;
@@ -93,17 +99,20 @@ impl Store {
     }
 
     pub fn session(&self) -> Result<Option<Session>> {
-        let row: Option<(String, String, String)> = self
+        let row: Option<(String, String, String, String)> = self
             .0
-            .query_row("SELECT server, token, user FROM session", [], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-            })
+            .query_row(
+                "SELECT server, token, user, headers FROM session",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
             .optional()?;
-        let Some((server, token, user)) = row else {
+        let Some((server, token, user, headers)) = row else {
             return Ok(None);
         };
         Ok(Some(Session {
             server: server.parse().map_err(|_| Error::LoggedOut)?,
+            headers: read(&headers)?,
             token,
             user: read(&user)?,
         }))
@@ -154,11 +163,12 @@ impl Store {
         let tx = self.0.transaction()?;
         clear_copy(&tx)?;
         tx.execute(
-            "INSERT OR REPLACE INTO session VALUES (1, ?, ?, ?)",
+            "INSERT OR REPLACE INTO session VALUES (1, ?, ?, ?, ?)",
             params![
                 session.server.to_string(),
                 session.token,
-                written(&session.user)?
+                written(&session.user)?,
+                written(&session.headers)?
             ],
         )?;
         tx.commit()?;
@@ -289,4 +299,34 @@ fn read<T: DeserializeOwned>(json: &str) -> Result<T> {
 
 fn written(value: &impl Serialize) -> Result<String> {
     serde_json::to_string(value).map_err(Error::Unreadable)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_without_headers_survives_the_update() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            r#"
+            CREATE TABLE session (
+                only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+                server TEXT NOT NULL,
+                token TEXT NOT NULL,
+                user TEXT NOT NULL
+            ) STRICT;
+            INSERT INTO session VALUES (1, 'https://hytte.example.org', 'token', '{
+                "id": "01a2bd49-0000-7000-8000-000000000001", "name": "Ada",
+                "email": "ada@example.org", "language": "en", "role": "admin"
+            }');
+            "#,
+        )
+        .unwrap();
+
+        let session = Store::prepare(db).unwrap().session().unwrap().unwrap();
+
+        assert_eq!(session.token, "token");
+        assert_eq!(session.headers, Headers::default());
+    }
 }
