@@ -232,6 +232,7 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.core)
+    implementation(libs.androidx.core.remoteviews)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(variantOf(libs.jna) { artifactType("aar") })
