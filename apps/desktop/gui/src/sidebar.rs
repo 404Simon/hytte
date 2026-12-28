@@ -2,12 +2,13 @@ use std::sync::Arc;
 
 use hytte_client::Project;
 use hytte_client::types::Calendar;
-use hytte_texts::{fill, start_of_week, week_of};
-use rune::{El, ScrollSpec, col, el, row, text};
+use hytte_texts::{fill, start_of_week};
+use rune::{Color, El, ScrollSpec, Tx, col, el, row, text};
 
-use crate::days::{WEEK, days, is_same_month, weeks_of_month};
+use crate::editor::start_creating;
 use crate::icons::Icon;
 use crate::logo::{logo, mark};
+use crate::month_grid::{self, month_grid};
 use crate::shell::Scene;
 use crate::state::{State, View};
 use crate::theme::{self, Palette, Tones};
@@ -42,6 +43,17 @@ fn rail(scene: &Scene) -> El {
         palette: p,
         ..
     } = scene;
+    let label = s.phrases.texts.editor.create;
+    let create = pressable(el().key("create"), "button", label)
+        .help(label)
+        .size(RAIL_ITEM, RAIL_ITEM)
+        .center()
+        .radius(18.0)
+        .fill(p.accent)
+        .hover_fill(p.accent.mix(Color::WHITE, 0.08))
+        .press_scale(0.95)
+        .child(Icon::Plus.draw(22.0).color(p.on_accent))
+        .on_press(|s: &mut State, tx: &mut Tx| start_creating(s, s.day, None, tx));
     let views = View::ALL.map(|view| {
         let icon = match view {
             View::Month => Icon::Calendar,
@@ -73,6 +85,7 @@ fn rail(scene: &Scene) -> El {
         .gap(8.0)
         .items_center()
         .child(mark(p).mb(12.0))
+        .child(create)
         .children(views)
 }
 
@@ -107,51 +120,14 @@ fn sidebar(scene: &Scene) -> El {
 }
 
 fn mini_month(s: &State, p: &Palette) -> El {
-    let letters = week_of(s.today()).map(|day| {
-        let name = s.phrases.dates.short_weekday(day);
-        let letter: String = name.chars().take(1).collect();
-        el().size(DAY, 24.0)
-            .center()
-            .child(text(letter).font(theme::TINY_STRONG).color(p.faint))
-    });
-    let shown_week = (s.view == View::Week).then(|| start_of_week(s.day));
-    let weeks = weeks_of_month(s.day).into_iter().map(|first| {
-        let is_shown = shown_week == Some(first);
-        let fill = if is_shown { p.ink.alpha(0.15) } else { p.side };
-        row()
-            .radius(DAY / 2.0)
-            .fill(fill)
-            .children(days(first, WEEK).map(|day| {
-                let is_today = day == s.today();
-                let ink = if is_today {
-                    p.on_accent
-                } else if is_shown {
-                    p.ink
-                } else if is_same_month(day, s.day) {
-                    p.soft
-                } else {
-                    p.faint
-                };
-                let label = s.phrases.dates.long_day(day);
-                pressable(el().key(format!("mini-{day}")), "button", label)
-                    .size(DAY, DAY)
-                    .center()
-                    .radius(DAY / 2.0)
-                    .fill(if is_today {
-                        p.accent
-                    } else {
-                        p.accent.alpha(0.0)
-                    })
-                    .hover_fill(if is_today { p.accent } else { p.hover })
-                    .child(
-                        text(day.day().to_string())
-                            .font(theme::tabular(theme::TINY_STRONG))
-                            .color(ink),
-                    )
-                    .on_press(move |s: &mut State| s.show(day))
-            }))
-    });
-    col().child(row().children(letters)).children(weeks)
+    let look = month_grid::Look {
+        prefix: "mini",
+        size: DAY,
+        background: p.side,
+        week: (s.view == View::Week).then(|| start_of_week(s.day)),
+        marked: None,
+    };
+    month_grid(s, p, s.day, &look, State::show)
 }
 
 fn project_group(s: &State, p: &Palette, project: &Arc<Project>) -> El {

@@ -5,6 +5,7 @@ use rune::{Color, oklch_mapped};
 const POSTER: Family = Family::Named("Sofia Sans Extra Condensed");
 
 pub const CONTROL: f32 = 40.0;
+pub const FIELD: f32 = 44.0;
 pub const LARGE_CONTROL: f32 = 48.0;
 pub const ICON: f32 = 20.0;
 pub const SMALL_ICON: f32 = 16.0;
@@ -49,6 +50,7 @@ pub struct Palette {
     pub side: Color,
     pub raised: Color,
     pub hover: Color,
+    pub lifted: Color,
     pub ink: Color,
     pub soft: Color,
     pub faint: Color,
@@ -73,6 +75,7 @@ impl Palette {
             side: pick([0.945, 0.007, 245.0], [0.135, 0.012, 268.0]),
             raised: pick([0.965, 0.005, 245.0], [0.235, 0.016, 268.0]),
             hover: pick([0.93, 0.009, 245.0], [0.275, 0.018, 268.0]),
+            lifted: pick([0.895, 0.012, 245.0], [0.325, 0.02, 268.0]),
             ink: pick([0.22, 0.02, 265.0], [0.965, 0.006, 70.0]),
             soft: pick([0.47, 0.02, 260.0], [0.75, 0.014, 265.0]),
             faint: pick([0.5, 0.016, 255.0], [0.68, 0.016, 265.0]),

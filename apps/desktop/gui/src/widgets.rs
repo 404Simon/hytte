@@ -1,15 +1,25 @@
+use std::rc::Rc;
+
 use hytte_client::core::Date;
 use rune::{
-    Align, Color, Cursor, El, Shadow, TextEdit, Transition, col, el, row, text, text_input,
+    Align, Color, Cursor, El, Shadow, TextEdit, Transition, auto_grow, col, el, row, text,
+    text_input,
 };
 
 use crate::icons::Icon;
 use crate::state::State;
 use crate::theme::{
-    self, CONTROL, DIALOG_RADIUS, FIELD_RADIUS, ICON, LARGE_CONTROL, Palette, poster,
+    self, CONTROL, DIALOG_RADIUS, FIELD_RADIUS, ICON, LARGE_CONTROL, Palette, SMALL_ICON, poster,
 };
 
-const DIALOG_WIDTH: f32 = 448.0;
+pub const DIALOG_WIDTH: f32 = 448.0;
+pub const DIALOG_PADDING: f32 = 28.0;
+
+#[derive(Clone, Copy)]
+pub enum Look {
+    Primary,
+    Quiet,
+}
 
 pub fn pressable(element: El, role: &'static str, label: impl Into<String>) -> El {
     element
@@ -20,16 +30,20 @@ pub fn pressable(element: El, role: &'static str, label: impl Into<String>) -> E
         .cursor(Cursor::Pointer)
 }
 
-pub fn button(p: &Palette, key: &str, label: &str) -> El {
+pub fn button(p: &Palette, key: &str, label: &str, look: Look) -> El {
+    let (fill, hover, ink) = match look {
+        Look::Primary => (p.accent, p.accent.mix(Color::WHITE, 0.08), p.on_accent),
+        Look::Quiet => (p.hover, p.lifted, p.ink),
+    };
     pressable(el().key(key), "button", label)
         .h(LARGE_CONTROL)
         .px(20.0)
         .center()
         .radius(LARGE_CONTROL / 2.0)
-        .fill(p.accent)
-        .hover_fill(p.accent.mix(Color::WHITE, 0.08))
+        .fill(fill)
+        .hover_fill(hover)
         .press_scale(0.97)
-        .child(text(label).font(theme::BODY_BOLD).color(p.on_accent))
+        .child(text(label).font(theme::BODY_BOLD).color(ink))
 }
 
 pub fn enabled(element: El, on: bool) -> El {
@@ -65,6 +79,100 @@ pub fn field(p: &Palette, edit: &TextEdit, key: &str, label: &str) -> El {
         .radius(FIELD_RADIUS)
         .fill(p.hover)
         .focus_border(p.accent)
+}
+
+pub fn notes(
+    p: &Palette,
+    edit: &TextEdit,
+    key: &str,
+    label: &str,
+    lens: impl for<'a> Fn(&'a mut State) -> Option<&'a mut TextEdit> + 'static,
+) -> El {
+    let input = text_input(edit, theme::BODY)
+        .key(key)
+        .label(label)
+        .color(p.ink)
+        .caret(p.ink, p.accent.alpha(0.35))
+        .w_full()
+        .px(16.0)
+        .py(12.0)
+        .on_edit_opt(lens);
+    auto_grow(input, 3, 8)
+        .w_full()
+        .radius(FIELD_RADIUS)
+        .fill(p.hover)
+}
+
+pub fn select(p: &Palette, key: &str, label: &str, shown: &str) -> El {
+    pressable(row().key(key), "combobox", label)
+        .h(theme::FIELD)
+        .pl(16.0)
+        .pr(14.0)
+        .gap(8.0)
+        .items_center()
+        .radius(theme::FIELD / 2.0)
+        .fill(p.hover)
+        .hover_fill(p.lifted)
+        .child(text(shown).font(theme::BODY_STRONG).color(p.ink))
+        .child(Icon::ChevronDown.draw(SMALL_ICON).color(p.soft))
+}
+
+pub fn toggle(p: &Palette, key: &str, label: &str, is_on: bool) -> El {
+    let (track, left) = if is_on {
+        (p.accent, 24.0)
+    } else {
+        (p.hover, 4.0)
+    };
+    let knob = el()
+        .absolute(left, 4.0)
+        .size(20.0, 20.0)
+        .radius(10.0)
+        .fill(p.panel);
+    pressable(row().key(key), "switch", label)
+        .checked(is_on)
+        .w_full()
+        .h(theme::FIELD)
+        .gap(12.0)
+        .items_center()
+        .justify_between()
+        .child(text(label).font(theme::BODY_STRONG).color(p.ink))
+        .child(el().size(48.0, 28.0).radius(14.0).fill(track).child(knob))
+}
+
+pub fn choice(
+    p: &Palette,
+    key: &str,
+    label: &str,
+    options: &[(&str, bool)],
+    choose: impl Fn(&mut State, usize) + 'static,
+) -> El {
+    let choose = Rc::new(choose);
+    let options = options.iter().enumerate().map(|(index, (option, chosen))| {
+        let (fill, hover, ink) = if *chosen {
+            (p.panel, p.panel, p.ink)
+        } else {
+            (p.hover, p.lifted, p.soft)
+        };
+        let choose = Rc::clone(&choose);
+        pressable(el().key(format!("{key}-{index}")), "radio", *option)
+            .checked(*chosen)
+            .h(CONTROL)
+            .grow(1.0)
+            .center()
+            .radius(CONTROL / 2.0)
+            .fill(fill)
+            .hover_fill(hover)
+            .child(text(*option).font(theme::BODY_BOLD).color(ink))
+            .on_press(move |s: &mut State| choose(s, index))
+    });
+    row()
+        .role("radiogroup")
+        .label(label)
+        .w_full()
+        .padding(4.0)
+        .radius(CONTROL / 2.0 + 4.0)
+        .fill(p.hover)
+        .children(options)
 }
 
 pub fn labelled(p: &Palette, label: &str, input: El) -> El {
@@ -103,7 +211,7 @@ pub fn backdrop(p: &Palette) -> El {
 pub fn dialog(
     p: &Palette,
     title: &str,
-    height: f32,
+    (width, height): (f32, f32),
     close: impl Fn(&mut State) + 'static,
     content: El,
 ) -> El {
@@ -111,7 +219,7 @@ pub fn dialog(
         .key("dialog-body")
         .w_full()
         .max_h(height * 0.85)
-        .padding(28.0)
+        .padding(DIALOG_PADDING)
         .scroll(rune::ScrollSpec::default())
         .child(
             text(title)
@@ -125,7 +233,7 @@ pub fn dialog(
     backdrop(p).key("dialog").center().child(
         el().role("dialog")
             .label(title)
-            .w(DIALOG_WIDTH)
+            .w(width)
             .max_w_frac(0.94)
             .radius(DIALOG_RADIUS)
             .fill(p.popup)

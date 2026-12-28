@@ -1,9 +1,10 @@
 use hytte_client::Theme;
 use rune::{Cx, El, el, row, text};
 
-use crate::state::State;
+use crate::state::{Dialog, State};
 use crate::theme::{self, PANEL_RADIUS, Palette};
-use crate::{calendar, event_sheet, login, sidebar};
+use crate::widgets::pressable;
+use crate::{calendar, delete, editor, event_sheet, login, popup, sidebar};
 
 const GAP: f32 = 8.0;
 const DOCK_FROM: f32 = 1360.0;
@@ -36,8 +37,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         docked: width >= DOCK_FROM,
     };
     root.child(signed_in(&scene, width, height))
-        .children(day_dialog(&scene, height))
         .children(covering_sheet(&scene, height))
+        .children(dialog(&scene, width, height))
+        .children(s.popup.as_ref().map(|popup| popup::view(s, &p, popup)))
         .children(toast(s, &p).or_else(|| offline(s, &p)))
 }
 
@@ -75,31 +77,50 @@ fn covering_sheet(scene: &Scene, height: f32) -> Option<El> {
     Some(event_sheet::covering(scene, opened, height))
 }
 
-fn day_dialog(scene: &Scene, height: f32) -> Option<El> {
-    let day = scene.state.opened_day?;
-    Some(calendar::day_dialog(scene, day, height))
+fn dialog(scene: &Scene, width: f32, height: f32) -> Option<El> {
+    Some(match scene.state.dialog.as_ref()? {
+        Dialog::Day(day) => calendar::day_dialog(scene, *day, height),
+        Dialog::Editor(editor) => editor::view(scene, editor, (width, height)),
+        Dialog::Delete(deletion) => delete::view(scene, deletion, height),
+    })
 }
 
-fn notice(p: &Palette, message: &str) -> El {
+fn notice(p: &Palette, message: &str, action: Option<El>) -> El {
     row()
         .pin(Some(0.0), None, Some(0.0), Some(24.0))
         .justify_center()
         .child(
-            el().role("status")
+            row()
+                .role("status")
                 .h(NOTICE)
-                .px(20.0)
-                .center()
+                .pl(20.0)
+                .pr(if action.is_some() { 8.0 } else { 20.0 })
+                .gap(12.0)
+                .items_center()
                 .radius(NOTICE / 2.0)
                 .fill(p.ink)
-                .child(text(message).font(theme::BODY_STRONG).color(p.panel)),
+                .child(text(message).font(theme::BODY_STRONG).color(p.panel))
+                .children(action),
         )
 }
 
 fn toast(s: &State, p: &Palette) -> Option<El> {
     let toast = s.toast.as_ref()?;
-    Some(notice(p, &toast.text))
+    let undo = toast.undo.map(|undo| {
+        let label = s.phrases.texts.common.undo;
+        pressable(el().key("undo"), "button", label)
+            .h(32.0)
+            .px(14.0)
+            .center()
+            .radius(16.0)
+            .fill(p.panel.alpha(0.2))
+            .hover_fill(p.panel.alpha(0.3))
+            .child(text(label).font(theme::BODY_BOLD).color(p.panel))
+            .on_press(move |s: &mut State| s.undo(undo))
+    });
+    Some(notice(p, &toast.text, undo))
 }
 
 fn offline(s: &State, p: &Palette) -> Option<El> {
-    (!s.data.online).then(|| notice(p, s.phrases.texts.connection.offline))
+    (!s.data.online).then(|| notice(p, s.phrases.texts.connection.offline, None))
 }

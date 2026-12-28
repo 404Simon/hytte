@@ -1,10 +1,11 @@
-use rune::{El, el, row, text};
+use rune::{Color, El, Tx, el, row, text};
 
+use crate::editor::start_creating;
 use crate::icons::Icon;
 use crate::landscape::landscape;
 use crate::shell::Scene;
 use crate::state::{State, View};
-use crate::theme::{self, CONTROL, Palette, poster};
+use crate::theme::{self, CONTROL, ICON, Palette, poster};
 use crate::widgets::{pressable, round_button};
 
 const TALL: f32 = 184.0;
@@ -16,7 +17,7 @@ pub fn height(height: f32) -> f32 {
     if height < SHORT_BELOW { SHORT } else { TALL }
 }
 
-pub fn view(scene: &Scene, width: f32, height: f32) -> El {
+pub fn view(scene: &Scene, width: f32, height: f32, is_wide: bool) -> El {
     let Scene {
         state: s,
         palette: p,
@@ -28,6 +29,7 @@ pub fn view(scene: &Scene, width: f32, height: f32) -> El {
     } else {
         (84.0, 30.0)
     };
+    let create = is_wide.then(|| create_button(s, p));
     el().size(width, height)
         .child(landscape(p, s.day, width, height))
         .child(
@@ -35,7 +37,7 @@ pub fn view(scene: &Scene, width: f32, height: f32) -> El {
                 .pin(Some(16.0), Some(14.0), Some(16.0), None)
                 .justify_between()
                 .child(steps(s, p))
-                .child(tabs(s, p)),
+                .child(row().gap(8.0).child(tabs(s, p)).children(create)),
         )
         .child(
             row()
@@ -44,6 +46,23 @@ pub fn view(scene: &Scene, width: f32, height: f32) -> El {
                 .child(text(title).role("heading").font(poster(size)).color(p.ink))
                 .child(text(detail).font(poster(size)).color(p.ink.alpha(0.6))),
         )
+}
+
+fn create_button(s: &State, p: &Palette) -> El {
+    let label = s.phrases.texts.editor.create;
+    pressable(row().key("create"), "button", label)
+        .h(CONTROL)
+        .pl(12.0)
+        .pr(18.0)
+        .gap(6.0)
+        .items_center()
+        .radius(CONTROL / 2.0)
+        .fill(p.accent)
+        .hover_fill(p.accent.mix(Color::WHITE, 0.08))
+        .press_scale(0.95)
+        .child(Icon::Plus.draw(ICON).color(p.on_accent))
+        .child(text(label).font(theme::SMALL_BOLD).color(p.on_accent))
+        .on_press(|s: &mut State, tx: &mut Tx| start_creating(s, s.day, None, tx))
 }
 
 fn title(s: &State) -> (String, String) {
