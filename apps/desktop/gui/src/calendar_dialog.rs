@@ -1,33 +1,26 @@
 use std::sync::Arc;
 
 use hytte_client::types::{
-    Calendar, CalendarDetails, Color, DefaultReminders, Name, Preferences, ProjectId, Reminders,
+    Calendar, CalendarDetails, DefaultReminders, Name, Preferences, ProjectId, Reminders,
 };
 use hytte_client::{Deleted, Project};
 use hytte_texts::fill;
-use rune::{El, Tx, col, el, row, text};
+use rune::{El, Tx, col, text};
 
 use crate::action::Area;
+use crate::color_field::{ChosenColor, color_field};
 use crate::confirm::Confirm;
 use crate::form::{self, Form, Input, Kind};
 use crate::reminders::{Chosen, chips, device_hint};
 use crate::shell::Scene;
 use crate::state::{Dialog, State, Undo};
-use crate::theme::{self, CONTROL, Palette, Tones};
-use crate::widgets::{
-    DIALOG_WIDTH, Look, button, dialog, enabled, labelled, pressable, sidebar_toggle,
-};
-
-const COLORS: [&str; 10] = [
-    "#e0567a", "#d9483b", "#e08a2a", "#c9a21c", "#7fa62b", "#2f9e5c", "#22a7b0", "#3b82d6",
-    "#6a63d9", "#a45bd6",
-];
-const USUAL_COLOR: &str = "#3b82d6";
+use crate::theme::{self, Palette};
+use crate::widgets::{DIALOG_WIDTH, Look, button, dialog, enabled, sidebar_toggle, text_link};
 
 pub struct CalendarDialog {
     project: Arc<Project>,
     calendar: Option<Arc<Calendar>>,
-    color: Color,
+    color: ChosenColor,
     timed: Chosen,
     all_day: Chosen,
     pub form: Form,
@@ -39,11 +32,8 @@ impl CalendarDialog {
         let reminders = calendar
             .as_ref()
             .map(|calendar| &calendar.preferences.reminders);
-        let color = calendar
-            .as_ref()
-            .map_or(USUAL_COLOR, |calendar| &calendar.color);
         let dialog = Self {
-            color: Color(color.to_owned()),
+            color: ChosenColor::new(calendar.as_ref().map(|calendar| &calendar.color)),
             timed: Chosen::new(reminders.map_or(&none, |usual| &usual.timed), false),
             all_day: Chosen::new(reminders.map_or(&none, |usual| &usual.all_day), true),
             form: Form::new([calendar.as_ref().map_or("", |calendar| &calendar.name)]),
@@ -118,7 +108,9 @@ pub fn view(scene: &Scene, open: &CalendarDialog, height: f32) -> El {
     let choices = col()
         .w_full()
         .gap(16.0)
-        .children(editable.then(|| colors(s, p, open)))
+        .children(
+            editable.then(|| color_field(s, p, &open.color, |s| Some(&mut current(s)?.color))),
+        )
         .child(chips(s, p, texts.reminders.timed, &open.timed, |s| {
             Some(&mut current(s)?.timed)
         }))
@@ -141,6 +133,7 @@ pub fn view(scene: &Scene, open: &CalendarDialog, height: f32) -> El {
         .children(read_only)
         .children(shown)
         .child(form)
+        .children(settings_link(s, p, open))
         .children(remove_button(s, p, open));
     let size = (DIALOG_WIDTH, height);
     dialog(p, &title, size, |s| s.dialog = None, content)
@@ -154,41 +147,16 @@ pub fn toggle_in<Id: PartialEq>(hidden: &mut Vec<Id>, id: Id) {
     }
 }
 
-fn colors(s: &State, p: &Palette, open: &CalendarDialog) -> El {
-    let label = s.phrases.texts.calendars.color;
-    let own = open.calendar.as_ref().map(|calendar| &*calendar.color);
-    let own = own.filter(|own| !COLORS.contains(&own.as_str()));
-    let options = own.map(String::as_str).into_iter().chain(COLORS);
-    let options = options.map(|color| {
-        let bar = Tones::of(p, color).bar;
-        let is_chosen = open.color.as_str() == color;
-        let ring = if is_chosen { bar } else { bar.alpha(0.0) };
-        let chosen = Color(color.to_owned());
-        pressable(el().key(format!("color-{color}")), "radio", color)
-            .checked(is_chosen)
-            .size(CONTROL, CONTROL)
-            .center()
-            .radius(15.0)
-            .border(3.0, ring)
-            .child(
-                el().size(CONTROL - 12.0, CONTROL - 12.0)
-                    .radius(10.0)
-                    .fill(bar),
-            )
-            .on_press(move |s: &mut State| {
-                if let Some(open) = current(s) {
-                    open.color = chosen.clone();
-                }
-            })
-    });
-    let options = row()
-        .role("radiogroup")
-        .label(label)
-        .w_full()
-        .gap(8.0)
-        .flex_wrap()
-        .children(options);
-    labelled(p, label, options)
+fn settings_link(s: &State, p: &Palette, open: &CalendarDialog) -> Option<El> {
+    let texts = &s.phrases.texts.subscriptions;
+    let label = if open.calendar.is_none() {
+        texts.open
+    } else if open.is_subscribed() && open.project.is_personal() {
+        texts.manage
+    } else {
+        return None;
+    };
+    Some(text_link(p, "to-settings", label).on_press(State::leave_for_settings))
 }
 
 fn remove_button(s: &State, p: &Palette, open: &CalendarDialog) -> Option<El> {
@@ -213,7 +181,7 @@ fn save(s: &mut State, _: &mut Tx) {
         return;
     };
     let details = open.is_editable().then(|| CalendarDetails {
-        color: open.color.clone(),
+        color: open.color.color.clone(),
         name: Name(name),
     });
     let id = open.calendar.as_ref().map(|calendar| calendar.id);

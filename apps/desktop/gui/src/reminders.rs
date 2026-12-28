@@ -3,15 +3,14 @@ use std::collections::BTreeSet;
 use hytte_client::Occurrence;
 use hytte_client::types::Reminders;
 use hytte_texts::fill;
-use rune::{El, Tx, col, el, row, text};
+use rune::{El, col, el, row, text};
 
 use crate::action::{Action, Area};
-use crate::pages::Page;
 use crate::shell::Scene;
 use crate::state::{Dialog, State};
 use crate::theme::{self, CONTROL, Palette};
 use crate::widgets::{
-    DIALOG_WIDTH, Look, button, dialog, enabled, error_text, labelled, pressable,
+    DIALOG_WIDTH, Look, button, dialog, enabled, error_text, labelled, pressable, text_link,
 };
 
 const HOUR: i32 = 60;
@@ -181,18 +180,8 @@ pub fn device_hint(s: &State, p: &Palette) -> Option<El> {
         return None;
     }
     let texts = &s.phrases.texts.reminders;
-    let settings = pressable(el().key("open-settings"), "link", texts.open_settings)
-        .min_h(24.0)
-        .justify_center()
-        .child(
-            text(texts.open_settings)
-                .font(theme::SMALL_STRONG)
-                .color(p.accent_text),
-        )
-        .on_press(|s: &mut State, _: &mut Tx| {
-            s.dialog = None;
-            s.go_to(Page::Settings);
-        });
+    let settings =
+        text_link(p, "open-settings", texts.open_settings).on_press(State::leave_for_settings);
     let hint = text(texts.device_off).font(theme::SMALL).color(p.soft);
     Some(
         row()

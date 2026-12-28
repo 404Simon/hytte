@@ -4,12 +4,15 @@ mod action;
 mod answers;
 mod calendar;
 mod calendar_dialog;
+mod color_field;
 mod confirm;
 mod days;
 mod delete;
+mod destination;
 mod editor;
 mod event_sheet;
 mod form;
+mod google;
 mod icons;
 mod invite;
 mod keys;
@@ -27,6 +30,7 @@ mod shared_link;
 mod shell;
 mod sidebar;
 mod state;
+mod subscriptions;
 mod theme;
 mod widgets;
 
@@ -42,12 +46,17 @@ use tokio::runtime::Runtime;
 use link::Link;
 use state::State;
 
+const APP_ID: &str = "hytte";
 const FIGTREE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/figtree.ttf"));
 const SOFIA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sofia.ttf"));
 const SIZE: (f32, f32) = (1440.0, 900.0);
 const MIN_SIZE: (f32, f32) = (760.0, 560.0);
 
 fn main() -> anyhow::Result<()> {
+    rune::url_schemes([destination::SCHEME]);
+    if !rune::single_instance(APP_ID) {
+        return Ok(());
+    }
     let runtime = Runtime::new()?;
     let place = Place::find()?;
     let daemon = runtime.block_on(Daemon::connect_or_start(&place))?;
@@ -65,6 +74,7 @@ fn app(runtime: Runtime, place: Place, daemon: Arc<Daemon>) -> App<State> {
     let app = App::new(spec);
     let link = Link::new(runtime, place, daemon, app.handle());
     app.init(move || State::new(link))
-        .app_id("hytte")
+        .app_id(APP_ID)
+        .on_open_url(destination::open)
         .on_key_capture(keys::capture)
 }

@@ -18,6 +18,9 @@ pub const NEWS: &str = "01a2bd49-0000-7000-8000-000000000302";
 pub const CONCERT: &str = "01a2bd49-0000-7000-8000-000000000201";
 pub const CREATED: &str = "01a2bd49-0000-7000-8000-000000000012";
 pub const CONCERTS: &str = "01a2bd49-0000-7000-8000-000000000011";
+pub const FEED: &str = "01a2bd49-0000-7000-8000-000000000401";
+pub const ACCOUNT: &str = "01a2bd49-0000-7000-8000-000000000402";
+const GOOGLE_FEED: &str = "01a2bd49-0000-7000-8000-000000000403";
 const PERSONAL: &str = "01a2bd49-0000-7000-8000-000000000020";
 const PASSWORD: &str = "correct-horse";
 
@@ -109,6 +112,12 @@ impl Content {
             self.revision += 1;
             let request = format!("{} {}", route.0, route.1);
             self.written.push((request, body.clone()));
+        }
+        if ["/subscriptions", "/google"]
+            .iter()
+            .any(|path| route.1.starts_with(path))
+        {
+            return connected(route, body);
         }
         let answer = match route {
             ("POST", "/auth/login") if body["password"] != PASSWORD => return (401, Value::Null),
@@ -282,6 +291,51 @@ impl Content {
             "locked": false,
         })
     }
+}
+
+fn connected(route: (&str, &str), body: &Value) -> (u16, Value) {
+    let answer = match route {
+        ("GET", "/subscriptions") => json!([
+            subscription(
+                FEED,
+                "Holidays",
+                &json!({
+                    "kind": "address", "address": "https://example.org/holidays.ics",
+                })
+            ),
+            subscription(
+                GOOGLE_FEED,
+                "Training",
+                &json!({
+                    "kind": "google", "editable": true, "email": "ada@example.com",
+                })
+            ),
+        ]),
+        ("GET", "/google") => json!({
+            "configured": true,
+            "accounts": [{"id": ACCOUNT, "email": "ada@example.com", "expired": false}],
+        }),
+        ("GET", path) if path.starts_with("/google/accounts/") => json!([
+            {"id": "training", "name": "Training", "color": "#33b679", "subscriptionId": GOOGLE_FEED},
+            {"id": "family", "name": "Family", "color": "#d50000"},
+        ]),
+        ("POST", "/google/accounts") if body["code"] != "4/0A" => return (403, Value::Null),
+        ("POST", "/google/accounts") => json!({"id": ACCOUNT}),
+        ("POST", path) if path.starts_with("/google/accounts/") => json!({"id": GOOGLE_FEED}),
+        ("POST", "/subscriptions") if body["address"] == "https://example.org" => {
+            return (422, Value::Null);
+        }
+        ("POST" | "PUT" | "DELETE", _) => Value::Null,
+        _ => return (404, Value::Null),
+    };
+    (200, answer)
+}
+
+fn subscription(id: &str, name: &str, source: &Value) -> Value {
+    json!({
+        "id": id, "name": name, "color": "#33b679", "source": source, "links": [],
+        "failed": false, "loadedAt": 1_767_000_000,
+    })
 }
 
 fn calendar(id: &str, name: &str, color: &str) -> Value {

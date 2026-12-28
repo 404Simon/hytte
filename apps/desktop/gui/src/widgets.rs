@@ -57,6 +57,18 @@ pub fn small_button(p: &Palette, key: &str, label: &str) -> El {
         .radius(theme::FIELD / 2.0)
 }
 
+pub fn text_link(p: &Palette, key: &str, label: &str) -> El {
+    pressable(el().key(key), "link", label)
+        .min_h(28.0)
+        .center()
+        .child(
+            text(label)
+                .font(theme::SMALL_STRONG)
+                .color(p.accent_text)
+                .wrap(),
+        )
+}
+
 pub fn enabled(element: El, on: bool) -> El {
     if on {
         element

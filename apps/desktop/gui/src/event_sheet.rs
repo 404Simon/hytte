@@ -105,7 +105,7 @@ fn join(s: &State, p: &Palette, extras: &Extras) -> Option<El> {
         .find(|call| call.kind == CallKind::Video)?;
     let url = call.url.clone();
     let join = button(p, "join", s.phrases.texts.event.join, Look::Primary)
-        .on_press(move |s: &mut State, tx: &mut Tx| open_link(s, &url, tx));
+        .on_press(move |s: &mut State, tx: &mut Tx| s.open_link(&url, tx));
     Some(
         col()
             .key("call")
@@ -121,12 +121,6 @@ fn code(s: &State, p: &Palette, call: &Call) -> Option<El> {
     let code = call.code.as_deref()?;
     let label = fill(s.phrases.texts.event.code, &[("code", code)]);
     Some(text(label).font(theme::SMALL).color(p.soft))
-}
-
-fn open_link(s: &mut State, url: &str, tx: &mut Tx) {
-    if tx.open_url(url).is_err() {
-        s.toast(s.phrases.texts.errors.unexpected.to_owned(), tx);
-    }
 }
 
 fn members_of<'a>(s: &'a State, opened: &Occurrence) -> &'a [Member] {
@@ -371,7 +365,7 @@ fn linked(p: &Palette, content: &str, links: Vec<(std::ops::Range<usize>, String
         })
         .font(theme::BODY)
         .color(p.ink)
-        .on_link(open_link)
+        .on_link(State::open_link)
 }
 
 fn links_in(content: &str) -> Vec<(std::ops::Range<usize>, String)> {
