@@ -8,8 +8,8 @@ use crate::icons::Icon;
 use crate::shell::Scene;
 use crate::state::State;
 use crate::theme::{self, PANEL_RADIUS, Palette, Tones, poster};
-use crate::widgets::{Look, backdrop, button, icon_row, round_button, shadow};
-use crate::{answers, delete};
+use crate::widgets::{Look, backdrop, button, icon_row, pressable, round_button, shadow};
+use crate::{answers, delete, reminders};
 
 pub const DOCKED: f32 = 368.0;
 const COVERING: f32 = 400.0;
@@ -272,12 +272,30 @@ fn rows(s: &State, p: &Palette, opened: &Occurrence) -> El {
     let mut rows: Vec<El> = Vec::new();
     rows.extend(written(Icon::Place, &wording.location));
     rows.extend(repeat.map(|repeat| icon_row(p, Icon::Repeat, plain(&s.phrases.repeat(repeat)))));
+    rows.push(icon_row(p, Icon::Bell, reminder_link(s, p, opened)));
     rows.push(icon_row(p, Icon::Calendar, calendar));
     rows.extend(written(Icon::Text, &wording.description));
     if let Some(extras) = opened.extras() {
         rows.extend(extra_rows(s, p, extras));
     }
     col().w_full().gap(16.0).children(rows)
+}
+
+fn reminder_link(s: &State, p: &Palette, opened: &Occurrence) -> El {
+    let all_day = opened.source.event.is_all_day();
+    let reminders = reminders::of(opened).iter();
+    let reminders: Vec<_> = reminders
+        .map(|minutes| s.phrases.reminder(*minutes, all_day))
+        .collect();
+    let label = if reminders.is_empty() {
+        s.phrases.texts.reminders.none.to_owned()
+    } else {
+        reminders.join("\n")
+    };
+    let underline = Span::new(0, label.len()).underline(p.faint);
+    pressable(el().key("reminders"), "button", label.as_str())
+        .child(rich(label, vec![underline]).font(theme::BODY).color(p.ink))
+        .on_press(reminders::choose)
 }
 
 fn extra_rows(s: &State, p: &Palette, extras: &Extras) -> Vec<El> {

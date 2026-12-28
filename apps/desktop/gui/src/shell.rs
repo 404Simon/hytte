@@ -4,7 +4,10 @@ use rune::{Cx, El, el, row, text};
 use crate::state::{Dialog, State};
 use crate::theme::{self, PANEL_RADIUS, Palette};
 use crate::widgets::pressable;
-use crate::{calendar, delete, editor, event_sheet, login, pages, popup, sidebar};
+use crate::{
+    calendar, calendar_dialog, confirm, delete, editor, event_sheet, invite, login, new_project,
+    pages, popup, reminders, shared_link, sidebar,
+};
 
 const GAP: f32 = 8.0;
 const DOCK_FROM: f32 = 1360.0;
@@ -86,6 +89,12 @@ fn dialog(scene: &Scene, width: f32, height: f32) -> Option<El> {
         Dialog::Day(day) => calendar::day_dialog(scene, *day, height),
         Dialog::Editor(editor) => editor::view(scene, editor, (width, height)),
         Dialog::Delete(deletion) => delete::view(scene, deletion, height),
+        Dialog::Calendar(open) => calendar_dialog::view(scene, open, height),
+        Dialog::Confirm(confirm) => confirm::view(scene, confirm, height),
+        Dialog::Invite(invite) => invite::view(scene, invite, height),
+        Dialog::NewProject(form) => new_project::view(scene, form, height),
+        Dialog::Reminders(open) => reminders::view(scene, open, height),
+        Dialog::SharedLink(shared) => shared_link::view(scene, shared, height),
     })
 }
 

@@ -19,6 +19,7 @@ pub const DIALOG_PADDING: f32 = 28.0;
 pub enum Look {
     Primary,
     Quiet,
+    Danger,
 }
 
 pub fn pressable(element: El, role: &'static str, label: impl Into<String>) -> El {
@@ -34,6 +35,7 @@ pub fn button(p: &Palette, key: &str, label: &str, look: Look) -> El {
     let (fill, hover, ink) = match look {
         Look::Primary => (p.accent, p.accent.mix(Color::WHITE, 0.08), p.on_accent),
         Look::Quiet => (p.hover, p.lifted, p.ink),
+        Look::Danger => (p.hover, p.lifted, p.danger),
     };
     pressable(el().key(key), "button", label)
         .h(LARGE_CONTROL)
@@ -44,6 +46,13 @@ pub fn button(p: &Palette, key: &str, label: &str, look: Look) -> El {
         .hover_fill(hover)
         .press_scale(0.97)
         .child(text(label).font(theme::BODY_BOLD).color(ink))
+}
+
+pub fn small_button(p: &Palette, key: &str, label: &str) -> El {
+    button(p, key, label, Look::Quiet)
+        .h(theme::FIELD)
+        .px(16.0)
+        .radius(theme::FIELD / 2.0)
 }
 
 pub fn enabled(element: El, on: bool) -> El {
@@ -137,6 +146,10 @@ pub fn toggle(p: &Palette, key: &str, label: &str, is_on: bool) -> El {
         .justify_between()
         .child(text(label).font(theme::BODY_STRONG).color(p.ink))
         .child(el().size(48.0, 28.0).radius(14.0).fill(track).child(knob))
+}
+
+pub fn sidebar_toggle(p: &Palette, label: &str, is_shown: bool) -> El {
+    toggle(p, "sidebar-shown", label, is_shown)
 }
 
 pub fn choice(

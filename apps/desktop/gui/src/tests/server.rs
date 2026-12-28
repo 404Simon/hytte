@@ -16,7 +16,8 @@ pub const HOME: &str = "01a2bd49-0000-7000-8000-000000000022";
 pub const INVITE: &str = "01a2bd49-0000-7000-8000-000000000301";
 pub const NEWS: &str = "01a2bd49-0000-7000-8000-000000000302";
 pub const CONCERT: &str = "01a2bd49-0000-7000-8000-000000000201";
-const CONCERTS: &str = "01a2bd49-0000-7000-8000-000000000011";
+pub const CREATED: &str = "01a2bd49-0000-7000-8000-000000000012";
+pub const CONCERTS: &str = "01a2bd49-0000-7000-8000-000000000011";
 const PERSONAL: &str = "01a2bd49-0000-7000-8000-000000000020";
 const PASSWORD: &str = "correct-horse";
 
@@ -31,6 +32,7 @@ struct Content {
     answers: Vec<Value>,
     written: Vec<(String, Value)>,
     created: Vec<Value>,
+    sidebar: Value,
     is_invited: bool,
     is_read: bool,
 }
@@ -45,6 +47,9 @@ impl Server {
             answers: Vec::new(),
             written: Vec::new(),
             created: Vec::new(),
+            sidebar: json!({
+                "calendarOrder": [], "hiddenCalendars": [], "hiddenProjects": [], "projectOrder": [],
+            }),
             is_invited: true,
             is_read: false,
         }));
@@ -111,7 +116,7 @@ impl Content {
             ("GET", "/auth/me") => user,
             ("GET", "/projects") => json!([
                 {"id": PERSONAL, "revision": self.revision, "role": "owner", "kind": "personal"},
-                {"id": CHOIR, "revision": self.revision, "role": "editor", "kind": "shared", "name": "Choir"},
+                {"id": CHOIR, "revision": self.revision, "role": "owner", "kind": "shared", "name": "Choir"},
             ]),
             ("GET", "/inbox") => self.inbox(),
             ("POST", "/inbox/read") => {
@@ -126,9 +131,27 @@ impl Content {
                 self.is_invited = false;
                 Value::Null
             }
-            ("GET", "/sidebar") => json!({
-                "calendarOrder": [], "hiddenCalendars": [], "hiddenProjects": [], "projectOrder": [],
+            ("GET", "/sidebar") => self.sidebar.clone(),
+            ("PUT", "/sidebar") => {
+                self.sidebar = body.clone();
+                Value::Null
+            }
+            ("GET", path) if path.ends_with("/invites") => json!([
+                {"id": INVITE, "email": "mira@example.org", "role": "viewer"},
+            ]),
+            ("GET", path) if path.ends_with("/trash") => json!({
+                "calendars": [],
+                "events": [{
+                    "id": CONCERT, "calendarId": CONCERTS, "title": "Old rehearsal",
+                    "firstDay": self.today, "deletedAt": 1_767_000_000,
+                }],
+                "occurrences": [],
             }),
+            ("POST", path) if path.ends_with("/invites") => json!({
+                "id": INVITE, "email": body["email"], "role": body["role"], "token": "secret",
+            }),
+            ("POST", path) if path.ends_with("/calendars") => calendar(CREATED, "New", "#d50000"),
+            ("PATCH" | "PUT" | "DELETE", path) if path.starts_with("/projects/") => Value::Null,
             ("GET", path) if path.ends_with("/members") => json!([
                 {"id": ADA, "name": "Ada", "email": "ada@example.org", "role": "editor"},
                 {"id": BO, "name": "Bo", "email": "bo@example.org", "role": "owner"},
@@ -153,7 +176,7 @@ impl Content {
                     .retain(|event| !path.ends_with(event["id"].as_str().unwrap_or("-")));
                 Value::Null
             }
-            ("PATCH" | "POST", path) if path.starts_with("/events/") => Value::Null,
+            ("PATCH" | "POST" | "PUT", path) if path.starts_with("/events/") => Value::Null,
             _ => return (404, Value::Null),
         };
         (200, answer)

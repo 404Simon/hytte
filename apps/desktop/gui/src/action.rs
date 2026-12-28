@@ -7,6 +7,16 @@ pub enum Area {
     Page,
 }
 
+impl Area {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Login => "login",
+            Self::Dialog => "dialog",
+            Self::Page => "page",
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Action {
     running: Option<Ticket>,
