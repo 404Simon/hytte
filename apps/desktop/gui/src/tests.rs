@@ -466,7 +466,7 @@ fn the_inbox_answers_invites_and_marks_news_as_read() {
 #[test]
 fn a_password_changes_only_with_the_current_one() {
     let mut bench = Bench::new(SIZE, true);
-    bench.click("settings");
+    bench.open_settings();
     let change = |bench: &mut Bench, current: &str| {
         bench.click("page-0");
         bench.write(current);
@@ -492,7 +492,7 @@ fn a_password_changes_only_with_the_current_one() {
 #[test]
 fn logging_out_returns_to_the_login() {
     let mut bench = Bench::new(SIZE, true);
-    bench.click("settings");
+    bench.open_settings();
     bench.click("log-out");
     bench.wait_until("logging out", |bench| bench.is_open("log-in"));
 }
@@ -523,7 +523,7 @@ fn every_page_is_accessible_and_fits() {
 fn every_dialog_of_a_project_is_accessible_and_fits() {
     for size in SIZES {
         let mut bench = Bench::new(size, true);
-        bench.click("settings");
+        bench.open_settings();
         bench.click("settings-new-project");
         bench.assert_accessible(size, "new project");
         bench.press(Key::Escape);
