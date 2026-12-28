@@ -176,7 +176,8 @@
     "link": "Link",
     "copyLink": "Copy link",
     "copied": "Copied",
-    "back": "Back"
+    "back": "Back",
+    "reveal": "Show input"
   },
   "event": {
     "guests": "Who’s coming",

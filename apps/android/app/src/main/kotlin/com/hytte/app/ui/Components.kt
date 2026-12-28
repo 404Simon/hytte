@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
@@ -24,18 +25,22 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +50,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Eye
+import com.composables.icons.lucide.EyeOff
+import com.composables.icons.lucide.Lucide
+import com.hytte.app.R
 
 private val FieldShape = RoundedCornerShape(16.dp)
 
@@ -137,6 +146,8 @@ fun Field(
         onDone == null -> ImeAction.Next
         else -> ImeAction.Done
     }
+    val isSecret = keyboard == KeyboardType.Password
+    var isRevealed by remember { mutableStateOf(false) }
     val isProse = keyboard == KeyboardType.Text
     val capitals = if (isProse) KeyboardCapitalization.Sentences else KeyboardCapitalization.None
     val options = KeyboardOptions(capitals, isProse, keyboard, action)
@@ -144,22 +155,25 @@ fun Field(
     val style = Body.copy(color = palette.ink)
     val input = modifier.fillMaxWidth().semantics { contentDescription = label }
     val decorator = TextFieldDecorator { content ->
-        Box(
+        Row(
             Modifier.heightIn(min = 48.dp).background(palette.field, FieldShape)
-                .border(2.dp, if (focused) palette.accent else Color.Transparent, FieldShape)
-                .padding(16.dp, 12.dp),
-            Alignment.CenterStart,
+                .border(2.dp, if (focused) palette.accent else Color.Transparent, FieldShape),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.text.isEmpty()) Text(placeholder, color = palette.faint, maxLines = 1)
-            content()
+            Box(Modifier.weight(1f).padding(16.dp, 12.dp), Alignment.CenterStart) {
+                if (state.text.isEmpty()) Text(placeholder, color = palette.faint, maxLines = 1)
+                content()
+            }
+            if (isSecret) RevealToggle(isRevealed) { isRevealed = it }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = palette.soft, style = SmallStrong)
-        if (keyboard == KeyboardType.Password) {
+        if (isSecret) {
             BasicSecureTextField(
                 state, input, textStyle = style, keyboardOptions = options, onKeyboardAction = handler,
                 interactionSource = interactions, cursorBrush = SolidColor(palette.accent), decorator = decorator,
+                textObfuscationMode = if (isRevealed) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
             )
         } else {
             BasicTextField(
@@ -169,6 +183,19 @@ fun Field(
             )
         }
     }
+}
+
+@Composable
+private fun RevealToggle(isRevealed: Boolean, change: (Boolean) -> Unit) = Box(
+    Modifier.size(48.dp).clip(CircleShape).toggleable(isRevealed, role = Role.Switch, onValueChange = change),
+    Alignment.Center,
+) {
+    Icon(
+        if (isRevealed) Lucide.EyeOff else Lucide.Eye,
+        stringResource(R.string.common_reveal),
+        Modifier.size(20.dp),
+        LocalPalette.current.soft,
+    )
 }
 
 @Composable
