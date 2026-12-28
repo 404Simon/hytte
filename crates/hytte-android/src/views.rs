@@ -315,7 +315,7 @@ fn counted(count: usize) -> u32 {
     count.try_into().unwrap_or(u32::MAX)
 }
 
-fn shown_color(calendar: &Calendar) -> Color {
+pub fn shown_color(calendar: &Calendar) -> Color {
     let own = calendar.preferences.color.as_ref();
     own.unwrap_or(&calendar.color).clone()
 }

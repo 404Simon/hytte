@@ -26,21 +26,31 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.UserRound
 import com.hytte.app.R
 import java.time.temporal.IsoFields
 
 @Composable
-fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int) {
+fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int, openSettings: () -> Unit) {
     val today = LocalNow.current.toLocalDate()
     Box(Modifier.fillMaxWidth()) {
         Landscape(state.day.month, Modifier.matchParentSize())
-        Box((if (wide) Modifier else Modifier.statusBarsPadding()).height(if (wide) 168.dp else 148.dp)) {
+        Box((if (wide) Modifier else Modifier.statusBarsPadding()).fillMaxWidth().height(if (wide) 168.dp else 148.dp)) {
             Steps(
                 Modifier.padding(16.dp, if (wide) 14.dp else 6.dp),
                 back = { state.step(-1, daysInWeek, today) },
                 today = { state.day = today },
                 forward = { state.step(1, daysInWeek, today) },
             )
+            if (!wide) {
+                RoundButton(
+                    Lucide.UserRound,
+                    stringResource(R.string.settings_title),
+                    Modifier.align(Alignment.TopEnd).padding(16.dp, 6.dp),
+                    LocalPalette.current.panel.copy(alpha = 0.8f),
+                    openSettings,
+                )
+            }
             Title(
                 state,
                 wide,

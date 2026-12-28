@@ -3,6 +3,8 @@ mod certificates;
 mod editing;
 mod failure;
 mod hytte;
+mod inbox;
+mod settings;
 mod types;
 mod views;
 

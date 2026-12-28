@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
 use hytte_client::types::{
     Access, Answer, Attachment, Audience, CalendarId, Call, CallKind, Color, Email, EventId,
-    Language, Member, Name, ProjectId, ProjectRole, Role, User, UserId,
+    Language, Member, Name, NewsId, ProjectId, ProjectInviteId, ProjectRole, Role, User, UserId,
 };
 use hytte_client::{Deleted, Draft, OccurrenceId, Scope, ServerAddress, Theme};
 use hytte_texts::Person;
@@ -32,7 +32,9 @@ macro_rules! texts {
 ids!(
     CalendarId,
     EventId,
+    NewsId,
     ProjectId,
+    ProjectInviteId,
     UserId,
     OccurrenceId,
     ServerAddress,
