@@ -9,6 +9,7 @@ mod auth;
 mod band;
 mod calendars;
 mod changes;
+mod client;
 mod contract;
 mod event_exceptions;
 mod event_people;

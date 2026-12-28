@@ -1,0 +1,297 @@
+use std::collections::HashSet;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use hytte_api::{SyncedEvent, User};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::copy::{Event, LocalCopy, Project};
+use crate::error::{Error, Result};
+use crate::preferences::DevicePreferences;
+use crate::server::ServerAddress;
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+const ACCOUNT_TABLES: &str = "
+    CREATE TABLE IF NOT EXISTS session (
+        only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+        server TEXT NOT NULL,
+        token TEXT NOT NULL,
+        user TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS preferences (
+        only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+        content TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS copy_version (
+        only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+        version TEXT NOT NULL
+    ) STRICT;
+";
+
+const COPY_TABLES: &str = "
+    DROP TABLE IF EXISTS account;
+    DROP TABLE IF EXISTS events;
+    DROP TABLE IF EXISTS projects;
+    CREATE TABLE account (
+        only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+        inbox TEXT NOT NULL,
+        sidebar TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE projects (
+        id TEXT PRIMARY KEY,
+        details TEXT NOT NULL,
+        calendars TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE events (
+        project_id TEXT NOT NULL REFERENCES projects ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        content TEXT NOT NULL,
+        PRIMARY KEY (project_id, id)
+    ) STRICT, WITHOUT ROWID;
+";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Session {
+    pub server: ServerAddress,
+    pub(crate) token: String,
+    pub user: User,
+}
+
+pub struct Store(Connection);
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Self> {
+        Self::prepare(Connection::open(path)?)
+    }
+
+    fn prepare(mut db: Connection) -> Result<Self> {
+        db.busy_timeout(BUSY_TIMEOUT)?;
+        db.pragma_update(None, "journal_mode", "WAL")?;
+        db.pragma_update(None, "synchronous", "NORMAL")?;
+        db.pragma_update(None, "foreign_keys", true)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute_batch(ACCOUNT_TABLES)?;
+        let copied_by: Option<String> = tx
+            .query_row("SELECT version FROM copy_version", [], |row| row.get(0))
+            .optional()?;
+        if copied_by.as_deref() != Some(VERSION) {
+            tx.execute_batch(COPY_TABLES)?;
+            tx.execute(
+                "INSERT OR REPLACE INTO copy_version VALUES (1, ?)",
+                [VERSION],
+            )?;
+        }
+        tx.commit()?;
+        Ok(Self(db))
+    }
+
+    pub fn session(&self) -> Result<Option<Session>> {
+        let row: Option<(String, String, String)> = self
+            .0
+            .query_row("SELECT server, token, user FROM session", [], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .optional()?;
+        let Some((server, token, user)) = row else {
+            return Ok(None);
+        };
+        Ok(Some(Session {
+            server: server.parse().map_err(|_| Error::LoggedOut)?,
+            token,
+            user: read(&user)?,
+        }))
+    }
+
+    pub fn load(&self) -> Result<LocalCopy> {
+        let account: Option<(String, String)> = self
+            .0
+            .query_row("SELECT inbox, sidebar FROM account", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .optional()?;
+        let Some((inbox, sidebar)) = account else {
+            return Ok(LocalCopy::default());
+        };
+        Ok(LocalCopy {
+            projects: self.projects()?,
+            inbox: read(&inbox)?,
+            sidebar: read(&sidebar)?,
+        })
+    }
+
+    fn projects(&self) -> Result<Vec<Arc<Project>>> {
+        let mut projects = self
+            .0
+            .prepare("SELECT id, details, calendars FROM projects")?;
+        let mut events = self
+            .0
+            .prepare("SELECT content FROM events WHERE project_id = ?")?;
+        projects
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .map(|row| {
+                let (id, details, calendars): (String, String, String) = row?;
+                let events = events
+                    .query_map([id], |row| row.get::<_, String>(0))?
+                    .map(|content| Ok(Arc::new(read::<SyncedEvent>(&content?)?.into())))
+                    .collect::<Result<_>>()?;
+                Ok(Arc::new(Project {
+                    details: read(&details)?,
+                    calendars: read(&calendars)?,
+                    events,
+                }))
+            })
+            .collect()
+    }
+
+    pub fn start_session(&mut self, session: &Session) -> Result<()> {
+        let tx = self.write()?;
+        clear_copy(&tx)?;
+        tx.execute(
+            "INSERT OR REPLACE INTO session VALUES (1, ?, ?, ?)",
+            params![
+                session.server.to_string(),
+                session.token,
+                written(&session.user)?
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn end_session(&mut self, session: &Session) -> Result<()> {
+        let tx = self.write()?;
+        if tx.execute("DELETE FROM session WHERE token = ?", [&session.token])? > 0 {
+            clear_copy(&tx)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn save(
+        &mut self,
+        session: &Session,
+        previous: &LocalCopy,
+        next: &LocalCopy,
+    ) -> Result<()> {
+        let tx = self.write()?;
+        let is_current = tx.execute(
+            "UPDATE session SET user = ? WHERE token = ?",
+            params![written(&session.user)?, session.token],
+        )? > 0;
+        if !is_current {
+            return Ok(());
+        }
+        tx.execute(
+            "INSERT OR REPLACE INTO account VALUES (1, ?, ?)",
+            params![written(&next.inbox)?, written(&next.sidebar)?],
+        )?;
+        for project in &next.projects {
+            let known = previous.project(project.id());
+            if known.is_none_or(|known| !Arc::ptr_eq(known, project)) {
+                save_project(&tx, known.map(AsRef::as_ref), project)?;
+            }
+        }
+        for project in &previous.projects {
+            if next.project(project.id()).is_none() {
+                tx.execute(
+                    "DELETE FROM projects WHERE id = ?",
+                    [project.id().to_string()],
+                )?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn preferences(&self) -> Result<DevicePreferences> {
+        let content: Option<String> = self
+            .0
+            .query_row("SELECT content FROM preferences", [], |row| row.get(0))
+            .optional()?;
+        content.map_or_else(
+            || Ok(DevicePreferences::default()),
+            |content| read(&content),
+        )
+    }
+
+    pub fn save_preferences(&self, preferences: &DevicePreferences) -> Result<()> {
+        self.0.execute(
+            "INSERT OR REPLACE INTO preferences VALUES (1, ?)",
+            [written(preferences)?],
+        )?;
+        Ok(())
+    }
+
+    fn write(&mut self) -> Result<Transaction<'_>> {
+        Ok(self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?)
+    }
+}
+
+fn clear_copy(tx: &Transaction<'_>) -> Result<()> {
+    tx.execute_batch("DELETE FROM projects; DELETE FROM account;")?;
+    Ok(())
+}
+
+fn save_project(tx: &Transaction<'_>, known: Option<&Project>, project: &Project) -> Result<()> {
+    let id = project.id().to_string();
+    let stored: Option<i64> = tx
+        .query_row(
+            "SELECT details ->> 'revision' FROM projects WHERE id = ?",
+            [&id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if stored > Some(project.details.revision) {
+        return Ok(());
+    }
+    let known = known.filter(|known| stored == Some(known.details.revision));
+    if known.is_none() {
+        tx.execute("DELETE FROM events WHERE project_id = ?", [&id])?;
+    }
+    tx.execute(
+        "INSERT INTO projects VALUES (?, ?, ?)
+         ON CONFLICT DO UPDATE SET details = excluded.details, calendars = excluded.calendars",
+        params![id, written(&project.details)?, written(&project.calendars)?],
+    )?;
+    let known = known.map_or(&[][..], |known| &known.events);
+    let mut insert = tx.prepare("INSERT OR REPLACE INTO events VALUES (?, ?, ?)")?;
+    for event in changed(known, &project.events) {
+        let event_id = event.data.id.to_string();
+        insert.execute(params![id, event_id, written(&event.data)?])?;
+    }
+    let mut delete = tx.prepare("DELETE FROM events WHERE project_id = ? AND id = ?")?;
+    for event in removed(known, &project.events) {
+        delete.execute(params![id, event.data.id.to_string()])?;
+    }
+    Ok(())
+}
+
+fn changed<'a>(known: &[Arc<Event>], next: &'a [Arc<Event>]) -> impl Iterator<Item = &'a Event> {
+    let known: HashSet<_> = known.iter().map(Arc::as_ptr).collect();
+    next.iter()
+        .filter(move |event| !known.contains(&Arc::as_ptr(event)))
+        .map(AsRef::as_ref)
+}
+
+fn removed<'a>(known: &'a [Arc<Event>], next: &[Arc<Event>]) -> impl Iterator<Item = &'a Event> {
+    let kept: HashSet<_> = next.iter().map(|event| event.data.id).collect();
+    known
+        .iter()
+        .filter(move |event| !kept.contains(&event.data.id))
+        .map(AsRef::as_ref)
+}
+
+fn read<T: DeserializeOwned>(json: &str) -> Result<T> {
+    serde_json::from_str(json).map_err(Error::Unreadable)
+}
+
+fn written(value: &impl Serialize) -> Result<String> {
+    serde_json::to_string(value).map_err(Error::Unreadable)
+}

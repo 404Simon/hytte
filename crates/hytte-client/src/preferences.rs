@@ -1,0 +1,52 @@
+use std::collections::BTreeSet;
+
+use hytte_api::CalendarId;
+use serde::{Deserialize, Serialize};
+
+use crate::copy::LocalCopy;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DevicePreferences {
+    pub hidden_calendars: BTreeSet<CalendarId>,
+    pub theme: Theme,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl DevicePreferences {
+    #[must_use]
+    pub fn shows(&self, id: CalendarId) -> bool {
+        !self.hidden_calendars.contains(&id)
+    }
+
+    pub fn show(&mut self, calendars: impl IntoIterator<Item = CalendarId>, shown: bool) {
+        for id in calendars {
+            if shown {
+                self.hidden_calendars.remove(&id);
+            } else {
+                self.hidden_calendars.insert(id);
+            }
+        }
+    }
+
+    pub fn toggle_only(&mut self, copy: &LocalCopy, id: CalendarId) {
+        let others: Vec<_> = copy
+            .listed_projects()
+            .iter()
+            .flat_map(|project| &project.calendars)
+            .map(|calendar| calendar.id)
+            .filter(|other| *other != id)
+            .collect();
+        let was_only_one = self.shows(id) && !others.iter().any(|other| self.shows(*other));
+        self.show([id], true);
+        self.show(others, was_only_one);
+    }
+}

@@ -20,7 +20,8 @@ impl Zone {
         self.0.to_timestamp(local)
     }
 
-    pub(crate) fn local(&self, timestamp: Timestamp) -> DateTime {
+    #[must_use]
+    pub fn local(&self, timestamp: Timestamp) -> DateTime {
         self.0.to_datetime(timestamp)
     }
 }

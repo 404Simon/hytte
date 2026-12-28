@@ -1,0 +1,10 @@
+#![expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "a failing test helper should panic"
+)]
+
+mod fixture;
+mod occurrences;
+mod reminders;
+mod search;

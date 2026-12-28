@@ -43,6 +43,10 @@ impl Server {
         Request(Client::new().request(method, format!("{}/api/v1{path}", self.url)))
     }
 
+    pub fn address(&self) -> &str {
+        &self.url
+    }
+
     pub fn page(&self, path: &str) -> RequestBuilder {
         Client::new().get(format!("{}{path}", self.url))
     }
