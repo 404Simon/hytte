@@ -1,26 +1,22 @@
 use hytte_client::types::Color;
+use hytte_client::{offered_colors, usual_color};
 use rune::{El, el, row};
 
 use crate::state::State;
 use crate::theme::{CONTROL, Palette, Tones};
 use crate::widgets::{labelled, pressable};
 
-const COLORS: [&str; 10] = [
-    "#e0567a", "#d9483b", "#e08a2a", "#c9a21c", "#7fa62b", "#2f9e5c", "#22a7b0", "#3b82d6",
-    "#6a63d9", "#a45bd6",
-];
-const USUAL: &str = "#3b82d6";
-
 pub struct ChosenColor {
-    before: Option<Color>,
+    offered: Vec<Color>,
     pub color: Color,
 }
 
 impl ChosenColor {
     pub fn new(before: Option<&Color>) -> Self {
+        let color = before.cloned().unwrap_or_else(usual_color);
         Self {
-            before: before.cloned(),
-            color: before.cloned().unwrap_or_else(|| Color(USUAL.to_owned())),
+            offered: offered_colors(&color),
+            color,
         }
     }
 }
@@ -32,13 +28,10 @@ pub fn color_field(
     lens: fn(&mut State) -> Option<&mut ChosenColor>,
 ) -> El {
     let label = s.phrases.texts.calendars.color;
-    let before = chosen.before.as_ref().map(|color| color.as_str());
-    let unusual = before.filter(|before| !COLORS.contains(before));
-    let options = unusual.into_iter().chain(COLORS).map(|color| {
-        let bar = Tones::of(p, color).bar;
-        let is_chosen = chosen.color.as_str() == color;
+    let options = chosen.offered.iter().cloned().map(|color| {
+        let bar = Tones::of(p, &color).bar;
+        let is_chosen = chosen.color == color;
         let ring = if is_chosen { bar } else { bar.alpha(0.0) };
-        let color = Color(color.to_owned());
         pressable(
             el().key(format!("color-{}", *color)),
             "radio",

@@ -7,14 +7,14 @@ import com.hytte.app.R
 import com.hytte.app.client.Hytte
 
 @Composable
-fun ConfirmSheet(
+fun <T> ConfirmSheet(
     title: String,
     text: String,
     label: String,
     close: () -> Unit,
     messages: Map<Int, String> = emptyMap(),
-    work: suspend Hytte.() -> Unit,
-    done: () -> Unit,
+    work: suspend Hytte.() -> T,
+    done: () -> Unit = {},
 ) {
     val submission = rememberSubmission()
     Sheet(

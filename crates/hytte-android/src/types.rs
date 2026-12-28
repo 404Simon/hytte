@@ -2,9 +2,9 @@ use std::num::NonZeroU32;
 
 use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
 use hytte_client::types::{
-    Access, Answer, Attachment, Audience, CalendarId, Call, CallKind, Color, Email, EventId,
-    Language, Member, Name, NewsId, ProjectId, ProjectInvite, ProjectInviteId, ProjectRole, Role,
-    User, UserId,
+    Access, Answer, Attachment, Audience, CalendarDetails, CalendarId, Call, CallKind, Color,
+    DefaultReminders, Email, EventId, Language, Member, Name, NewsId, Preferences, ProjectId,
+    ProjectInvite, ProjectInviteId, ProjectRole, Reminders, Role, User, UserId,
 };
 use hytte_client::{Deleted, Draft, OccurrenceId, Scope, ServerAddress, Theme};
 use hytte_texts::Person;
@@ -48,6 +48,12 @@ uniffi::custom_type!(Rule, String, {
     remote,
     lower: |rule| rule.into(),
     try_lift: |rule| Ok(rule.parse()?),
+});
+
+uniffi::custom_type!(Reminders, Vec<i32>, {
+    remote,
+    lower: |reminders| reminders.0,
+    try_lift: |minutes| Ok(Reminders(minutes)),
 });
 
 uniffi::custom_type!(NonZeroU32, u32, {
@@ -118,6 +124,24 @@ pub struct ProjectInvite {
     pub email: Email,
     pub id: ProjectInviteId,
     pub role: ProjectRole,
+}
+
+#[uniffi::remote(Record)]
+pub struct CalendarDetails {
+    pub color: Color,
+    pub name: Name,
+}
+
+#[uniffi::remote(Record)]
+pub struct DefaultReminders {
+    pub all_day: Reminders,
+    pub timed: Reminders,
+}
+
+#[uniffi::remote(Record)]
+pub struct Preferences {
+    pub color: Option<Color>,
+    pub reminders: DefaultReminders,
 }
 
 #[uniffi::remote(Enum)]
