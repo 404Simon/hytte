@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
@@ -76,6 +78,13 @@ fun PrimaryButton(
 }
 
 @Composable
+fun QuietButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) = Box(
+    modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(LocalPalette.current.hover)
+        .clickable(enabled, role = Role.Button, onClick = onClick),
+    Alignment.Center,
+) { Text(label, style = Bold) }
+
+@Composable
 fun TextLink(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
     modifier.height(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp),
@@ -99,21 +108,28 @@ fun Field(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     keyboard: KeyboardType = KeyboardType.Text,
+    lines: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
     onDone: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val action = if (onDone == null) ImeAction.Next else ImeAction.Done
-    val options = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboard, imeAction = action)
+    val action = when {
+        lines != TextFieldLineLimits.SingleLine -> ImeAction.Default
+        onDone == null -> ImeAction.Next
+        else -> ImeAction.Done
+    }
+    val isProse = keyboard == KeyboardType.Text
+    val capitals = if (isProse) KeyboardCapitalization.Sentences else KeyboardCapitalization.None
+    val options = KeyboardOptions(capitals, isProse, keyboard, action)
     val handler = onDone?.let { KeyboardActionHandler { _ -> it() } }
     val style = Body.copy(color = palette.ink)
     val input = modifier.fillMaxWidth().semantics { contentDescription = label }
     val decorator = TextFieldDecorator { content ->
         Box(
-            Modifier.height(48.dp).background(palette.raised, FieldShape)
+            Modifier.heightIn(min = 48.dp).background(palette.field, FieldShape)
                 .border(2.dp, if (focused) palette.accent else Color.Transparent, FieldShape)
-                .padding(horizontal = 16.dp),
+                .padding(16.dp, 12.dp),
             Alignment.CenterStart,
         ) {
             if (state.text.isEmpty()) Text(placeholder, color = palette.faint, maxLines = 1)
@@ -130,7 +146,7 @@ fun Field(
         } else {
             BasicTextField(
                 state, input, textStyle = style, keyboardOptions = options, onKeyboardAction = handler,
-                lineLimits = TextFieldLineLimits.SingleLine, interactionSource = interactions,
+                lineLimits = lines, interactionSource = interactions,
                 cursorBrush = SolidColor(palette.accent), decorator = decorator,
             )
         }
@@ -138,7 +154,8 @@ fun Field(
 }
 
 @Composable
-fun IconRow(icon: ImageVector, content: @Composable () -> Unit) = Row(
+fun IconRow(icon: ImageVector, modifier: Modifier = Modifier, content: @Composable () -> Unit) = Row(
+    modifier,
     horizontalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     Icon(icon, null, Modifier.padding(top = 2.dp).size(20.dp), LocalPalette.current.soft)

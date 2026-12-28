@@ -9,12 +9,14 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +28,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -45,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -61,13 +66,14 @@ import com.composables.icons.lucide.Lock
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPin
 import com.composables.icons.lucide.Paperclip
+import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Phone
 import com.composables.icons.lucide.Repeat
 import com.composables.icons.lucide.TextAlignStart
+import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.UserRound
 import com.composables.icons.lucide.Video
 import com.composables.icons.lucide.X
-import com.hytte.app.Copy
 import com.hytte.app.R
 import com.hytte.app.client.Answer
 import com.hytte.app.client.Call
@@ -75,17 +81,16 @@ import com.hytte.app.client.CallKind
 import com.hytte.app.client.EventView
 import com.hytte.app.client.ExtrasView
 import com.hytte.app.client.Failure
-import com.hytte.app.client.Hytte
 import com.hytte.app.client.Member
 import com.hytte.app.client.Person
+import com.hytte.app.client.ProjectId
+import com.hytte.app.client.reminderText
 
 @Composable
-fun BoxScope.EventSheet(hytte: Hytte, copy: Copy, state: CalendarState, wide: Boolean) {
+fun BoxScope.EventSheet(state: CalendarState, wide: Boolean) {
+    val copy = LocalCopy.current
     val project = state.opened?.let { copy.event(it, emptyList()) }?.projectId
-    val members by produceState(emptyList<Member>(), project) {
-        value = emptyList()
-        if (project != null) value = membersOf(hytte, project)
-    }
+    val members = membersOf(project)
     val event = remember(copy, state.opened, members) { state.opened?.let { copy.event(it, members) } }
     var shown by remember { mutableStateOf(event) }
     if (event != null) shown = event
@@ -110,19 +115,34 @@ fun BoxScope.EventSheet(hytte: Hytte, copy: Copy, state: CalendarState, wide: Bo
         } else {
             Modifier.fillMaxWidth()
         }
-        shown?.let { EventDetails(it, frame.fillMaxHeight(), wide, close) }
+        shown?.let { EventDetails(it, state, frame.fillMaxHeight(), wide, close) }
     }
 }
 
-private suspend fun membersOf(hytte: Hytte, project: String) = try {
-    hytte.members(project)
-} catch (_: Failure) {
-    emptyList()
+@Composable
+fun membersOf(project: ProjectId?): List<Member> {
+    val hytte = LocalHytte.current
+    val members by produceState(emptyList(), project) {
+        value = emptyList()
+        value = try {
+            project?.let { hytte.members(it) }.orEmpty()
+        } catch (_: Failure) {
+            emptyList()
+        }
+    }
+    return members
 }
 
 @Composable
-private fun EventDetails(event: EventView, modifier: Modifier, wide: Boolean, close: () -> Unit) {
+private fun EventDetails(
+    event: EventView,
+    state: CalendarState,
+    modifier: Modifier,
+    wide: Boolean,
+    close: () -> Unit,
+) {
     val palette = LocalPalette.current
+    val edit = rememberEdit(state)
     val tones = remember(palette, event.color) { tones(palette, event.color) }
     Box(modifier.background(palette.panel).pointerInput(Unit) { detectTapGestures {} }) {
         Box(Modifier.fillMaxWidth().height(480.dp).background(Brush.verticalGradient(listOf(tones.slab, palette.panel))))
@@ -131,20 +151,25 @@ private fun EventDetails(event: EventView, modifier: Modifier, wide: Boolean, cl
                 .then(if (wide) Modifier else Modifier.statusBarsPadding().navigationBarsPadding())
                 .semantics { paneTitle = event.title },
         ) {
-            RoundButton(
-                Lucide.X,
-                stringResource(R.string.common_close),
-                Modifier.padding(14.dp),
-                palette.panel.copy(alpha = 0.45f),
-                close,
-            )
+            Row(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp)) {
+                val fill = palette.panel.copy(alpha = 0.45f)
+                RoundButton(Lucide.X, stringResource(R.string.common_close), fill = fill, onClick = close)
+                Spacer(Modifier.weight(1f))
+                if (event.isEditable) {
+                    RoundButton(Lucide.Pencil, stringResource(R.string.event_edit), fill = fill) { edit(event) }
+                    RoundButton(Lucide.Trash2, stringResource(R.string.event_delete), fill = fill) {
+                        state.dialog = EventDialog.Delete(event)
+                    }
+                }
+            }
             SelectionContainer {
                 Column(Modifier.padding(24.dp, 24.dp, 24.dp, 40.dp)) {
                     Text(event.title, Modifier.semantics { heading() }, style = poster(60.sp))
                     Text(event.`when`, Modifier.padding(top = 12.dp), style = Strong)
                     event.extras?.calls?.find { it.kind == CallKind.VIDEO }?.let { JoinCall(it) }
+                    if (event.isAsked) Answers(event, tones)
                     if (event.people.isNotEmpty()) Guests(event.people, tones)
-                    Rows(event)
+                    Rows(event) { state.dialog = EventDialog.Remind(event) }
                 }
             }
         }
@@ -164,6 +189,37 @@ private fun JoinCall(call: Call) {
 private fun Code(call: Call) {
     val code = call.code ?: return
     Text(stringResource(R.string.event_code, code), color = LocalPalette.current.soft, style = Small)
+}
+
+@Composable
+private fun Answers(event: EventView, tones: Tones) {
+    val hytte = LocalHytte.current
+    val submission = rememberSubmission()
+    val free = LocalPalette.current.panel.copy(alpha = 0.55f)
+    Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
+            Answer.entries.forEach { answer ->
+                val isGiven = answer == event.answer
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (isGiven) tones.ink else free)
+                        .selectable(isGiven, !submission.isBusy, Role.RadioButton) {
+                            submission.run { hytte.answer(event.event, event.answeredDate, answer) }
+                        },
+                    Alignment.Center,
+                ) {
+                    val ink = if (isGiven) tones.slab else LocalPalette.current.ink
+                    Text(stringResource(answerOf(answer)), color = ink, style = Bold)
+                }
+            }
+        }
+        Problem(submission.problem)
+    }
+}
+
+private fun answerOf(answer: Answer) = when (answer) {
+    Answer.YES -> R.string.event_answers_yes
+    Answer.MAYBE -> R.string.event_answers_maybe
+    Answer.NO -> R.string.event_answers_no
 }
 
 @Composable
@@ -199,10 +255,19 @@ private fun answered(answer: Answer?) = when (answer) {
 }
 
 @Composable
-private fun Rows(event: EventView) = Column(Modifier.padding(top = 28.dp), Arrangement.spacedBy(16.dp)) {
+private fun Rows(event: EventView, remind: () -> Unit) = Column(
+    Modifier.padding(top = 28.dp),
+    Arrangement.spacedBy(16.dp),
+) {
+    val language = LocalCopy.current.overview.language
+    val reminders = event.reminders.run {
+        minutes.joinToString("\n") { reminderText(it, isAllDay, language) }
+    }
     if (event.location.isNotEmpty()) TextRow(Lucide.MapPin, withLinks(event.location))
     event.repeat?.let { TextRow(Lucide.Repeat, it) }
-    TextRow(Lucide.Bell, event.reminders.joinToString("\n").ifEmpty { stringResource(R.string.reminders_none) })
+    IconRow(Lucide.Bell, Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = remind)) {
+        Text(reminders.ifEmpty { stringResource(R.string.reminders_none) })
+    }
     IconRow(Lucide.CalendarDays) {
         Column {
             Text(event.calendar)

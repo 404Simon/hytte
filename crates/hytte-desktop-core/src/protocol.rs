@@ -76,7 +76,8 @@ impl From<Error> for Failure {
                 retry_after_seconds,
             },
             Error::LoggedOut => Self::LoggedOut,
-            Error::Unreadable(_)
+            Error::Gone
+            | Error::Unreadable(_)
             | Error::Storage(_)
             | Error::Daemon(_)
             | Error::Schedule(_)

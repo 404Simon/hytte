@@ -40,7 +40,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hytte.app.Copy
 import com.hytte.app.R
 import com.hytte.app.client.OccurrenceId
 import com.hytte.app.client.Tile
@@ -51,22 +50,22 @@ private val PhoneRow = 50.dp
 private val DayShape = RoundedCornerShape(16.dp)
 
 @Composable
-fun MonthView(copy: Copy, state: CalendarState, wide: Boolean, bottom: Dp) {
+fun MonthView(state: CalendarState, wide: Boolean, bottom: Dp) {
     if (wide) {
         Row(Modifier.fillMaxSize()) {
-            Month(copy, state, Modifier.weight(1.12f).fillMaxHeight().padding(bottom = 8.dp), fillsHeight = true)
-            NextDays(copy, state.day, bottom, Modifier.weight(1f)) { state.opened = it }
+            Month(state, Modifier.weight(1.12f).fillMaxHeight().padding(bottom = 8.dp), fillsHeight = true)
+            NextDays(state.day, bottom, Modifier.weight(1f)) { state.opened = it }
         }
     } else {
         Column(Modifier.fillMaxSize()) {
-            Month(copy, state, Modifier.fillMaxWidth(), fillsHeight = false)
-            NextDays(copy, state.day, bottom, Modifier.weight(1f)) { state.opened = it }
+            Month(state, Modifier.fillMaxWidth(), fillsHeight = false)
+            NextDays(state.day, bottom, Modifier.weight(1f)) { state.opened = it }
         }
     }
 }
 
 @Composable
-private fun Month(copy: Copy, state: CalendarState, modifier: Modifier, fillsHeight: Boolean) {
+private fun Month(state: CalendarState, modifier: Modifier, fillsHeight: Boolean) {
     val today = LocalNow.current.toLocalDate()
     val paging = remember { MonthPaging(today) }
     val pager = rememberDayPager(state, paging) { firstIn(paging.firstOn(it), today) }
@@ -79,13 +78,13 @@ private fun Month(copy: Copy, state: CalendarState, modifier: Modifier, fillsHei
             beyondViewportPageCount = 1,
             verticalAlignment = Alignment.Top,
         ) { page ->
-            MonthGrid(copy, paging.firstOn(page), state, fillsHeight)
+            MonthGrid(paging.firstOn(page), state, fillsHeight)
         }
     }
 }
 
 @Composable
-private fun WeekdayRow(today: LocalDate, showsToday: Boolean) = Row(
+fun WeekdayRow(today: LocalDate, showsToday: Boolean) = Row(
     Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 4.dp),
 ) {
     val format = dayFormat()
@@ -102,7 +101,8 @@ private fun WeekdayRow(today: LocalDate, showsToday: Boolean) = Row(
 }
 
 @Composable
-private fun MonthGrid(copy: Copy, month: LocalDate, state: CalendarState, fillsHeight: Boolean) {
+private fun MonthGrid(month: LocalDate, state: CalendarState, fillsHeight: Boolean) {
+    val copy = LocalCopy.current
     val first = startOfWeek(month)
     val weeks = weeksOfMonth(month)
     val tiles by produceState(emptyList(), copy) { value = copy.tiles(first, weeks * WEEK) }
@@ -160,7 +160,8 @@ private fun DayCell(
 }
 
 @Composable
-private fun NextDays(copy: Copy, day: LocalDate, bottom: Dp, modifier: Modifier, open: (OccurrenceId) -> Unit) {
+private fun NextDays(day: LocalDate, bottom: Dp, modifier: Modifier, open: (OccurrenceId) -> Unit) {
+    val copy = LocalCopy.current
     val days by produceState(emptyList(), copy, day) {
         val busy = groupByDay(copy.tiles(day, WEEK), day)
         value = if (busy.firstOrNull()?.day == day) busy else listOf(DayTiles(day, emptyList())) + busy

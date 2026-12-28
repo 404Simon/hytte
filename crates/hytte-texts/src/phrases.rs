@@ -233,6 +233,7 @@ impl Phrases {
                 .to_owned(),
             Error::LoggedOut
             | Error::Unreadable(_)
+            | Error::Gone
             | Error::Storage(_)
             | Error::Daemon(_)
             | Error::Range(_) => texts.unexpected.to_owned(),

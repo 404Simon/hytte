@@ -13,7 +13,7 @@ use crate::views::{self, EventView, Overview, Tile, Week};
 
 #[derive(uniffi::Object)]
 pub struct Hytte {
-    client: Arc<Client>,
+    pub(crate) client: Arc<Client>,
 }
 
 #[derive(uniffi::Object)]

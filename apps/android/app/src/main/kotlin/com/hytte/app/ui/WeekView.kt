@@ -4,6 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,9 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -40,16 +43,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hytte.app.Copy
 import com.hytte.app.client.BlockView
 import com.hytte.app.client.OccurrenceId
 import com.hytte.app.client.RibbonView
 import com.hytte.app.client.Week
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoField
 
 private const val HOURS = 24
+private const val HALF_HOUR = 30
+private const val LAST_HALF_HOUR = HOURS * 2L - 1
 private const val MORNING = 7.5f
 private const val SHORT = 45
 private const val HOUR_LONG = 60
@@ -62,7 +67,8 @@ private val ColumnShape = RoundedCornerShape(16.dp)
 private val RibbonShape = RoundedCornerShape(9.dp)
 
 @Composable
-fun WeekView(copy: Copy, state: CalendarState, wide: Boolean, daysInWeek: Int, bottom: Dp) {
+fun WeekView(state: CalendarState, wide: Boolean, daysInWeek: Int, bottom: Dp, create: (LocalDateTime) -> Unit) {
+    val copy = LocalCopy.current
     val today = LocalNow.current.toLocalDate()
     val paging = remember(daysInWeek) { WeekPaging(if (daysInWeek == WEEK) startOfWeek(today) else today, daysInWeek) }
     val pager = rememberDayPager(state, paging, paging::firstOn)
@@ -78,7 +84,7 @@ fun WeekView(copy: Copy, state: CalendarState, wide: Boolean, daysInWeek: Int, b
             }
             week?.let {
                 Ribbons(it.ribbons, daysInWeek, Modifier.padding(start = hours)) { id -> state.opened = id }
-                Timetable(it, wide, hours, scroll, bottom) { id -> state.opened = id }
+                Timetable(it, wide, hours, scroll, bottom, create) { id -> state.opened = id }
             }
         }
     }
@@ -142,6 +148,7 @@ private fun Timetable(
     hours: Dp,
     scroll: ScrollState,
     bottom: Dp,
+    create: (LocalDateTime) -> Unit,
     open: (OccurrenceId) -> Unit,
 ) = Box(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = bottom)) {
     (1..<HOURS).forEach { hour ->
@@ -154,7 +161,7 @@ private fun Timetable(
         )
     }
     Row(Modifier.padding(start = hours).height(Hour * HOURS)) {
-        week.days.forEach { DayColumn(it.day, it.blocks, wide, Modifier.weight(1f), open) }
+        week.days.forEach { DayColumn(it.day, it.blocks, wide, Modifier.weight(1f), create, open) }
     }
 }
 
@@ -164,15 +171,23 @@ private fun DayColumn(
     blocks: List<BlockView>,
     wide: Boolean,
     modifier: Modifier,
+    create: (LocalDateTime) -> Unit,
     open: (OccurrenceId) -> Unit,
 ) {
+    val startCreating by rememberUpdatedState(create)
     val accent = LocalPalette.current.accent
     val now = LocalNow.current
     val isToday = day == now.toLocalDate()
     val side = if (wide) 4.dp else 2.dp
     BoxWithConstraints(
         modifier.fillMaxHeight().padding(horizontal = side)
-            .background(accent.copy(alpha = if (isToday) 0.07f else 0f), ColumnShape),
+            .background(accent.copy(alpha = if (isToday) 0.07f else 0f), ColumnShape)
+            .pointerInput(day) {
+                detectTapGestures { tap ->
+                    val halfHour = (tap.y / (Hour.toPx() / 2)).toLong().coerceIn(0, LAST_HALF_HOUR)
+                    startCreating(day.atStartOfDay().plusMinutes(halfHour * HALF_HOUR))
+                }
+            },
     ) {
         blocks.forEach { TimeBlock(it, maxWidth, wide) { open(it.tile.id) } }
         if (isToday) NowLine(Hour * (now.get(ChronoField.MINUTE_OF_DAY) / 60f))

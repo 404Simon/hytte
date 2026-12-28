@@ -28,6 +28,7 @@ class CalendarState(view: CalendarView, day: LocalDate, opened: OccurrenceId?) {
     var view by mutableStateOf(view)
     var day by mutableStateOf(day)
     var opened by mutableStateOf(opened)
+    var dialog by mutableStateOf<EventDialog?>(null)
 
     fun step(direction: Long, daysInWeek: Int, today: LocalDate) {
         day = if (view == CalendarView.WEEK) day.plusDays(direction * daysInWeek)
