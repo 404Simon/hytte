@@ -28,6 +28,7 @@ class SyncService : JobService() {
                 return@launch
             }
             remind(opened)
+            updateWidgets(Copy(opened.hytte))
             jobFinished(parameters, false)
         }
         return true

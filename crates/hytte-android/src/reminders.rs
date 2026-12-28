@@ -25,6 +25,12 @@ pub struct ReminderView {
 }
 
 #[uniffi::export]
+#[must_use]
+pub fn event_link(id: OccurrenceId) -> String {
+    id.link()
+}
+
+#[uniffi::export]
 impl Hytte {
     pub fn choose_reminders(&self, are_on: bool) -> Result<()> {
         self.change_preferences(|preferences| preferences.reminders = are_on)

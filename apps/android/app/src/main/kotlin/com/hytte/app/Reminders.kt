@@ -51,10 +51,13 @@ private fun Context.schedule(millis: Long?) {
     else alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, alarm)
 }
 
-private fun Context.show(reminder: ReminderView, language: Language) {
+fun Context.speaking(language: Language): Context {
     val configuration = Configuration(resources.configuration).apply { setLocale(Locale.forLanguageTag(language.name)) }
-    val texts = createConfigurationContext(configuration)
-    val name = texts.getString(R.string.reminders_title)
+    return createConfigurationContext(configuration)
+}
+
+private fun Context.show(reminder: ReminderView, language: Language) {
+    val name = speaking(language).getString(R.string.reminders_title)
     val channel = NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_HIGH)
     val open = Intent(Intent.ACTION_VIEW, reminder.link.toUri(), this, MainActivity::class.java)
     val notification = NotificationCompat.Builder(this, CHANNEL)

@@ -29,7 +29,10 @@ class HytteApp : Application() {
         scope.launch {
             keepSyncing()
             val opened = opened.await()
-            opened.copy.collect { remind(opened) }
+            opened.copy.collect {
+                remind(opened)
+                updateWidgets(it)
+            }
         }
     }
 
