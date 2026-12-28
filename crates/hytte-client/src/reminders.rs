@@ -8,6 +8,16 @@ use crate::occurrence::{Occurrence, Source, shown_calendars, shown_events};
 const DAYS_BEFORE: i32 = 4 * 7;
 const MARGIN_DAYS: i32 = 2;
 
+const HOUR: i32 = 60;
+const DAY: i32 = 24 * HOUR;
+const TIMED: [i32; 5] = [0, 10, 30, HOUR, DAY];
+const ALL_DAY: [i32; 3] = [-9 * HOUR, 6 * HOUR, 6 * DAY + 15 * HOUR];
+
+#[must_use]
+pub const fn usual_reminders(all_day: bool) -> &'static [i32] {
+    if all_day { &ALL_DAY } else { &TIMED }
+}
+
 #[derive(Clone, Debug)]
 pub struct DueReminder {
     pub time: Timestamp,

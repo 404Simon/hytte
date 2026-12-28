@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use hytte_client::Occurrence;
 use hytte_client::types::Reminders;
+use hytte_client::{Occurrence, usual_reminders};
 use hytte_texts::fill;
 use rune::{El, col, el, row, text};
 
@@ -12,11 +12,6 @@ use crate::theme::{self, CONTROL, Palette};
 use crate::widgets::{
     DIALOG_WIDTH, Look, button, dialog, enabled, error_text, labelled, pressable, text_link,
 };
-
-const HOUR: i32 = 60;
-const DAY: i32 = 24 * HOUR;
-const TIMED: [i32; 5] = [0, 10, 30, HOUR, DAY];
-const ALL_DAY: [i32; 3] = [-9 * HOUR, 6 * HOUR, 6 * DAY + 15 * HOUR];
 
 pub struct EventReminders {
     occurrence: Occurrence,
@@ -32,7 +27,7 @@ pub struct Chosen {
 
 impl Chosen {
     pub fn new(reminders: &Reminders, all_day: bool) -> Self {
-        let usual = if all_day { &ALL_DAY[..] } else { &TIMED[..] };
+        let usual = usual_reminders(all_day);
         Self {
             offered: usual.iter().chain(&reminders.0).copied().collect(),
             picked: reminders.0.iter().copied().collect(),

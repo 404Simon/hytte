@@ -1,6 +1,6 @@
 use hytte_client::core::{Date, Repeat, RepeatEnd, Rule};
 use hytte_client::types::{Audience, Member, ProjectKind, UserId};
-use hytte_client::{Project, Scope};
+use hytte_client::{Project, Scope, USUAL_RULES};
 use hytte_texts::fill;
 use rune::{El, TextEdit, col, el, row, text, text_input};
 
@@ -25,13 +25,6 @@ const GAP: f32 = 20.0;
 const TWO_COLUMNS_FROM: f32 = 1000.0;
 const TIME: f32 = 84.0;
 const MOST_SUGGESTIONS: usize = 4;
-const RULES: [&str; 5] = [
-    "FREQ=DAILY",
-    "FREQ=WEEKLY",
-    "FREQ=WEEKLY;INTERVAL=2",
-    "FREQ=MONTHLY",
-    "FREQ=YEARLY",
-];
 
 pub fn view(scene: &Scene, editor: &Editor, (window, height): (f32, f32)) -> El {
     let Scene {
@@ -313,7 +306,10 @@ fn rule_text(s: &State, rule: Option<&Rule>) -> String {
 
 fn rule_choices(s: &mut State) -> Vec<Choice> {
     let chosen = current(s).and_then(|editor| Some(editor.draft.repeat.as_ref()?.rule.clone()));
-    let mut rules: Vec<Rule> = RULES.iter().filter_map(|rule| rule.parse().ok()).collect();
+    let mut rules: Vec<Rule> = USUAL_RULES
+        .iter()
+        .filter_map(|rule| rule.parse().ok())
+        .collect();
     if let Some(rule) = &chosen
         && !rules.contains(rule)
     {

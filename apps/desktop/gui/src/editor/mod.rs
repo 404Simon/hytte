@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use hytte_client::core::{Date, Repeat, RepeatEnd, SentenceReader, When};
-use hytte_client::types::{Audience, Calendar, CalendarId, ProjectKind};
+use hytte_client::types::{Audience, CalendarId, ProjectKind};
 use hytte_client::{Draft, Occurrence, OccurrenceId, Project, Scope, next_hour};
 use hytte_texts::{Phrases, fill};
 use jiff::ToSpan;
@@ -150,20 +150,11 @@ impl Editor {
     }
 
     fn projects(&self, s: &State) -> Vec<Arc<Project>> {
-        let projects = s.data.copy.editable_projects();
-        let Some(before) = &self.before else {
-            return projects;
-        };
-        let current = &before.source.calendar;
-        let is_target = |calendar: &Calendar| {
-            let subscription = |calendar: &Calendar| Some(calendar.subscription.as_ref()?.id);
-            calendar.id == current.id
-                || subscription(calendar).is_none_or(|id| Some(id) != subscription(current))
-        };
-        projects
-            .iter()
-            .map(|project| project.with_calendars(is_target))
-            .collect()
+        let copy = &s.data.copy;
+        self.before.as_ref().map_or_else(
+            || copy.editable_projects(),
+            |before| copy.targets_of(before),
+        )
     }
 
     fn project(&self, s: &State) -> Option<Arc<Project>> {

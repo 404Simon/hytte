@@ -7,6 +7,14 @@ use crate::occurrence::Occurrence;
 
 const LATEST_START: i8 = 22;
 
+pub const USUAL_RULES: [&str; 5] = [
+    "FREQ=DAILY",
+    "FREQ=WEEKLY",
+    "FREQ=WEEKLY;INTERVAL=2",
+    "FREQ=MONTHLY",
+    "FREQ=YEARLY",
+];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Draft {
     pub title: String,

@@ -10,6 +10,8 @@ use hytte_core::{Date, Exception};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::occurrence::Occurrence;
+
 #[derive(Clone, Debug, Default)]
 pub struct LocalCopy {
     pub projects: Vec<Arc<Project>>,
@@ -117,6 +119,20 @@ impl LocalCopy {
         self.sorted_projects()
             .iter()
             .map(|project| project.with_calendars(|calendar| project.takes_events(calendar)))
+            .collect()
+    }
+
+    #[must_use]
+    pub fn targets_of(&self, occurrence: &Occurrence) -> Vec<Arc<Project>> {
+        let current = &occurrence.source.calendar;
+        let subscription = |calendar: &Calendar| Some(calendar.subscription.as_ref()?.id);
+        let is_target = |calendar: &Calendar| {
+            calendar.id == current.id
+                || subscription(calendar).is_none_or(|id| Some(id) != subscription(current))
+        };
+        self.editable_projects()
+            .iter()
+            .map(|project| project.with_calendars(is_target))
             .collect()
     }
 
