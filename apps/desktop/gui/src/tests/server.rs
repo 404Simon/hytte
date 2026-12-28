@@ -1,0 +1,203 @@
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+use hytte_client::ServerAddress;
+use hytte_client::core::Date;
+use jiff::ToSpan;
+use serde_json::{Value, json};
+
+pub const ADA: &str = "01a2bd49-0000-7000-8000-000000000001";
+pub const BO: &str = "01a2bd49-0000-7000-8000-000000000002";
+pub const CHOIR: &str = "01a2bd49-0000-7000-8000-000000000010";
+pub const WORK: &str = "01a2bd49-0000-7000-8000-000000000021";
+pub const HOME: &str = "01a2bd49-0000-7000-8000-000000000022";
+const CONCERTS: &str = "01a2bd49-0000-7000-8000-000000000011";
+const PERSONAL: &str = "01a2bd49-0000-7000-8000-000000000020";
+const PASSWORD: &str = "correct-horse";
+
+pub struct Server {
+    pub address: ServerAddress,
+    content: Arc<Mutex<Content>>,
+}
+
+struct Content {
+    today: Date,
+    revision: i64,
+    answers: Vec<Value>,
+}
+
+impl Server {
+    pub fn start(today: Date) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("port");
+        let address = format!("http://{}", listener.local_addr().expect("address"));
+        let content = Arc::new(Mutex::new(Content {
+            today,
+            revision: 1,
+            answers: Vec::new(),
+        }));
+        let served = Arc::clone(&content);
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let content = Arc::clone(&served);
+                thread::spawn(move || serve(&stream.expect("connection"), &content));
+            }
+        });
+        Self {
+            address: address.parse().expect("address"),
+            content,
+        }
+    }
+
+    pub fn answers(&self) -> Vec<Value> {
+        self.content.lock().expect("content").answers.clone()
+    }
+}
+
+fn serve(mut stream: &TcpStream, content: &Mutex<Content>) {
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).expect("request");
+    let target = line.replace("/api/v1", "");
+    let mut length = 0;
+    while line != "\r\n" {
+        line.clear();
+        reader.read_line(&mut line).expect("header");
+        let header = line.to_lowercase();
+        if let Some(value) = header.strip_prefix("content-length:") {
+            length = value.trim().parse().expect("length");
+        }
+    }
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).expect("body");
+    let body = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    let (status, answer) = content.lock().expect("content").answer(&target, &body);
+    let answer = answer.to_string();
+    let length = answer.len();
+    write!(
+        stream,
+        "HTTP/1.1 {status} \r\nconnection: close\r\ncontent-length: {length}\r\n\r\n{answer}"
+    )
+    .expect("answer");
+}
+
+impl Content {
+    fn answer(&mut self, target: &str, body: &Value) -> (u16, Value) {
+        let user = json!({
+            "id": ADA, "name": "Ada", "email": "ada@example.org", "language": "en", "role": "admin",
+        });
+        let mut words = target.split([' ', '?']);
+        let route = (words.next().unwrap_or(""), words.next().unwrap_or(""));
+        let answer = match route {
+            ("POST", "/auth/login") if body["password"] != PASSWORD => return (401, Value::Null),
+            ("POST", "/auth/login") => json!({"token": "token", "user": user}),
+            ("GET", "/auth/me") => user,
+            ("GET", "/projects") => json!([
+                {"id": PERSONAL, "revision": 1, "role": "owner", "kind": "personal"},
+                {"id": CHOIR, "revision": self.revision, "role": "editor", "kind": "shared", "name": "Choir"},
+            ]),
+            ("GET", "/inbox") => json!({"eventInvites": [], "news": [], "projectInvites": []}),
+            ("GET", "/sidebar") => json!({
+                "calendarOrder": [], "hiddenCalendars": [], "hiddenProjects": [], "projectOrder": [],
+            }),
+            ("GET", path) if path.ends_with("/members") => json!([
+                {"id": ADA, "name": "Ada", "email": "ada@example.org", "role": "editor"},
+                {"id": BO, "name": "Bo", "email": "bo@example.org", "role": "owner"},
+            ]),
+            ("GET", path) if path.contains(PERSONAL) => self.personal(),
+            ("GET", path) if path.contains(CHOIR) => self.choir(),
+            ("PUT", path) if path.ends_with("/answer") => {
+                self.revision += 1;
+                self.answers.push(body["answer"].clone());
+                Value::Null
+            }
+            _ => return (404, Value::Null),
+        };
+        (200, answer)
+    }
+
+    fn personal(&self) -> Value {
+        let morning = |index: u8| {
+            let id = format!("01a2bd49-0000-7000-8000-0000000001{index:02}");
+            self.event(
+                &id,
+                WORK,
+                &format!("Meeting {index}"),
+                [8 + index, 9 + index],
+            )
+        };
+        json!({
+            "calendars": [calendar(WORK, "Work", "#3f51b5"), calendar(HOME, "Home", "#33b679")],
+            "events": (0..10).map(morning).collect::<Vec<_>>(),
+            "removed": [],
+            "revision": 1,
+        })
+    }
+
+    fn choir(&self) -> Value {
+        let mut concert = self.event(
+            "01a2bd49-0000-7000-8000-000000000201",
+            CONCERTS,
+            "Concert in the lighthouse",
+            [19, 21],
+        );
+        concert["location"] = json!("Lighthouse, https://example.org/map");
+        concert["description"] = json!("Sound check at five");
+        concert["audience"] = json!({"kind": "chosen", "members": [ADA, BO]});
+        concert["answers"] = self.answers.last().map_or_else(
+            || json!([]),
+            |answer| json!([{"userId": ADA, "answer": answer}]),
+        );
+        concert["extras"] = json!([{
+            "attachments": [{"title": "Program", "url": "https://example.org/program"}],
+            "callRequested": false,
+            "calls": [
+                {"kind": "video", "url": "https://example.org/call", "code": "1234"},
+                {"kind": "phone", "url": "tel:+4930123456", "label": "+49 30 123456"},
+            ],
+            "free": true,
+            "guests": [{
+                "email": "mira@example.org", "comment": "A bit later", "companions": 2,
+                "optional": true, "answer": "maybe",
+            }],
+            "private": true,
+            "rooms": ["Tower"],
+            "organizer": "Bo",
+            "url": "https://example.org/event",
+        }]);
+        let tomorrow = self.today + 1.day();
+        let mut trip = self.event(
+            "01a2bd49-0000-7000-8000-000000000202",
+            CONCERTS,
+            "Trip",
+            [0, 0],
+        );
+        trip["schedule"]["span"] =
+            json!({"kind": "allDay", "start": tomorrow, "end": tomorrow + 3.days()});
+        json!({
+            "calendars": [calendar(CONCERTS, "Concerts", "#d50000")],
+            "events": [concert, trip],
+            "removed": [],
+            "revision": self.revision,
+        })
+    }
+
+    fn event(&self, id: &str, calendar: &str, title: &str, hours: [u8; 2]) -> Value {
+        let [start, end] = hours
+            .map(|hour| json!({"local": format!("{}T{hour:02}:00:00", self.today), "zone": "UTC"}));
+        json!({
+            "id": id, "calendarId": calendar, "title": title, "description": "", "location": "",
+            "schedule": {"span": {"kind": "timed", "start": start, "end": end}, "repeat": null},
+            "exceptions": [], "audience": {"kind": "everyone"}, "answers": [], "extras": [],
+            "locked": false,
+        })
+    }
+}
+
+fn calendar(id: &str, name: &str, color: &str) -> Value {
+    json!({
+        "id": id, "name": name, "color": color,
+        "preferences": {"reminders": {"allDay": [], "timed": []}},
+    })
+}

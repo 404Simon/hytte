@@ -21,9 +21,11 @@ Follow [docs/deployment.md](docs/deployment.md) to run the server with Docker. T
 - `hytte add "Coffee with Mira fri 15:00"` adds an event.
 - `hytte daemon` keeps the copy on this computer up to date and shows reminders. The other commands ask it and start it when it is not running. On Linux, [hytte.service](apps/desktop/linux/hytte.service) starts it with your session.
 
+`cargo install --path apps/desktop/gui` installs the window, `hytte-desktop`. It needs `hytte` in your `PATH`.
+
 ## Develop
 
-Install Rust through [rustup](https://rustup.rs), [just](https://just.systems), Node.js 22, [pnpm](https://pnpm.io) and [wasm-pack](https://drager.github.io/wasm-pack/). `just dev` starts Hytte on http://localhost:5173 with the login `dev@example.org` and the password `development`, and reloads the web app on every change. Run `just prepare-queries` after you change a query or the schema, which needs `sqlite3`. Run `just check` and `just e2e` before you push. The browser tests need `pnpm --dir apps/web exec playwright install chromium` once.
+Install Rust through [rustup](https://rustup.rs), [just](https://just.systems), Node.js 22, [pnpm](https://pnpm.io) and [wasm-pack](https://drager.github.io/wasm-pack/). `just dev` starts Hytte on http://localhost:5173 with the login `dev@example.org` and the password `development`, and reloads the web app on every change. Run `just prepare-queries` after you change a query or the schema, which needs `sqlite3`. Run `just check`, `just check-desktop` and `just e2e` before you push. The browser tests need `pnpm --dir apps/web exec playwright install chromium` once.
 
 ## License
 

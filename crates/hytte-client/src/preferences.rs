@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use hytte_api::CalendarId;
+use hytte_api::{CalendarId, ProjectId};
 use serde::{Deserialize, Serialize};
 
 use crate::copy::LocalCopy;
@@ -9,6 +9,7 @@ use crate::copy::LocalCopy;
 #[serde(default)]
 pub struct DevicePreferences {
     pub hidden_calendars: BTreeSet<CalendarId>,
+    pub folded_projects: BTreeSet<ProjectId>,
     pub theme: Theme,
     pub reminders: bool,
 }
@@ -17,6 +18,7 @@ impl Default for DevicePreferences {
     fn default() -> Self {
         Self {
             hidden_calendars: BTreeSet::new(),
+            folded_projects: BTreeSet::new(),
             theme: Theme::System,
             reminders: true,
         }
@@ -45,6 +47,12 @@ impl DevicePreferences {
             } else {
                 self.hidden_calendars.insert(id);
             }
+        }
+    }
+
+    pub fn toggle_folded(&mut self, id: ProjectId) {
+        if !self.folded_projects.remove(&id) {
+            self.folded_projects.insert(id);
         }
     }
 

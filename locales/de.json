@@ -21,7 +21,9 @@
     "title": "Komm rein",
     "submit": "Anmelden",
     "forgot": "Passwort vergessen?",
-    "wrong": "E-Mail oder Passwort stimmt nicht."
+    "wrong": "E-Mail oder Passwort stimmt nicht.",
+    "server": "Server",
+    "invalidServer": "Eine Serveradresse sieht so aus: hytte.example.org."
   },
   "account": {
     "email": "E-Mail",

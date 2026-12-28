@@ -24,6 +24,7 @@ allow = [
   "MIT",
   "MIT-0",
   "MPL-2.0",
+  "OFL-1.1",
   "Unicode-3.0",
   "Unlicense",
   "Zlib",
@@ -31,4 +32,5 @@ allow = [
 
 [sources]
 unknown-git = "deny"
+allow-git = ["https://github.com/anomalyco/rune"]
 unknown-registry = "deny"
