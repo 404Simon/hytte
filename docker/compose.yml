@@ -1,0 +1,23 @@
+services:
+  hytte:
+    image: ghcr.io/404simon/hytte:latest
+    container_name: hytte
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      HYTTE_ADMIN_EMAIL: ${HYTTE_ADMIN_EMAIL:?}
+      HYTTE_ADMIN_PASSWORD: ${HYTTE_ADMIN_PASSWORD:?}
+      HYTTE_PUBLIC_URL:
+      HYTTE_SMTP_URL:
+      HYTTE_MAIL_FROM:
+    volumes:
+      - ./data:/data
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: ${HYTTE_PROXY_NETWORK:-pangolin}
+    external: true
