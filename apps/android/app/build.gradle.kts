@@ -34,7 +34,6 @@ android {
     defaultConfig {
         applicationId = "com.hytte.app"
         minSdk = MIN_SDK
-        ndk.abiFilters += chosenAbis
         targetSdk = 36
         versionCode = appVersion.split(".").fold(0) { code, part -> code * 1000 + part.toInt() }
         versionName = appVersion
@@ -58,6 +57,12 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
+    }
+
+    splits.abi {
+        isEnable = true
+        reset()
+        include(*chosenAbis.toTypedArray())
     }
 
     buildFeatures.compose = true
@@ -169,11 +174,10 @@ abstract class NativeLibraries @Inject constructor(process: ExecOperations) : Ca
     fun build() = cargo(
         "ndk", "--platform", "${minSdk.get()}", "-o", output.get().asFile.path,
         *abis.get().flatMap { listOf("-t", it) }.toTypedArray(),
-        "build", "--release", "--locked", "-p", "hytte-android",
+        "build", "--profile", "small", "--locked", "-p", "hytte-android",
         environment = mapOf(
             "ANDROID_NDK_HOME" to ndk.get().asFile.path,
-            "CARGO_PROFILE_RELEASE_LTO" to "thin",
-            "CARGO_PROFILE_RELEASE_STRIP" to "symbols",
+            "CARGO_PROFILE_SMALL_STRIP" to "symbols",
         ),
     )
 }
@@ -228,6 +232,7 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.core)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(libs.kotlinx.coroutines.android)
