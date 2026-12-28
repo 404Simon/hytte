@@ -22,6 +22,10 @@ async function openSidebar(page: Page) {
   };
 }
 
+function runPendingTimers(page: Page) {
+  return page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
+}
+
 test("a folded project keeps its calendars shown", async ({ page }) => {
   const { project, calendars, recording } = await openSidebar(page);
   const fold = project.getByRole("button", { name: "Calendars of Band" });
@@ -151,6 +155,7 @@ test("a project is moved with the keyboard", async ({ page }) => {
   await sidebar.getByRole("button", { name: "Move Band" }).focus();
   await page.keyboard.press("Space");
   await expect(sidebar.getByRole("status")).toContainText(["Band, position 2"]);
+  await runPendingTimers(page);
   await page.keyboard.press("ArrowUp");
   await expect(sidebar.getByRole("status")).toContainText(["Band, position 1"]);
   await page.keyboard.press("Space");
