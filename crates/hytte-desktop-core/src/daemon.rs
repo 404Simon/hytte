@@ -1,7 +1,5 @@
 use std::collections::HashMap;
 use std::io;
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -21,6 +19,7 @@ use tokio::sync::{oneshot, watch};
 use tokio::time::{sleep, timeout};
 
 use crate::place::Place;
+use crate::program::program;
 use crate::protocol::{Envelope, Failure, Frame, Hello, Request, VERSION, write_line};
 
 const START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -201,24 +200,10 @@ async fn wait_for(place: &Place) -> io::Result<Stream> {
 }
 
 fn start() -> anyhow::Result<()> {
-    let mut command = Command::new(program()?);
-    command
+    let mut daemon = program("hytte")?;
+    daemon
         .arg("daemon")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    command.spawn().context("start the hytte daemon")?;
+        .spawn()
+        .context("start the hytte daemon")?;
     Ok(())
-}
-
-fn program() -> io::Result<PathBuf> {
-    let name = format!("hytte{}", std::env::consts::EXE_SUFFIX);
-    let sibling = std::env::current_exe()?.with_file_name(&name);
-    Ok(if sibling.exists() {
-        sibling
-    } else {
-        name.into()
-    })
 }

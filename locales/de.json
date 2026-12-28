@@ -248,6 +248,7 @@
   },
   "reminders": {
     "title": "Erinnerungen",
+    "open": "Termin öffnen",
     "onThisDevice": "Erinnerungen auf diesem Gerät anzeigen",
     "where": "Die Zeiten wählst du in einem Kalender oder in einem Termin.",
     "unsupported": "Dieser Browser kann keine Erinnerungen anzeigen. Auf einem iPhone oder iPad musst du Hytte zuerst zum Home-Bildschirm hinzufügen.",

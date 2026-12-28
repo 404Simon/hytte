@@ -1,6 +1,7 @@
 mod api;
 mod client;
 mod copy;
+mod destination;
 mod draft;
 mod edit;
 mod error;
@@ -17,6 +18,7 @@ mod zone;
 pub use api::Api;
 pub use client::{Client, State};
 pub use copy::{Event, LocalCopy, Project};
+pub use destination::{Destination, SCHEME};
 pub use draft::{Draft, next_hour};
 pub use edit::{Deleted, Scope};
 pub use error::{Error, Result};

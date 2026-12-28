@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::fmt;
+use std::str::FromStr;
 use std::sync::Arc;
 
 use hytte_api::{Access, Calendar, CalendarId, EventId, Extras};
@@ -18,6 +19,22 @@ pub struct OccurrenceId {
 impl fmt::Display for OccurrenceId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}_{}", *self.event, self.date)
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("this is not the id of an event on a day")]
+pub struct InvalidOccurrenceId;
+
+impl FromStr for OccurrenceId {
+    type Err = InvalidOccurrenceId;
+
+    fn from_str(id: &str) -> Result<Self, Self::Err> {
+        let (event, date) = id.split_once('_').ok_or(InvalidOccurrenceId)?;
+        Ok(Self {
+            event: event.parse().map_err(|_| InvalidOccurrenceId)?,
+            date: date.parse().map_err(|_| InvalidOccurrenceId)?,
+        })
     }
 }
 
