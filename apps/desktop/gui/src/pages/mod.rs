@@ -4,6 +4,7 @@ mod project;
 mod settings;
 
 pub use admin::google_client;
+pub use inbox::prompt as invite_prompt;
 
 use std::collections::HashSet;
 use std::sync::Arc;

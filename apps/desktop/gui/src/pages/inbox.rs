@@ -6,9 +6,10 @@ use rune::{El, col, el, row, text};
 
 use super::{OpenPage, section, soft};
 use crate::answers;
+use crate::shell::Scene;
 use crate::state::State;
 use crate::theme::{self, PANEL_RADIUS, Palette, Tones, poster};
-use crate::widgets::{Look, button, enabled, pressable};
+use crate::widgets::{DIALOG_WIDTH, Look, button, dialog, enabled, pressable};
 
 const DOT: f32 = 8.0;
 
@@ -53,9 +54,6 @@ pub fn columns(s: &State, p: &Palette, open: &OpenPage) -> [El; 2] {
 }
 
 fn project_invite(s: &State, p: &Palette, invite: &ReceivedInvite) -> El {
-    let title = s
-        .phrases
-        .invitation(&invite.project_name, invite.invited_by.as_ref());
     col()
         .key(format!("project-invite-{}", invite.id))
         .w_full()
@@ -63,8 +61,34 @@ fn project_invite(s: &State, p: &Palette, invite: &ReceivedInvite) -> El {
         .padding(20.0)
         .radius(PANEL_RADIUS)
         .fill(p.raised)
-        .child(text(title).font(poster(30.0)).color(p.ink).wrap())
+        .child(
+            text(invitation(s, invite))
+                .font(poster(30.0))
+                .color(p.ink)
+                .wrap(),
+        )
         .child(project_answers(s, p, invite))
+}
+
+pub fn prompt(scene: &Scene, height: f32) -> Option<El> {
+    let Scene {
+        state: s,
+        palette: p,
+        ..
+    } = scene;
+    let invite = s.asking_invite()?;
+    Some(dialog(
+        p,
+        &invitation(s, invite),
+        (DIALOG_WIDTH, height),
+        |s| s.invites_postponed = true,
+        project_answers(s, p, invite),
+    ))
+}
+
+fn invitation(s: &State, invite: &ReceivedInvite) -> String {
+    s.phrases
+        .invitation(&invite.project_name, invite.invited_by.as_ref())
 }
 
 fn project_answers(s: &State, p: &Palette, invite: &ReceivedInvite) -> El {

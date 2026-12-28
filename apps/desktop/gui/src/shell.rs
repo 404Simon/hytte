@@ -41,7 +41,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     };
     root.child(signed_in(&scene, width, height))
         .children(covering_sheet(&scene, height))
-        .children(dialog(&scene, width, height))
+        .children(dialog(&scene, width, height).or_else(|| pages::invite_prompt(&scene, height)))
         .children(s.popup.as_ref().map(|popup| popup::view(s, &p, popup)))
         .children(toast(s, &p).or_else(|| offline(s, &p)))
 }
