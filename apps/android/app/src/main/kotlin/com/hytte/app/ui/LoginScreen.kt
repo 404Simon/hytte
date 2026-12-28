@@ -1,12 +1,18 @@
 package com.hytte.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -36,16 +42,32 @@ import com.hytte.app.client.passwordResetPage
 import com.hytte.app.client.serverAddress
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LoginScreen() = Column(
-    Modifier.fillMaxSize().background(LocalPalette.current.panel).imePadding().verticalScroll(rememberScrollState()),
-    horizontalAlignment = Alignment.CenterHorizontally,
-) {
-    Box(Modifier.fillMaxWidth()) {
-        Landscape(LocalNow.current.month, Modifier.matchParentSize())
-        Logo(Modifier.safeDrawingPadding().padding(20.dp).padding(bottom = 180.dp))
+fun LoginScreen() {
+    val isTyping = WindowInsets.isImeVisible
+    Column(
+        Modifier.fillMaxSize().background(LocalPalette.current.panel).imePadding().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            Landscape(LocalNow.current.month, Modifier.matchParentSize())
+            Column {
+                Logo(Modifier.safeDrawingPadding().padding(20.dp))
+                AnimatedVisibility(!isTyping) { Spacer(Modifier.height(180.dp)) }
+            }
+        }
+        Column(Modifier.widthIn(max = 384.dp).padding(24.dp, 16.dp).navigationBarsPadding()) {
+            AnimatedVisibility(!isTyping) {
+                Text(
+                    stringResource(R.string.login_title),
+                    Modifier.padding(bottom = 28.dp).semantics { heading() },
+                    style = poster(72.sp),
+                )
+            }
+            LoginForm()
+        }
     }
-    LoginForm()
 }
 
 @Composable
@@ -74,15 +96,7 @@ private fun LoginForm() {
         )
     }
 
-    Column(
-        Modifier.widthIn(max = 384.dp).padding(24.dp, 16.dp).navigationBarsPadding(),
-        Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            stringResource(R.string.login_title),
-            Modifier.padding(bottom = 12.dp).semantics { heading() },
-            style = poster(72.sp),
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Field(
             server,
             stringResource(R.string.login_server),
