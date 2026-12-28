@@ -277,6 +277,13 @@ fn an_account_connects_only_through_its_own_login() {
         band.finish_login(&band.owner, state, NINA),
         StatusCode::NOT_FOUND
     );
+    let body = json!({ "redirectUri": RETURN, "fromApp": true });
+    let login = band.send(Method::POST, "/google/login", &band.owner, &body);
+    let login: Value = login.json().unwrap();
+    let url: Url = login["url"].as_str().unwrap().parse().unwrap();
+    let (_, state) = url.query_pairs().find(|(name, _)| name == "state").unwrap();
+    assert!(state.starts_with("app."));
+    assert_eq!(band.finish_login(&band.owner, &state, NINA), StatusCode::OK);
     assert_eq!(band.connect("careless@gmail.com"), StatusCode::FORBIDDEN);
 
     let accounts: Value = band.get("/google", &band.owner);

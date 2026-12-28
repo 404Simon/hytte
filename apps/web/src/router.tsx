@@ -23,8 +23,9 @@ import { LoginPage } from "./pages/login";
 import { ResetPasswordPage } from "./pages/reset-password";
 import { SettingsPage } from "./pages/settings";
 import { ProjectPage } from "./project/project-page";
-import { connectAccount, RETURN_PATH } from "./google/connect";
+import { appLink, connectAccount, RETURN_PATH } from "./google/connect";
 import { ConnectGooglePage } from "./google/connect-google-page";
+import { ReturnToAppPage } from "./google/return-to-app-page";
 import { currentUser, useSession } from "./session";
 import { Shell } from "./shell/shell";
 import { useLanguage } from "./texts";
@@ -89,17 +90,28 @@ const settings = createRoute({
 });
 
 const connectGoogle = createRoute({
-  getParentRoute: () => members,
+  getParentRoute: () => root,
   path: RETURN_PATH,
-  loader: async ({ location }) => {
-    const connected = await connectAccount(location.searchStr);
+  beforeLoad: ({ context: { user }, location: { searchStr } }) => {
+    const link = appLink(searchStr);
+    if (link === null && user === null) throw redirect({ to: "/login" });
+    return { link };
+  },
+  loader: async ({ context: { link }, location: { searchStr } }) => {
+    if (link !== null) return { link };
+    const connected = await connectAccount(searchStr);
     if (typeof connected === "string") {
       throw redirect({ to: "/settings", search: { google: connected }, replace: true });
     }
-    return connected.status;
+    return connected;
   },
   component: function ConnectGoogle() {
-    return <ConnectGooglePage status={connectGoogle.useLoaderData()} />;
+    const answer = connectGoogle.useLoaderData();
+    return "link" in answer ? (
+      <ReturnToAppPage link={answer.link} />
+    ) : (
+      <ConnectGooglePage status={answer.status} />
+    );
   },
 });
 
@@ -168,7 +180,6 @@ export const router = createRouter({
     members.addChildren([
       home,
       settings,
-      connectGoogle,
       inbox,
       project,
       admins.addChildren([admin, adminProject]),
@@ -176,6 +187,7 @@ export const router = createRouter({
     guests.addChildren([login, forgotPassword]),
     resetPassword,
     invite,
+    connectGoogle,
   ]),
   defaultErrorComponent: ErrorPage,
 });

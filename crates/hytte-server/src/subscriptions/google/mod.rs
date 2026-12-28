@@ -30,6 +30,7 @@ use crate::projects::ProjectId;
 use crate::reminders::Reminders;
 use crate::users::{Email, Name, UserId};
 
+const APP_PREFIX: &str = "app.";
 const DEFAULT_COLOR: &str = "#4285f4";
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -72,6 +73,8 @@ struct GoogleAccount {
 struct StartLogin {
     #[schema(value_type = String)]
     redirect_uri: Url,
+    #[serde(default)]
+    from_app: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -157,14 +160,19 @@ async fn start_login(
     session: Session,
     State(db): State<SqlitePool>,
     State(google): State<Google>,
-    Json(StartLogin { redirect_uri }): Json<StartLogin>,
+    Json(StartLogin {
+        redirect_uri,
+        from_app,
+    }): Json<StartLogin>,
 ) -> Result<Json<StartedLogin>, ApiError> {
-    let state = Token::generate().map_err(anyhow::Error::from)?;
+    let mut state = Token::generate().map_err(anyhow::Error::from)?.secret;
+    if from_app {
+        state.insert_str(0, APP_PREFIX);
+    }
+    let state_hash = token::hash(&state);
     let verifier = Token::generate().map_err(anyhow::Error::from)?.secret;
     let redirect_uri = redirect_uri.as_str();
-    let url = google
-        .login_url(redirect_uri, &state.secret, &verifier)
-        .await?;
+    let url = google.login_url(redirect_uri, &state, &verifier).await?;
     let mut tx = begin_write(&db).await?;
     sqlx::query!("DELETE FROM google_logins WHERE expires_at <= unixepoch()")
         .execute(&mut *tx)
@@ -172,7 +180,7 @@ async fn start_login(
     sqlx::query!(
         "INSERT INTO google_logins (state_hash, user_id, redirect_uri, verifier, expires_at)
          VALUES (?, ?, ?, ?, unixepoch('now', '+1 hour'))",
-        state.hash,
+        state_hash,
         session.user.id,
         redirect_uri,
         verifier
