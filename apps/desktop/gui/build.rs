@@ -50,6 +50,8 @@ fn download(path: &str, target: &Path) {
             "--silent",
             "--show-error",
             "--location",
+            "--retry",
+            "5",
             "--output",
         ])
         .arg(target)
