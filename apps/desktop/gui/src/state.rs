@@ -23,6 +23,7 @@ use crate::form::Form;
 use crate::invite::Invite;
 use crate::link::Link;
 use crate::login::Login;
+use crate::order::Item;
 use crate::pages::{OpenPage, Page};
 use crate::popup::Popup;
 use crate::reminders::EventReminders;
@@ -32,6 +33,7 @@ use crate::subscriptions::{NewSubscription, OpenSubscription};
 
 const TOAST_SECONDS: f64 = 6.0;
 const SECONDS_PER_MINUTE: i8 = 60;
+const SIDEBAR: &str = "sidebar";
 const AGENDA_DAYS: i32 = 90;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,6 +145,7 @@ pub struct State {
     pub dialog: Option<Dialog>,
     pub popup: Option<Popup>,
     pub pressed_at: Option<f32>,
+    pub drop_target: Option<Item>,
     pub members: HashMap<ProjectId, Vec<Member>>,
     running: HashSet<String>,
     pub login: Login,
@@ -169,6 +172,7 @@ impl State {
             dialog: None,
             popup: None,
             pressed_at: None,
+            drop_target: None,
             members: HashMap::new(),
             running: HashSet::new(),
             login: Login::default(),
@@ -186,7 +190,13 @@ impl State {
         self.now.date()
     }
 
-    pub fn receive(&mut self, data: client::State) {
+    pub fn receive(&mut self, mut data: client::State) {
+        if self.is_running(SIDEBAR) {
+            data.copy = Arc::new(LocalCopy {
+                sidebar: self.data.copy.sidebar.clone(),
+                ..LocalCopy::clone(&data.copy)
+            });
+        }
         if data.session.is_none() {
             self.open_id = None;
             self.pages.clear();
@@ -430,14 +440,28 @@ impl State {
     pub fn arrange_sidebar(&mut self, change: impl FnOnce(&mut Sidebar)) {
         let mut copy = LocalCopy::clone(&self.data.copy);
         change(&mut copy.sidebar);
-        let sidebar = copy.sidebar.clone();
         self.data.copy = Arc::new(copy);
         self.refresh();
+        if !self.is_running(SIDEBAR) {
+            self.save_sidebar();
+        }
+    }
+
+    fn save_sidebar(&mut self) {
+        self.running.insert(SIDEBAR.to_owned());
+        let sidebar = self.data.copy.sidebar.clone();
+        let saved = sidebar.clone();
         self.link.run(
             async move |daemon| daemon.arrange_sidebar(sidebar).await,
-            |s, arranged, tx| {
-                if let Err(error) = arranged {
-                    s.report(&error, &[], tx);
+            move |s, arranged, tx| {
+                s.running.remove(SIDEBAR);
+                match arranged {
+                    Ok(()) if s.data.copy.sidebar != saved => s.save_sidebar(),
+                    Ok(()) => {}
+                    Err(error) => {
+                        s.receive(s.link.daemon().state());
+                        s.report(&error, &[], tx);
+                    }
                 }
             },
         );

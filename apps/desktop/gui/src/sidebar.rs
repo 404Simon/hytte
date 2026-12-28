@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use hytte_client::Project;
-use hytte_client::types::Calendar;
+use hytte_client::types::{Calendar, ProjectId};
 use hytte_texts::{fill, start_of_week};
 use rune::{Color, El, ScrollSpec, Tx, col, el, row, text};
 
@@ -9,13 +9,13 @@ use crate::editor::start_creating;
 use crate::icons::Icon;
 use crate::logo::{logo, mark};
 use crate::month_grid::{self, month_grid};
-use crate::new_project;
+use crate::order::{self, Item};
 use crate::pages::Page;
-use crate::search;
 use crate::shell::Scene;
 use crate::state::{State, View};
 use crate::theme::{self, Palette, Tones};
 use crate::widgets::{badge, pressable, round_button};
+use crate::{new_project, search};
 
 const WIDE_FROM: f32 = 1000.0;
 const WIDE: f32 = 264.0;
@@ -280,6 +280,7 @@ fn project_group(s: &State, p: &Palette, project: &Arc<Project>) -> El {
             let calendars = calendars.clone();
             s.change_preferences(|device| device.show(calendars, !is_shown));
         });
+    let item = Item::Project(id);
     let header = row()
         .w_full()
         .items_center()
@@ -288,16 +289,23 @@ fn project_group(s: &State, p: &Palette, project: &Arc<Project>) -> El {
         .hover_fill(p.hover)
         .children(fold)
         .child(title)
-        .children(has_calendars.then_some(visibility));
+        .children(has_calendars.then_some(visibility))
+        .child(order::handle(s, p, item, name));
     let rows = project
         .calendars
         .iter()
         .filter(|_| !is_folded)
-        .map(|calendar| calendar_row(s, p, calendar));
-    col().w_full().gap(2.0).child(header).children(rows)
+        .map(|calendar| calendar_row(s, p, id, calendar));
+    let group = col()
+        .key(format!("group-{id}"))
+        .w_full()
+        .gap(2.0)
+        .child(header)
+        .children(rows);
+    order::target(s, p, item, group.radius(12.0))
 }
 
-fn calendar_row(s: &State, p: &Palette, calendar: &Calendar) -> El {
+fn calendar_row(s: &State, p: &Palette, project: ProjectId, calendar: &Calendar) -> El {
     let id = calendar.id;
     let name = calendar.name.as_str();
     let is_shown = s.data.preferences.shows(id);
@@ -307,15 +315,14 @@ fn calendar_row(s: &State, p: &Palette, calendar: &Calendar) -> El {
     } else {
         (bar.alpha(0.0), p.faint)
     };
-    pressable(row().key(format!("calendar-{id}")), "checkbox", name)
+    let checkbox = pressable(row().key(format!("calendar-{id}")), "checkbox", name)
         .checked(is_shown)
-        .w_full()
+        .grow(1.0)
+        .w(0.0)
         .h(34.0)
         .px(10.0)
         .gap(12.0)
         .items_center()
-        .radius(12.0)
-        .hover_fill(p.hover)
         .child(
             el().size(14.0, 14.0)
                 .radius(5.0)
@@ -336,5 +343,16 @@ fn calendar_row(s: &State, p: &Palette, calendar: &Calendar) -> El {
         .on_double_press(move |s: &mut State| {
             let copy = Arc::clone(&s.data.copy);
             s.change_preferences(|device| device.toggle_only(&copy, id));
-        })
+        });
+    let item = Item::Calendar(project, id);
+    let row = row()
+        .key(format!("row-{id}"))
+        .w_full()
+        .items_center()
+        .radius(12.0)
+        .hover_group()
+        .hover_fill(p.hover)
+        .child(checkbox)
+        .child(order::handle(s, p, item, name));
+    order::target(s, p, item, row)
 }

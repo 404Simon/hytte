@@ -6,5 +6,6 @@
 
 mod fixture;
 mod occurrences;
+mod order;
 mod reminders;
 mod search;

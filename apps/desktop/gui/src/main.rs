@@ -23,6 +23,7 @@ mod login;
 mod logo;
 mod month_grid;
 mod new_project;
+mod order;
 mod pages;
 mod popup;
 mod reminders;

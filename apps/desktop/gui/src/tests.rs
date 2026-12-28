@@ -103,6 +103,34 @@ impl Bench {
         self.settle();
     }
 
+    fn place(&self, key: &str) -> [f32; 4] {
+        let mut elements = self.rt.elements().into_iter();
+        let element = elements.find(|element| element.key.as_deref() == Some(key));
+        element.expect("element").rect
+    }
+
+    fn top(&self, key: &str) -> f32 {
+        let [_, top, ..] = self.place(key);
+        top
+    }
+
+    fn drag(&mut self, from: &str, to: &str) {
+        let [from, to] = [from, to].map(|key| {
+            let [x, y, width, height] = self.place(key);
+            (x + width / 2.0, y + height / 2.0)
+        });
+        self.rt.pointer_move(from.0, from.1);
+        self.rt.pointer_down(from.0, from.1);
+        for part in [0.5, 1.0] {
+            let x = (to.0 - from.0).mul_add(part, from.0);
+            let y = (to.1 - from.1).mul_add(part, from.1);
+            self.rt.pointer_move(x, y);
+            self.settle();
+        }
+        self.rt.pointer_up(to.0, to.1);
+        self.settle();
+    }
+
     fn shows(&self, content: &str) -> bool {
         let mut elements = self.rt.elements().into_iter();
         elements.any(|element| element.text.is_some_and(|text| text.contains(content)))
@@ -859,4 +887,43 @@ fn the_admin_pages_are_accessible_and_fit() {
         bench.wait_until("loading", |bench| bench.shows("mira@example.org"));
         bench.assert_accessible(size, "shared project");
     }
+}
+
+#[test]
+fn calendars_can_be_dragged_into_another_order() {
+    let mut bench = Bench::new(SIZE, true);
+    let calendars = [format!("calendar-{HOME}"), format!("calendar-{WORK}")];
+    let is_first = |bench: &Bench, key: &str, other: &str| bench.top(key) < bench.top(other);
+    let [home, work] = &calendars;
+    assert!(is_first(&bench, home, work));
+    bench.drag(&format!("move-{HOME}"), work);
+    assert!(is_first(&bench, work, home));
+    bench.wait_until("saving", |bench| !bench.server.written().is_empty());
+    let (request, sidebar) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, "PUT /sidebar");
+    assert_eq!(sidebar["calendarOrder"], json!([WORK, HOME]));
+}
+
+#[test]
+fn a_calendar_cannot_be_dragged_into_another_project() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.drag(&format!("move-{HOME}"), &format!("calendar-{CONCERTS}"));
+    assert!(bench.rt.state.drop_target.is_none());
+    assert_eq!(bench.server.written(), []);
+}
+
+#[test]
+fn the_arrow_keys_move_a_project() {
+    let mut bench = Bench::new(SIZE, true);
+    let before = bench.top(&format!("fold-{CHOIR}"));
+    let handle = format!("move-{CHOIR}");
+    bench.rt.update(|_, tx| tx.focus(handle.as_str(), true));
+    bench.settle();
+    bench.press(Key::Up);
+    assert!(bench.top(&format!("fold-{CHOIR}")) < before);
+    bench.press(Key::Down);
+    let is_back = |bench: &Bench| (bench.top(&format!("fold-{CHOIR}")) - before).abs() < 1.0;
+    assert!(is_back(&bench));
+    bench.wait_until("saving", |bench| bench.server.written().len() == 2);
+    assert!(is_back(&bench));
 }
