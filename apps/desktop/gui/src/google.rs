@@ -13,7 +13,7 @@ use crate::theme::{self, Palette};
 use crate::widgets::{DIALOG_WIDTH, Look, button, dialog, enabled, error_text, toggle};
 
 pub const LOGIN: &str = "google-login";
-const RETURN_PATH: &str = "/connect-google";
+pub const RETURN_PATH: &str = "/connect-google";
 const FORBIDDEN: u16 = 403;
 const NOT_FOUND: u16 = 404;
 const BAD_GATEWAY: u16 = 502;

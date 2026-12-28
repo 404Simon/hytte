@@ -23,6 +23,7 @@ pub struct Input<'a> {
 pub enum Kind {
     Text,
     Email,
+    OptionalEmail,
     Secret,
     NewPassword,
 }
@@ -32,6 +33,7 @@ impl Kind {
         match self {
             Self::Text => !value.trim().is_empty(),
             Self::Email => value.trim().contains('@'),
+            Self::OptionalEmail => value.trim().is_empty() || Self::Email.accepts(value),
             Self::Secret => !value.is_empty(),
             Self::NewPassword => value.chars().count() >= SHORTEST_PASSWORD,
         }
@@ -102,7 +104,7 @@ pub fn view(
             .on_submit(submit.clone());
         let field = match input.kind {
             Kind::Secret | Kind::NewPassword => field.secure(),
-            Kind::Text | Kind::Email => field,
+            Kind::Text | Kind::Email | Kind::OptionalEmail => field,
         };
         let hint = input
             .hint

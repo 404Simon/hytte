@@ -154,9 +154,10 @@ fn link_colors(s: &State, p: &Palette, page: Page) -> (Color, Color) {
 }
 
 fn page_icon(s: &State, p: &Palette, page: Page, ink: Color) -> El {
-    let (icon, count) = match page {
-        Page::Inbox => (Icon::Inbox, s.data.copy.inbox_count()),
-        Page::Settings | Page::Project(_) => (Icon::Person, 0),
+    let (icon, count) = if page == Page::Inbox {
+        (Icon::Inbox, s.data.copy.inbox_count())
+    } else {
+        (Icon::Person, 0)
     };
     let badge =
         (count > 0).then(|| badge(p, count).pin(Some(BADGE_OFFSET), Some(-6.0), None, None));

@@ -5,8 +5,8 @@ use crate::state::{Dialog, State};
 use crate::theme::{self, PANEL_RADIUS, Palette};
 use crate::widgets::pressable;
 use crate::{
-    calendar, calendar_dialog, confirm, delete, editor, event_sheet, google, invite, login,
-    new_project, pages, popup, reminders, search, shared_link, sidebar, subscriptions,
+    calendar, calendar_dialog, confirm, delete, editor, event_sheet, google, invite, invite_person,
+    login, new_project, pages, popup, reminders, search, shared_link, sidebar, subscriptions,
 };
 
 const GAP: f32 = 8.0;
@@ -92,6 +92,8 @@ fn dialog(scene: &Scene, width: f32, height: f32) -> Option<El> {
         Dialog::Calendar(open) => calendar_dialog::view(scene, open, height),
         Dialog::Confirm(confirm) => confirm::view(scene, confirm, height),
         Dialog::Google(id) => google::view(scene, *id, height),
+        Dialog::GoogleClient(form) => pages::google_client(scene, form, height),
+        Dialog::InvitePerson(form) => invite_person::view(scene, form, height),
         Dialog::Invite(invite) => invite::view(scene, invite, height),
         Dialog::NewProject(form) => new_project::view(scene, form, height),
         Dialog::NewSubscription(open) => subscriptions::new_view(scene, open, height),
