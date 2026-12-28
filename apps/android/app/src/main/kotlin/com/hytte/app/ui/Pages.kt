@@ -49,6 +49,8 @@ sealed interface Route : Serializable {
 
     data object Settings : Route
 
+    data object Search : Route
+
     data class Project(val id: ProjectId) : Route
 }
 
@@ -86,6 +88,7 @@ fun PageContent(route: Route, pages: Pages, state: CalendarState, wide: Boolean,
     when (route) {
         Route.Inbox -> InboxPage(frame) { state.opened = it }
         Route.Settings -> SettingsPage(frame) { pages.open(Route.Project(it)) }
+        Route.Search -> SearchPage(frame) { state.opened = it }
         is Route.Project -> ProjectPage(route.id, frame)
     }
 }

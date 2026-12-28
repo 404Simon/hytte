@@ -5,6 +5,7 @@ import com.hytte.app.client.Hytte
 import com.hytte.app.client.Language
 import com.hytte.app.client.Member
 import com.hytte.app.client.OccurrenceId
+import com.hytte.app.client.ProjectId
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,9 @@ class Copy(private val hytte: Hytte) {
 
     suspend fun inbox(today: LocalDate) =
         withContext(Dispatchers.Default) { hytte.inbox(today, overview.language) }
+
+    suspend fun search(members: Map<ProjectId, List<Member>>) =
+        withContext(Dispatchers.Default) { hytte.search(members, overview.language) }
 
     suspend fun event(id: OccurrenceId, members: List<Member>): EventView? =
         withContext(Dispatchers.Default) { hytte.event(id, members, overview.language) }

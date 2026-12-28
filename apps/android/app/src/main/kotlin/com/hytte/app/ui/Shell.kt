@@ -18,9 +18,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Inbox
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.UserRound
 import com.hytte.app.R
 import java.time.LocalDate
@@ -88,6 +89,11 @@ private fun Frame() = Box(Modifier.fillMaxSize()) {
             state.view = view
         }
     }
+    val search = NavigationItem(
+        Lucide.Search,
+        stringResource(R.string.search_title),
+        pages.root == Route.Search,
+    ) { pages.show(Route.Search) }
     val inbox = NavigationItem(
         Lucide.Inbox,
         stringResource(R.string.inbox_title),
@@ -99,16 +105,21 @@ private fun Frame() = Box(Modifier.fillMaxSize()) {
         stringResource(R.string.settings_title),
         pages.root == Route.Settings,
     ) { pages.show(Route.Settings) }
+    val content = remember {
+        movableContentOf<Boolean, Dp, (LocalDate, LocalDateTime?) -> Unit> { wide, bottom, create ->
+            Content(state, pages, wide, bottom, create)
+        }
+    }
     if (wide) {
-        Row(Modifier.fillMaxSize().background(palette.side).systemBarsPadding()) {
-            Rail(views, listOf(inbox, settings)) { create(state.day, null) }
+        Row(Modifier.fillMaxSize().background(palette.side).padding(WindowInsets.systemBars.asPaddingValues())) {
+            Rail(views + search, listOf(inbox, settings)) { create(state.day, null) }
             Box(Modifier.padding(top = 8.dp, end = 8.dp, bottom = 8.dp).clip(FrameShape)) {
-                Content(state, pages, wide = true, bottom = 24.dp, create)
+                content(true, 24.dp, create)
             }
         }
     } else {
         val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        Content(state, pages, wide = false, bottom = navigation + TabBarHeight + 32.dp, create)
+        content(false, navigation + TabBarHeight + 32.dp, create)
         TabBar(views + inbox, Modifier.align(Alignment.BottomCenter)) { create(state.day, null) }
     }
     EventSheet(state, wide)
@@ -128,7 +139,7 @@ private fun Content(
     if (route != null) return PageContent(route, pages, state, wide, bottom)
     val daysInWeek = if (wide) WEEK else PHONE_DAYS
     Column(Modifier.fillMaxSize().background(LocalPalette.current.panel)) {
-        CalendarHeader(state, wide, daysInWeek) { pages.show(Route.Settings) }
+        CalendarHeader(state, wide, daysInWeek, pages::show)
         when (state.view) {
             CalendarView.MONTH -> MonthView(state, wide, bottom)
             CalendarView.WEEK -> WeekView(state, wide, daysInWeek, bottom) { create(it.toLocalDate(), it) }
@@ -185,15 +196,8 @@ private fun TabBar(items: List<NavigationItem>, modifier: Modifier, create: () -
 
 @Composable
 private fun ItemIcon(item: NavigationItem, label: String?, ink: Color) = Box {
-    val palette = LocalPalette.current
     Icon(item.icon, label, Modifier.size(22.dp), ink)
-    if (item.count > 0) {
-        Box(
-            Modifier.offset(12.dp, (-6).dp).height(18.dp).widthIn(min = 18.dp).background(palette.accent, CircleShape)
-                .padding(horizontal = 4.dp),
-            Alignment.Center,
-        ) { Text("${item.count}", color = palette.onAccent, style = TinyStrong) }
-    }
+    Badge(item.count, Modifier.offset(12.dp, (-6).dp))
 }
 
 @Composable

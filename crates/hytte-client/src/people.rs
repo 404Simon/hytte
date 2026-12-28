@@ -1,10 +1,16 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use hytte_api::{Access, Answer, Audience, Email, Member, UserId};
+use hytte_api::{Access, Answer, Audience, Email, Member, ProjectId, UserId};
 use hytte_core::Date;
 
 use crate::copy::{Event, LocalCopy};
 use crate::occurrence::{Occurrence, Source};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KnownPerson {
+    pub email: String,
+    pub name: String,
+}
 
 impl Event {
     #[must_use]
@@ -96,5 +102,22 @@ impl LocalCopy {
             .flat_map(|extras| &extras.guests)
             .map(|guest| Email(guest.email.clone()))
             .collect()
+    }
+
+    #[must_use]
+    pub fn known_people(&self, members: &HashMap<ProjectId, Vec<Member>>) -> Vec<KnownPerson> {
+        let guests = self.known_guests().into_iter();
+        let guests = guests.map(|email| (email.to_string(), email.to_string()));
+        let members = members.values().flatten().map(|member| {
+            let name = format!("{} ({})", *member.name, *member.email);
+            (member.email.to_string(), name)
+        });
+        let people: BTreeMap<_, _> = guests.chain(members).collect();
+        let people = people.into_iter();
+        let mut people: Vec<_> = people
+            .map(|(email, name)| KnownPerson { email, name })
+            .collect();
+        people.sort_by_cached_key(|person| person.name.to_lowercase());
+        people
     }
 }

@@ -39,11 +39,11 @@ private const val MOST_WEEKS = 6
 private val DayRow = 44.dp
 
 @Composable
-fun DayButton(label: String, day: LocalDate, choose: (LocalDate) -> Unit) {
+fun DayButton(label: String, day: LocalDate?, choose: (LocalDate) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
-    ValueButton(label, dayFormat().shortDay(day)) { isOpen = true }
+    ValueButton(label, day?.let(dayFormat()::shortDay) ?: "–") { isOpen = true }
     if (isOpen) {
-        DayDialog(day, { isOpen = false }) {
+        DayDialog(day ?: LocalNow.current.toLocalDate(), { isOpen = false }) {
             isOpen = false
             choose(it)
         }

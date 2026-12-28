@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
@@ -176,4 +177,14 @@ fun IconRow(icon: ImageVector, modifier: Modifier = Modifier, content: @Composab
 ) {
     Icon(icon, null, Modifier.padding(top = 2.dp).size(20.dp), LocalPalette.current.soft)
     content()
+}
+
+@Composable
+fun Badge(count: Int, modifier: Modifier) {
+    if (count == 0) return
+    val palette = LocalPalette.current
+    Box(
+        modifier.height(18.dp).widthIn(min = 18.dp).background(palette.accent, CircleShape).padding(horizontal = 4.dp),
+        Alignment.Center,
+    ) { Text("$count", color = palette.onAccent, style = TinyStrong) }
 }

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::iter;
 
 use hytte_client::core::{Date, Zone};
 use hytte_client::types::{Answer, CalendarId, Member, ProjectId};
@@ -52,16 +53,13 @@ impl SearchPanel {
 
     pub fn search(&mut self, context: &Context<'_>) {
         self.searched.clone_from(&self.text.text);
-        let is_idle = self.searched.trim().is_empty() && self.filters.count() == 0;
-        self.found = (!is_idle).then(|| {
-            self.index.find(&Query {
-                text: &self.searched,
-                filters: &self.filters,
-                own_email: context.own_email,
-                members: context.members,
-                now: context.now,
-                zone: context.zone,
-            })
+        self.found = self.index.find(&Query {
+            text: &self.searched,
+            filters: &self.filters,
+            own_email: context.own_email,
+            members: context.members,
+            now: context.now,
+            zone: context.zone,
         });
     }
 
@@ -410,28 +408,15 @@ fn choice_filter<T: PartialEq + Clone + 'static>(
 
 fn person_filter(s: &State, p: &Palette, panel: &SearchPanel) -> El {
     let texts = &s.phrases.texts.search;
-    let guests = s.data.copy.known_guests();
-    let guests = guests
-        .iter()
-        .map(|email| (email.to_string(), email.to_string()));
-    let members = s.members.values().flatten();
-    let members = members.map(|member| {
-        let name = format!("{} ({})", *member.name, *member.email);
-        (member.email.to_string(), name)
-    });
-    let people: HashMap<String, String> = guests.chain(members).collect();
-    let mut people: Vec<_> = people
-        .into_iter()
-        .map(|(email, name)| (Some(email), name))
-        .collect();
-    people.sort_by_cached_key(|(_, name)| name.to_lowercase());
-    people.insert(0, (None, texts.anyone.to_owned()));
+    let people = s.data.copy.known_people(&s.members).into_iter();
+    let people = people.map(|person| (Some(person.email), person.name));
+    let anyone = (None, texts.anyone.to_owned());
     let chosen = &panel.filters.email;
     choice_filter(
         p,
         "person",
         texts.person,
-        people,
+        iter::once(anyone).chain(people).collect(),
         chosen,
         |filters, email| {
             filters.email = email;

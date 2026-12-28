@@ -118,7 +118,10 @@ impl Search {
     }
 
     #[must_use]
-    pub fn find(&self, query: &Query<'_>) -> Found {
+    pub fn find(&self, query: &Query<'_>) -> Option<Found> {
+        if query.text.trim().is_empty() && query.filters.count() == 0 {
+            return None;
+        }
         let wanted = &query.filters.calendars;
         let shown = shown_calendars(&self.projects, |calendar| {
             wanted.is_empty() || wanted.contains(&calendar.id)
@@ -146,7 +149,7 @@ impl Search {
             .into_iter()
             .partition(|occurrence| occurrence.seen.end > query.now);
         past.reverse();
-        Found { upcoming, past }
+        Some(Found { upcoming, past })
     }
 }
 

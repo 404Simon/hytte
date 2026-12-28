@@ -310,7 +310,7 @@ impl From<Extras> for ExtrasView {
     }
 }
 
-fn counted(count: usize) -> u32 {
+pub fn counted(count: usize) -> u32 {
     count.try_into().unwrap_or(u32::MAX)
 }
 
