@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hytte
+Comment=Shared calendars from your Hytte server
+Comment[de]=Gemeinsame Kalender von deinem Hytte-Server
+Exec=hytte-desktop %u
+Icon=hytte
+Categories=Office;Calendar;
+MimeType=x-scheme-handler/hytte;
+StartupWMClass=hytte

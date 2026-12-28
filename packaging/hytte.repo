@@ -1,0 +1,7 @@
+[hytte]
+name=hytte
+baseurl=https://404simon.github.io/hytte/rpm
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://404simon.github.io/hytte/hytte.asc

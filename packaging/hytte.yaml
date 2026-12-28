@@ -1,0 +1,77 @@
+name: hytte
+arch: amd64
+version: ${VERSION}
+release: 1
+section: utils
+maintainer: 404Simon <404Simon@users.noreply.github.com>
+vendor: 404Simon
+homepage: https://github.com/404Simon/hytte
+license: AGPL-3.0-only
+description: |
+  Desktop app and command line for Hytte
+  Shows and changes the calendars of your self-hosted Hytte server.
+  Includes the desktop app, the hytte command and its background service.
+
+contents:
+  - src: archive/hytte
+    dst: /usr/bin/hytte
+    file_info: { mode: 0755 }
+  - src: archive/hytte-desktop
+    dst: /usr/bin/hytte-desktop
+    file_info: { mode: 0755 }
+  - src: archive/hytte.desktop
+    dst: /usr/share/applications/hytte.desktop
+    file_info: { mode: 0644 }
+  - src: archive/hytte.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/hytte.svg
+    file_info: { mode: 0644 }
+  - src: archive/hytte.service
+    dst: /usr/lib/systemd/user/hytte.service
+    file_info: { mode: 0644 }
+  - src: LICENSE
+    dst: /usr/share/doc/hytte/copyright
+    file_info: { mode: 0644 }
+    packager: deb
+  - src: LICENSE
+    dst: /usr/share/licenses/hytte/LICENSE
+    file_info: { mode: 0644 }
+    type: license
+    packager: rpm
+
+overrides:
+  deb:
+    depends:
+      - ca-certificates
+      - libc6 (>= 2.35)
+      - libfontconfig1
+      - libgcc-s1
+      - libvulkan1
+      - libwayland-client0
+      - libx11-6
+      - libxcb1
+      - libxkbcommon-x11-0
+      - libxkbcommon0
+    recommends:
+      - mesa-vulkan-drivers | vulkan-icd
+      - hytte-archive-keyring
+  rpm:
+    depends:
+      - ca-certificates
+      - glibc >= 2.35
+      - libX11.so.6()(64bit)
+      - libfontconfig.so.1()(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libvulkan.so.1()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libxcb.so.1()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - libxkbcommon.so.0()(64bit)
+    recommends:
+      - mesa-vulkan-drivers
+
+deb:
+  compression: xz
+rpm:
+  compression: zstd
+  signature:
+    key_file: ${SIGNING_KEY}
