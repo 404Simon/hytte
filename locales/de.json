@@ -285,7 +285,7 @@
       "details": "Details",
       "edit": "Bearbeiten"
     },
-    "accessHint": "Bei belegten Zeiten sehen andere, wann du beschäftigt bist, aber keine Titel, Orte oder Notizen. Einladungen und private Termine zeigen in geteilten Projekten nie ihre Details.",
+    "accessHint": "Bei belegten Zeiten sehen andere, wann du beschäftigt bist, aber keine Titel, Orte oder Notizen. Bei Details und Bearbeiten sehen sie alles, auch Gäste, Einladungen und private Termine.",
     "delete": "Abo löschen",
     "deleteTitle": "{calendar} löschen?",
     "deleteText": "Der Kalender verschwindet aus allen Projekten.",

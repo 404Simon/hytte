@@ -42,6 +42,17 @@ pub async fn unanswered_invites(
                WHERE given.event_id = invite.event_id AND given.user_id = ?1
                  AND given.date = invite.date
              )
+             AND NOT EXISTS(
+               SELECT 1 FROM imported_events AS imported
+               JOIN calendars ON calendars.id = event.calendar_id
+               JOIN imported_events AS earlier USING (source)
+               JOIN live_events AS copy ON copy.id = earlier.event_id
+               JOIN calendars AS linked ON linked.id = copy.calendar_id
+               JOIN event_participants AS shown ON shown.event_id = copy.id
+               WHERE imported.event_id = event.id AND copy.id < event.id
+                 AND linked.subscription_id = calendars.subscription_id
+                 AND shown.user_id = ?1 AND shown.date = invite.date AND shown.invited_by IS NULL
+             )
              AND (invite.date = '' OR NOT (event.for_everyone OR EXISTS(
                SELECT 1 FROM event_participants AS series
                WHERE series.event_id = invite.event_id AND series.user_id = ?1 AND series.date = ''

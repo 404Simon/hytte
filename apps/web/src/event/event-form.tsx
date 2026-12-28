@@ -40,7 +40,7 @@ export function EventForm({ initial, projects, occurrence, onSave }: Props) {
     calendars.some(({ id }) => id === draft.calendarId),
   );
   const calendar = project?.calendars.find(({ id }) => id === draft.calendarId);
-  const invitesByEmail = project?.kind === "personal" && calendar?.subscription != null;
+  const invitesByEmail = calendar?.subscription != null;
   const { guests, newGuest, videoCall } = initial;
   const finished = invitesByEmail ? addGuest(draft) : { ...draft, guests, newGuest, videoCall };
 

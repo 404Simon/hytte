@@ -18,7 +18,6 @@ pub struct SourceEvent {
     pub schedule: Schedule,
     pub exceptions: BTreeMap<Date, Exception>,
     pub busy: bool,
-    pub private: bool,
     pub locked: bool,
     pub answers: Option<BTreeMap<String, Answer>>,
     pub extras: Vec<Extras>,
@@ -29,7 +28,6 @@ pub struct Link {
     pub calendar_id: CalendarId,
     access: Access,
     owner: UserId,
-    personal: bool,
 }
 
 impl Link {
@@ -37,11 +35,9 @@ impl Link {
         sqlx::query_as!(
             Self,
             r#"SELECT project_id AS "project_id: ProjectId", calendars.id AS "calendar_id: CalendarId",
-                      access AS "access!: Access", user_id AS "owner: UserId",
-                      personal_of IS NOT NULL AS "personal!: bool"
+                      access AS "access!: Access", user_id AS "owner: UserId"
                FROM calendars
                JOIN subscriptions ON subscriptions.id = subscription_id
-               JOIN projects ON projects.id = project_id
                WHERE calendars.id = ?"#,
             id
         )
@@ -50,12 +46,10 @@ impl Link {
     }
 
     fn show(&self, event: &SourceEvent) -> Option<ImportedEvent> {
-        let busy_only = self.access == Access::Busy;
-        let invited_elsewhere = event.answers.is_some() && !self.personal;
-        if (busy_only && !event.busy) || (!busy_only && invited_elsewhere) {
+        let hidden = self.access == Access::Busy;
+        if hidden && !event.busy {
             return None;
         }
-        let hidden = busy_only || (event.private && !self.personal);
         let visible = |details: &Details| {
             if hidden {
                 Default::default()

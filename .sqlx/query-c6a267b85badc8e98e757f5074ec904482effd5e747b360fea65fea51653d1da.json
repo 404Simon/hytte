@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT project_id AS \"project_id: ProjectId\", calendars.id AS \"calendar_id: CalendarId\",\n                      access AS \"access!: Access\", user_id AS \"owner: UserId\",\n                      personal_of IS NOT NULL AS \"personal!: bool\"\n               FROM calendars\n               JOIN subscriptions ON subscriptions.id = subscription_id\n               JOIN projects ON projects.id = project_id\n               WHERE calendars.id = ?",
+  "query": "SELECT project_id AS \"project_id: ProjectId\", calendars.id AS \"calendar_id: CalendarId\",\n                      access AS \"access!: Access\", user_id AS \"owner: UserId\"\n               FROM calendars\n               JOIN subscriptions ON subscriptions.id = subscription_id\n               WHERE calendars.id = ?",
   "describe": {
     "columns": [
       {
@@ -46,12 +46,6 @@
             "name": "user_id"
           }
         }
-      },
-      {
-        "name": "personal!: bool",
-        "ordinal": 4,
-        "type_info": "Integer",
-        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -61,9 +55,8 @@
       false,
       false,
       true,
-      false,
       false
     ]
   },
-  "hash": "b9e5410a5aec4606d41126a9a3a74ac23d656ca55334e1ace01604fd45a3dc69"
+  "hash": "c6a267b85badc8e98e757f5074ec904482effd5e747b360fea65fea51653d1da"
 }

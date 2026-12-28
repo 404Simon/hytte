@@ -33,9 +33,14 @@ export function answersByEmail(members: Member[], dated: Dated): Map<string, Ans
   return new Map([
     ...guests.map(({ email, answer }) => [email, answer ?? "none"] as const),
     ...askedMembers(members, dated).map(
-      ({ id, email }) => [email, answerOf(id, dated) ?? "none"] as const,
+      (member) => [member.email, memberAnswer(member, dated) ?? "none"] as const,
     ),
   ]);
+}
+
+export function memberAnswer({ id, email }: Member, dated: Dated): Answer | null | undefined {
+  const guest = extrasOf(dated)?.guests.find((invited) => invited.email === email);
+  return answerOf(id, dated) ?? guest?.answer;
 }
 
 export function useKnownGuests(): string[] {

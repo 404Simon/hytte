@@ -649,21 +649,19 @@ fn a_shared_link_decides_what_members_can_do() {
 
     for (access, titles) in [
         ("busy", vec!["", "", ""]),
-        ("details", vec!["", "Statistics"]),
-        ("edit", vec!["", "Statistics"]),
+        ("details", vec!["Doctor", "Party", "Statistics"]),
+        ("edit", vec!["Doctor", "Party", "Statistics"]),
     ] {
         assert_eq!(
             band.link(&band.owner, &subscription, access),
             StatusCode::NO_CONTENT
         );
         assert_eq!(band.titles(&band.path, &editor), titles, "{access}");
-        let copy = band.copy_of(&band.path, &editor).to_string();
-        assert!(!copy.contains("Doctor") && !copy.contains("Party"));
-        assert_eq!(edit(""), StatusCode::FORBIDDEN);
-        if access == "details" {
-            assert_eq!(edit("Statistics"), StatusCode::FORBIDDEN);
+        for title in titles.iter().filter(|_| access != "edit") {
+            assert_eq!(edit(title), StatusCode::FORBIDDEN, "{access} {title}");
         }
     }
+    assert_eq!(edit("Party"), StatusCode::FORBIDDEN);
     assert_eq!(edit("Statistics"), StatusCode::NO_CONTENT);
     eventually(|| google.event(NINA, "lecture")["summary"] == "Mine");
     eventually(|| band.titles(&personal, &band.owner) == ["Doctor", "Mine", "Party"]);
@@ -704,7 +702,75 @@ fn an_invitation_is_answered_from_the_inbox() {
 }
 
 #[test]
-fn everything_google_knows_is_shown_only_to_the_owner() {
+fn members_see_everything_unless_only_busy_times_are_shared() {
+    let google = Google::open();
+    let mut event = invited_meeting();
+    event["visibility"] = "private".into();
+    event["transparency"] = "opaque".into();
+    google.add(NINA, &event);
+    let band = Band::connected(&google);
+    let viewer = band.member("viewer");
+    let subscription = band.add_google(NINA);
+    let everything = band.shown(&band.personal(&band.owner), "Statistics")["extras"].clone();
+    assert_eq!(everything[0]["guests"][0]["email"], "mira@gmail.com");
+
+    for (access, title, extras) in [
+        ("details", "Statistics", &everything),
+        ("busy", "", &json!([])),
+        ("edit", "Statistics", &everything),
+    ] {
+        band.link(&band.owner, &subscription, access);
+        let event = band.copy_of(&band.path, &viewer)["events"][0].clone();
+        assert_eq!(event["title"], title, "{access}");
+        assert_eq!(&event["extras"], extras, "{access}");
+    }
+}
+
+#[test]
+fn editors_invite_guests_through_a_shared_link() {
+    let google = Google::open();
+    google.add(NINA, &lecture());
+    let band = Band::connected(&google);
+    let editor = band.member("editor");
+    let subscription = band.add_google(NINA);
+    let body = json!({ "extras": { "guests": ["mira@gmail.com"] } });
+    let invite = || {
+        let path = band.event_path(&band.path, "Statistics");
+        band.send(Method::PATCH, &path, &editor, &body).status()
+    };
+
+    band.link(&band.owner, &subscription, "details");
+    assert_eq!(invite(), StatusCode::FORBIDDEN);
+    band.link(&band.owner, &subscription, "edit");
+    assert_eq!(invite(), StatusCode::NO_CONTENT);
+    eventually(|| google.event(NINA, "lecture")["attendees"][0]["email"] == "mira@gmail.com");
+}
+
+#[test]
+fn a_shared_invitation_is_asked_once_and_only_of_its_owner() {
+    let google = Google::open();
+    google.add(NINA, &invitation());
+    let band = Band::connected(&google);
+    let editor = band.member("editor");
+    let subscription = band.add_google(NINA);
+    band.link(&band.owner, &subscription, "edit");
+    let invites = |token: &str| {
+        let inbox: Value = band.get("/inbox", token);
+        inbox["eventInvites"].as_array().unwrap().len()
+    };
+    assert_eq!((invites(&band.owner), invites(&editor)), (1, 0));
+
+    let path = format!("{}/answer", band.event_path(&band.path, "Party"));
+    let answer = json!({ "answer": "yes" });
+    let refused = band.send(Method::PUT, &path, &editor, &answer);
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    band.do_it(Method::PUT, &path, &band.owner, &answer);
+    eventually(|| google.event(NINA, "dinner")["attendees"][1]["responseStatus"] == "accepted");
+    eventually(|| invites(&band.owner) == 0);
+}
+
+#[test]
+fn everything_google_knows_is_shown_to_the_owner() {
     let google = Google::open();
     let meeting = invited_meeting();
     google.add(NINA, &meeting);
@@ -715,7 +781,7 @@ fn everything_google_knows_is_shown_only_to_the_owner() {
         &json!({ "attendees": attendees }),
     );
     let mut band = Band::connected(&google);
-    let subscription = band.add_google(NINA);
+    band.add_google(NINA);
     let personal = band.personal(&band.owner);
     let extras = band.shown(&personal, "Statistics")["extras"].clone();
     assert_eq!(
@@ -745,10 +811,6 @@ fn everything_google_knows_is_shown_only_to_the_owner() {
     );
     assert_eq!(extras[1]["date"], "2030-01-14");
     assert_eq!(extras[1]["guests"][0]["answer"], "no");
-    band.link(&band.owner, &subscription, "busy");
-    band.link(&band.owner, &subscription, "details");
-    let shared = band.copy_of(&band.path, &band.owner).to_string();
-    assert!(!shared.contains("mira@gmail.com") && !shared.contains("meet.google.com"));
 
     attendees[1]["responseStatus"] = "accepted".into();
     google.patch("lecture", &json!({ "attendees": attendees }));

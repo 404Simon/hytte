@@ -134,9 +134,6 @@ pub async fn change(
     id: EventId,
     changes: ChangeExtras,
 ) -> Result<(), ApiError> {
-    if !is_in_personal_project(db, id).await? {
-        return Err(ApiError::Forbidden);
-    }
     unsent::mark(db, id).await?;
     let types::Json(mut all) = load(db, id).await?.ok_or(ApiError::Forbidden)?;
     let series = all.iter().position(|extras| extras.date.is_none());
@@ -145,20 +142,6 @@ pub async fn change(
     all.push(series);
     save(db, id, all).await?;
     Ok(())
-}
-
-async fn is_in_personal_project(db: &mut SqliteConnection, id: EventId) -> sqlx::Result<bool> {
-    sqlx::query_scalar!(
-        r#"SELECT EXISTS(
-             SELECT 1 FROM events
-             JOIN calendars ON calendars.id = calendar_id
-             JOIN projects ON projects.id = project_id
-             WHERE events.id = ? AND personal_of IS NOT NULL
-           ) AS "personal!: bool""#,
-        id
-    )
-    .fetch_one(db)
-    .await
 }
 
 pub async fn copy(db: &mut SqliteConnection, id: EventId, new_id: EventId) -> sqlx::Result<()> {

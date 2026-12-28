@@ -4,7 +4,7 @@ import { useSession } from "../session";
 import { fill, useTexts } from "../texts";
 import { ErrorText } from "../ui/error-text";
 import { AnswerButtons } from "./answer-buttons";
-import { type Answer, answerOf, askedMembers, extrasOf } from "./people";
+import { type Answer, answerOf, askedMembers, extrasOf, memberAnswer } from "./people";
 
 interface Person {
   id: string;
@@ -20,13 +20,16 @@ export function Guests({ occurrence }: { occurrence: Occurrence }) {
   if (error !== undefined) return <ErrorText>{error}</ErrorText>;
   const { event } = occurrence;
   const asked = askedMembers(members, occurrence);
+  const listed = members.length > 1 ? asked : [];
+  const guests = extrasOf(occurrence)?.guests ?? [];
+  const others = guests.filter((guest) => !listed.some(({ email }) => email === guest.email));
   const people = [
-    ...(members.length > 1 ? asked : []).map(({ id, name }) => ({
-      id,
-      name,
-      answer: answerOf(id, occurrence),
+    ...listed.map((member) => ({
+      id: member.id,
+      name: member.name,
+      answer: memberAnswer(member, occurrence),
     })),
-    ...(extrasOf(occurrence)?.guests ?? []).map((guest) => ({
+    ...others.map((guest) => ({
       id: guest.email,
       name: guest.name ?? guest.email,
       answer: guest.answer,
