@@ -1,8 +1,17 @@
 # Hytte
 
-Self-hosted calendar and task app for projects, with a web app, an Android app and a Linux desktop app.
+Self-hosted calendar for projects. The web app runs on phones and computers.
 
-Hytte is in early development and not usable yet.
+- Each project has its own calendars and members. Your personal calendar is a project too.
+- Hytte syncs with Google Calendar and subscribes to iCalendar addresses.
+- When you share a calendar with a project, you choose between all details and busy times only.
+- You can invite people to events and get reminders as push messages.
+- You can read your calendar offline. Changes need a connection.
+- The app is available in English and German.
+
+## Install
+
+Follow [docs/deployment.md](docs/deployment.md) to run the server with Docker. Then open your domain in a browser, where you can also install the web app.
 
 ## Develop
 
