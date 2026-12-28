@@ -17,6 +17,7 @@ jobs:
       issues: write
       pull-requests: write
     outputs:
+      created: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
       commit: ${{ steps.release.outputs.sha || github.sha }}
     steps:
@@ -60,3 +61,52 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max,compression=zstd
+
+  apks:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.release-please.outputs.commit }}
+      - uses: ./.github/actions/setup-android
+      - run: |
+          base64 -d <<< "$KEYSTORE" > release.p12
+          cat > keystore.properties <<END
+          storeFile=release.p12
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=hytte
+          keyPassword=$KEYSTORE_PASSWORD
+          END
+          ./gradlew :app:assembleRelease
+          mkdir "$RUNNER_TEMP/apks"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+              mv "app/build/outputs/apk/release/app-$abi-release.apk" "$RUNNER_TEMP/apks/hytte-$TAG-$abi.apk"
+          done
+        working-directory: apps/android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - run: gh release upload "$TAG" "$RUNNER_TEMP"/apks/* --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  packages:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+      pages: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+      commit: ${{ needs.release-please.outputs.commit }}
+    secrets:
+      PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
