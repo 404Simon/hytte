@@ -2,6 +2,7 @@ package com.hytte.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,12 +27,13 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.UserRound
 import com.hytte.app.R
 import java.time.temporal.IsoFields
 
 @Composable
-fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int, openSettings: () -> Unit) {
+fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int, show: (Route) -> Unit) {
     val today = LocalNow.current.toLocalDate()
     Box(Modifier.fillMaxWidth()) {
         Landscape(state.day.month, Modifier.matchParentSize())
@@ -43,13 +45,13 @@ fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int, openSet
                 forward = { state.step(1, daysInWeek, today) },
             )
             if (!wide) {
-                RoundButton(
-                    Lucide.UserRound,
-                    stringResource(R.string.settings_title),
-                    Modifier.align(Alignment.TopEnd).padding(16.dp, 6.dp),
-                    LocalPalette.current.panel.copy(alpha = 0.8f),
-                    openSettings,
-                )
+                val fill = LocalPalette.current.panel.copy(alpha = 0.8f)
+                Row(Modifier.align(Alignment.TopEnd).padding(16.dp, 6.dp), Arrangement.spacedBy(8.dp)) {
+                    RoundButton(Lucide.Search, stringResource(R.string.search_title), fill = fill) { show(Route.Search) }
+                    RoundButton(Lucide.UserRound, stringResource(R.string.settings_title), fill = fill) {
+                        show(Route.Settings)
+                    }
+                }
             }
             Title(
                 state,

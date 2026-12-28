@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+
+use futures_util::future::join_all;
 use hytte_client::types::{
     ChangeProjectRole, CreateProjectInvite, Email, Language, Member, Name, ProjectDetails,
     ProjectId, ProjectInvite, ProjectInviteId, ProjectRole, Sidebar, Trash, UserId,
@@ -57,6 +60,16 @@ impl Hytte {
     pub async fn members(&self, project: ProjectId) -> Result<Vec<Member>> {
         let members = self.client.api().members(project).await;
         members.map_err(Failure::new)
+    }
+
+    pub async fn all_members(&self) -> HashMap<ProjectId, Vec<Member>> {
+        let projects = self.client.state().copy.projects.clone();
+        let shared = projects.iter().filter(|project| !project.is_personal());
+        let members = shared.map(async |project| {
+            let id = project.id();
+            Some((id, self.client.api().members(id).await.ok()?))
+        });
+        join_all(members).await.into_iter().flatten().collect()
     }
 
     pub async fn change_role(

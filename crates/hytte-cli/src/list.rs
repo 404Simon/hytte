@@ -71,7 +71,9 @@ pub fn search(
         now,
         zone,
     });
-    found.upcoming.into_iter().chain(found.past).collect()
+    found.map_or_else(Vec::new, |found| {
+        found.upcoming.into_iter().chain(found.past).collect()
+    })
 }
 
 pub fn print(

@@ -18,12 +18,14 @@ class DayFormat(locale: Locale) {
     private val shortWeekday = DateTimeFormatter.ofPattern("EEE", locale)
     private val shortDay = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale)
     private val longDay = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)
+    private val date = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMy"), locale)
 
     fun month(day: TemporalAccessor): String = month.format(day)
     fun weekday(day: TemporalAccessor): String = weekday.format(day)
     fun shortWeekday(day: TemporalAccessor): String = shortWeekday.format(day).removeSuffix(".")
     fun shortDay(day: TemporalAccessor): String = shortDay.format(day)
     fun longDay(day: TemporalAccessor): String = longDay.format(day)
+    fun date(day: TemporalAccessor): String = date.format(day)
 }
 
 @Composable

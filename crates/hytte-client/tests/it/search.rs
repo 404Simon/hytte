@@ -8,6 +8,10 @@ use serde_json::{Value, json};
 use crate::fixture::{ADA, BOB, at, calendar, event, shared, weekly, with, zone};
 
 fn find(events: Vec<Value>, text: &str, filters: &Filters) -> Found {
+    search(events, text, filters).unwrap()
+}
+
+fn search(events: Vec<Value>, text: &str, filters: &Filters) -> Option<Found> {
     let project = shared("Band", vec![calendar(10, "Gigs")], events);
     let members: Vec<Member> = serde_json::from_value(json!([
         { "id": ADA, "name": "Ada", "email": "ada@example.org", "role": "owner" },
@@ -43,6 +47,16 @@ fn rehearsal() -> Value {
 fn concert(number: u128, day: u8) -> Value {
     let [start, end] = [19, 22].map(|hour| format!("2026-03-{day:02}T{hour}:00:00"));
     event(number, 10, "Café concert", &at(&start, &end))
+}
+
+#[test]
+fn a_blank_text_without_filters_searches_nothing() {
+    let filters = Filters {
+        repetition: Repetition::Repeating,
+        ..Filters::default()
+    };
+    assert!(search(vec![rehearsal()], " ", &Filters::default()).is_none());
+    assert!(search(vec![rehearsal()], " ", &filters).is_some());
 }
 
 #[test]

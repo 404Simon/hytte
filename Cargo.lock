@@ -1534,6 +1534,7 @@ dependencies = [
 name = "hytte-android"
 version = "1.0.0"
 dependencies = [
+ "futures-util",
  "hytte-client",
  "hytte-texts",
  "jiff",

@@ -27,6 +27,7 @@ pub use error::{Error, Result};
 pub use hytte_api as types;
 pub use hytte_core as core;
 pub use occurrence::{Occurrence, OccurrenceId, Source, Wording};
+pub use people::KnownPerson;
 pub use preferences::{DevicePreferences, Theme};
 pub use reminders::{DueReminder, usual_reminders};
 pub use search::{AnswerFilter, Filters, Found, Query, Repetition, Search};

@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::num::NonZeroU32;
 
 use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
@@ -6,7 +7,10 @@ use hytte_client::types::{
     DefaultReminders, Email, EventId, Language, Member, Name, NewsId, Preferences, ProjectId,
     ProjectInvite, ProjectInviteId, ProjectRole, Reminders, Role, User, UserId,
 };
-use hytte_client::{Deleted, Draft, OccurrenceId, Scope, ServerAddress, Theme};
+use hytte_client::{
+    AnswerFilter, Deleted, Draft, Filters, KnownPerson, OccurrenceId, Repetition, Scope,
+    ServerAddress, Theme,
+};
 use hytte_texts::Person;
 use jiff::civil::{Date, DateTime};
 
@@ -230,4 +234,33 @@ pub enum Deleted {
     Calendar(ProjectId, CalendarId),
     Event(EventId),
     Occurrence(OccurrenceId),
+}
+
+#[uniffi::remote(Enum)]
+pub enum AnswerFilter {
+    Any,
+    Is(Option<Answer>),
+}
+
+#[uniffi::remote(Enum)]
+pub enum Repetition {
+    Any,
+    Repeating,
+    Single,
+}
+
+#[uniffi::remote(Record)]
+pub struct Filters {
+    pub calendars: HashSet<CalendarId>,
+    pub from: Option<Date>,
+    pub to: Option<Date>,
+    pub email: Option<String>,
+    pub answer: AnswerFilter,
+    pub repetition: Repetition,
+}
+
+#[uniffi::remote(Record)]
+pub struct KnownPerson {
+    pub email: String,
+    pub name: String,
 }
