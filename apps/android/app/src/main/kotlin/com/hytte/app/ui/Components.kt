@@ -1,0 +1,146 @@
+package com.hytte.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+
+private val FieldShape = RoundedCornerShape(16.dp)
+
+@Composable
+fun RoundButton(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    fill: Color = Color.Transparent,
+    onClick: () -> Unit,
+) = Box(
+    modifier.size(40.dp).clip(CircleShape).background(fill).clickable(role = Role.Button, onClick = onClick),
+    Alignment.Center,
+) { Icon(icon, label, Modifier.size(20.dp), LocalPalette.current.ink) }
+
+@Composable
+fun PrimaryButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    busy: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    Box(
+        modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(palette.accent)
+            .clickable(!busy, role = Role.Button, onClick = onClick),
+        Alignment.Center,
+    ) {
+        if (busy) CircularProgressIndicator(Modifier.size(20.dp), palette.onAccent, 2.dp)
+        else Text(label, color = palette.onAccent, style = Bold)
+    }
+}
+
+@Composable
+fun TextLink(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.height(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 16.dp),
+    Alignment.Center,
+) { Text(label, color = LocalPalette.current.soft, style = Strong) }
+
+@Composable
+fun Problem(message: String?) {
+    Text(
+        message ?: return,
+        Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+        LocalPalette.current.danger,
+        style = SmallStrong,
+    )
+}
+
+@Composable
+fun Field(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    keyboard: KeyboardType = KeyboardType.Text,
+    onDone: (() -> Unit)? = null,
+) {
+    val palette = LocalPalette.current
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val action = if (onDone == null) ImeAction.Next else ImeAction.Done
+    val options = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboard, imeAction = action)
+    val handler = onDone?.let { KeyboardActionHandler { _ -> it() } }
+    val style = Body.copy(color = palette.ink)
+    val input = modifier.fillMaxWidth().semantics { contentDescription = label }
+    val decorator = TextFieldDecorator { content ->
+        Box(
+            Modifier.height(48.dp).background(palette.raised, FieldShape)
+                .border(2.dp, if (focused) palette.accent else Color.Transparent, FieldShape)
+                .padding(horizontal = 16.dp),
+            Alignment.CenterStart,
+        ) {
+            if (state.text.isEmpty()) Text(placeholder, color = palette.faint, maxLines = 1)
+            content()
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, color = palette.soft, style = SmallStrong)
+        if (keyboard == KeyboardType.Password) {
+            BasicSecureTextField(
+                state, input, textStyle = style, keyboardOptions = options, onKeyboardAction = handler,
+                interactionSource = interactions, cursorBrush = SolidColor(palette.accent), decorator = decorator,
+            )
+        } else {
+            BasicTextField(
+                state, input, textStyle = style, keyboardOptions = options, onKeyboardAction = handler,
+                lineLimits = TextFieldLineLimits.SingleLine, interactionSource = interactions,
+                cursorBrush = SolidColor(palette.accent), decorator = decorator,
+            )
+        }
+    }
+}
+
+@Composable
+fun IconRow(icon: ImageVector, content: @Composable () -> Unit) = Row(
+    horizontalArrangement = Arrangement.spacedBy(14.dp),
+) {
+    Icon(icon, null, Modifier.padding(top = 2.dp).size(20.dp), LocalPalette.current.soft)
+    content()
+}

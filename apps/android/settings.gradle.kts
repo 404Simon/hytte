@@ -1,0 +1,42 @@
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        exclusiveContent {
+            forRepository {
+                ivy("https://raw.githubusercontent.com/google/fonts") {
+                    patternLayout { artifact("[revision]/ofl/[organisation]/[module].[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter {
+                includeGroup("figtree")
+                includeGroup("sofiasansextracondensed")
+            }
+        }
+        exclusiveContent {
+            forRepository {
+                maven("https://raw.githubusercontent.com/rustls/rustls-platform-verifier/maven-archive/android-release-support/maven")
+            }
+            filter { includeGroup("org.rustls") }
+        }
+    }
+}
+
+rootProject.name = "hytte"
+include(":app")

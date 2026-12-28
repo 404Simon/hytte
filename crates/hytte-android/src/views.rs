@@ -1,15 +1,18 @@
 use std::sync::Arc;
 
+use hytte_client::core::{SeenOccurrence, place_in_columns, place_in_lanes};
 use hytte_client::types::{
-    Access, Answer, Attachment, Calendar, CalendarId, Call, Color, EventId, Extras, Member,
-    ProjectId, ProjectRole, User, UserId,
+    Access, Answer, Attachment, Calendar, CalendarId, Call, Color, EventId, Extras, Language,
+    Member, ProjectId, ProjectRole, User, UserId,
 };
 use hytte_client::{Occurrence, OccurrenceId, Project, State, Theme};
 use hytte_texts::{Person, Phrases};
+use jiff::ToSpan;
 use jiff::civil::{Date, DateTime};
 
 #[derive(uniffi::Record)]
 pub struct Overview {
+    pub language: Language,
     pub user: Option<User>,
     pub server: Option<String>,
     pub online: bool,
@@ -58,6 +61,35 @@ pub struct Tile {
 }
 
 #[derive(uniffi::Record)]
+pub struct Week {
+    pub ribbons: Vec<RibbonView>,
+    pub days: Vec<DayColumn>,
+}
+
+#[derive(uniffi::Record)]
+pub struct RibbonView {
+    pub tile: Tile,
+    pub lane: u32,
+    pub first_column: i32,
+    pub last_column: i32,
+}
+
+#[derive(uniffi::Record)]
+pub struct DayColumn {
+    pub day: Date,
+    pub blocks: Vec<BlockView>,
+}
+
+#[derive(uniffi::Record)]
+pub struct BlockView {
+    pub tile: Tile,
+    pub from_minute: i64,
+    pub to_minute: i64,
+    pub column: u32,
+    pub columns: u32,
+}
+
+#[derive(uniffi::Record)]
 pub struct EventView {
     pub id: OccurrenceId,
     pub event: EventId,
@@ -93,7 +125,7 @@ pub struct ExtrasView {
     pub url: Option<String>,
 }
 
-pub fn overview(state: &State, phrases: Phrases) -> Overview {
+pub fn overview(state: &State, language: Language) -> Overview {
     let State {
         session,
         copy,
@@ -101,6 +133,7 @@ pub fn overview(state: &State, phrases: Phrases) -> Overview {
         online,
     } = state;
     let sidebar = &copy.sidebar;
+    let phrases = Phrases::new(language);
     let project = |project: &Arc<Project>| {
         let calendar = |calendar: &Arc<Calendar>| CalendarView {
             id: calendar.id,
@@ -122,10 +155,11 @@ pub fn overview(state: &State, phrases: Phrases) -> Overview {
         }
     };
     Overview {
+        language,
         user: state.user().cloned(),
         server: session.as_ref().map(|session| session.server.to_string()),
         online: *online,
-        inbox_count: copy.inbox_count().try_into().unwrap_or(u32::MAX),
+        inbox_count: counted(copy.inbox_count()),
         theme: preferences.theme,
         reminders: preferences.reminders,
         projects: copy.sorted_projects().iter().map(project).collect(),
@@ -155,6 +189,49 @@ pub fn tile(occurrence: &Occurrence, phrases: Phrases) -> Tile {
         is_ribbon: seen.ribbon,
         is_all_day: seen.all_day,
         repeats: source.event.repeats(),
+    }
+}
+
+pub fn week(occurrences: &[Occurrence], first: Date, days: i32, phrases: Phrases) -> Week {
+    let seen: Vec<SeenOccurrence> = occurrences
+        .iter()
+        .map(|occurrence| occurrence.seen.clone())
+        .collect();
+    let tile_at = |index| occurrences.get(index).map(|found| tile(found, phrases));
+    let (ribbons, ribbon_tiles): (Vec<_>, Vec<_>) = occurrences
+        .iter()
+        .filter(|occurrence| occurrence.seen.ribbon)
+        .map(|occurrence| (occurrence.seen.clone(), occurrence))
+        .unzip();
+    let ribbons = place_in_lanes(&ribbons, first, days)
+        .into_iter()
+        .filter_map(|place| {
+            Some(RibbonView {
+                tile: tile(ribbon_tiles.get(place.index)?, phrases),
+                lane: counted(place.lane),
+                first_column: place.first_column,
+                last_column: place.last_column,
+            })
+        })
+        .collect();
+    let column = |day: Date| DayColumn {
+        day,
+        blocks: place_in_columns(&seen, day)
+            .into_iter()
+            .filter_map(|block| {
+                Some(BlockView {
+                    tile: tile_at(block.index)?,
+                    from_minute: block.from,
+                    to_minute: block.to,
+                    column: counted(block.column),
+                    columns: counted(block.columns),
+                })
+            })
+            .collect(),
+    };
+    Week {
+        ribbons,
+        days: (0..days).map(|day| column(first + day.days())).collect(),
     }
 }
 
@@ -216,6 +293,10 @@ impl From<Extras> for ExtrasView {
             url: extras.url,
         }
     }
+}
+
+fn counted(count: usize) -> u32 {
+    count.try_into().unwrap_or(u32::MAX)
 }
 
 fn shown_color(calendar: &Calendar) -> Color {

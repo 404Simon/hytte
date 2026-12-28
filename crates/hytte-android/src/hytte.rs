@@ -2,14 +2,14 @@ use std::sync::Arc;
 
 use hytte_client::core::Range;
 use hytte_client::types::{Email, Language, LoginRequest, Member, ProjectId};
-use hytte_client::{Client, OccurrenceId, ServerAddress, State, own_zone};
+use hytte_client::{Client, Occurrence, OccurrenceId, ServerAddress, State, own_zone};
 use hytte_texts::Phrases;
 use jiff::ToSpan;
 use jiff::civil::Date;
 use tokio::sync::{Mutex, watch};
 
 use crate::failure::{Failure, Result};
-use crate::views::{self, EventView, Overview, Tile};
+use crate::views::{self, EventView, Overview, Tile, Week};
 
 #[derive(uniffi::Object)]
 pub struct Hytte {
@@ -18,6 +18,18 @@ pub struct Hytte {
 
 #[derive(uniffi::Object)]
 pub struct Changes(Mutex<watch::Receiver<State>>);
+
+#[uniffi::export]
+#[must_use]
+pub fn server_address(text: &str) -> Option<ServerAddress> {
+    text.parse().ok()
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn password_reset_page(server: &ServerAddress) -> String {
+    server.page("/forgot-password")
+}
 
 #[uniffi::export]
 impl Hytte {
@@ -30,8 +42,10 @@ impl Hytte {
     }
 
     #[must_use]
-    pub fn overview(&self, language: Language) -> Overview {
-        views::overview(&self.client.state(), Phrases::new(language))
+    pub fn overview(&self, device_language: Language) -> Overview {
+        let state = self.client.state();
+        let language = state.user().map_or(device_language, |user| user.language);
+        views::overview(&state, language)
     }
 
     #[must_use]
@@ -40,15 +54,20 @@ impl Hytte {
     }
 
     pub fn tiles(&self, first: Date, days: i32, language: Language) -> Result<Vec<Tile>> {
-        let zone = own_zone();
-        let range = Range::new(first, first + days.days(), zone.clone()).map_err(Failure::new)?;
-        let state = self.client.state();
-        let occurrences = state.copy.occurrences(&state.preferences, &range, &zone);
         let phrases = Phrases::new(language);
-        Ok(occurrences
-            .iter()
-            .map(|occurrence| views::tile(occurrence, phrases))
-            .collect())
+        let occurrences = self.occurrences(first, days)?;
+        let tiles = occurrences.iter();
+        Ok(tiles.map(|found| views::tile(found, phrases)).collect())
+    }
+
+    pub fn week(&self, first: Date, days: i32, language: Language) -> Result<Week> {
+        let occurrences = self.occurrences(first, days)?;
+        Ok(views::week(
+            &occurrences,
+            first,
+            days,
+            Phrases::new(language),
+        ))
     }
 
     #[must_use]
@@ -67,6 +86,15 @@ impl Hytte {
             user.id,
             Phrases::new(language),
         ))
+    }
+}
+
+impl Hytte {
+    fn occurrences(&self, first: Date, days: i32) -> Result<Vec<Occurrence>> {
+        let zone = own_zone();
+        let range = Range::new(first, first + days.days(), zone.clone()).map_err(Failure::new)?;
+        let state = self.client.state();
+        Ok(state.copy.occurrences(&state.preferences, &range, &zone))
     }
 }
 
@@ -130,7 +158,9 @@ mod tests {
             failure.explain(Language::De, &HashMap::new()),
             texts.errors.offline
         );
-        assert!(hytte.overview(Language::De).user.is_none());
+        let overview = hytte.overview(Language::De);
+        assert!(overview.user.is_none());
+        assert_eq!(overview.language, Language::De);
         let tiles = hytte.tiles(date(2026, 3, 1), 31, Language::De).unwrap();
         assert!(tiles.is_empty());
     }

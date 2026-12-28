@@ -1,0 +1,31 @@
+package com.hytte.app.ui
+
+import android.text.format.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAccessor
+import java.util.Locale
+
+private val Time = DateTimeFormatter.ofPattern("HH:mm")
+
+fun time(moment: TemporalAccessor): String = Time.format(moment)
+
+class DayFormat(locale: Locale) {
+    private val month = DateTimeFormatter.ofPattern("LLLL", locale)
+    private val weekday = DateTimeFormatter.ofPattern("EEEE", locale)
+    private val shortWeekday = DateTimeFormatter.ofPattern("EEE", locale)
+    private val longDay = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)
+
+    fun month(day: TemporalAccessor): String = month.format(day)
+    fun weekday(day: TemporalAccessor): String = weekday.format(day)
+    fun shortWeekday(day: TemporalAccessor): String = shortWeekday.format(day).removeSuffix(".")
+    fun longDay(day: TemporalAccessor): String = longDay.format(day)
+}
+
+@Composable
+fun dayFormat(): DayFormat {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(locale) { DayFormat(locale) }
+}

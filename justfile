@@ -48,6 +48,10 @@ check-desktop:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo test --workspace --locked
 
+[working-directory: "apps/android"]
+check-android:
+    ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
 [working-directory: "apps/web"]
 check-web: prepare-web
     pnpm typecheck
