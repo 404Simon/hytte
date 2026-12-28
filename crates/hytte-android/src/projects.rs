@@ -103,10 +103,9 @@ impl Hytte {
         let api = self.client.api();
         let invited = api.invite_to_project(project, &invite).await;
         let invited = invited.map_err(Failure::new)?;
-        let session = self.client.state().session;
-        let link = session
-            .zip(invited.token)
-            .map(|(session, token)| session.server.page(&format!("/invite#{token}")));
+        let link = invited
+            .token
+            .and_then(|token| self.page(&format!("/invite#{token}")));
         Ok(Invited {
             email: invited.email,
             link,

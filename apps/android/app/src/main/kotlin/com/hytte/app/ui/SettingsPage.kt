@@ -23,21 +23,27 @@ import com.composables.icons.lucide.Plus
 import com.hytte.app.R
 import com.hytte.app.client.Language
 import com.hytte.app.client.ProjectId
+import com.hytte.app.client.Role
 import com.hytte.app.client.Theme
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 
 @Composable
-fun SettingsPage(frame: PageFrame, openProject: (ProjectId) -> Unit) = Page(
+fun SettingsPage(frame: PageFrame, open: (Route) -> Unit) = Page(
     stringResource(R.string.settings_title),
     frame,
     left = {
         Account()
         Looks()
-        Projects(openProject)
+        Projects { open(Route.Project(it)) }
     },
     right = {
         GoogleAccounts()
         Subscriptions()
+        if (LocalCopy.current.overview.user?.role == Role.ADMIN) {
+            Section(stringResource(R.string.admin_title)) {
+                LinkRow(stringResource(R.string.admin_open)) { open(Route.Admin) }
+            }
+        }
         ChangePassword()
     },
 )

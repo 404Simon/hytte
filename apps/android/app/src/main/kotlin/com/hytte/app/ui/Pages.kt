@@ -53,6 +53,10 @@ sealed interface Route : Serializable {
     data object Search : Route
 
     data class Project(val id: ProjectId) : Route
+
+    data object Admin : Route
+
+    data class SharedProject(val id: ProjectId) : Route
 }
 
 @Stable
@@ -88,9 +92,11 @@ fun PageContent(route: Route, pages: Pages, state: CalendarState, wide: Boolean,
     val frame = PageFrame(pages::back, wide, bottom)
     when (route) {
         Route.Inbox -> InboxPage(frame) { state.opened = it }
-        Route.Settings -> SettingsPage(frame) { pages.open(Route.Project(it)) }
+        Route.Settings -> SettingsPage(frame, pages::open)
         Route.Search -> SearchPage(frame) { state.opened = it }
         is Route.Project -> ProjectPage(route.id, frame) { pages.show(Route.Settings) }
+        Route.Admin -> AdminPage(frame, pages::open)
+        is Route.SharedProject -> SharedProjectPage(route.id, frame)
     }
 }
 
@@ -182,5 +188,9 @@ fun Entry(title: String, detail: String, actions: @Composable () -> Unit) = Flow
         Text(title, style = Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(detail, color = LocalPalette.current.soft, style = Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { actions() }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) { actions() }
 }

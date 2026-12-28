@@ -5,8 +5,9 @@ use hytte_client::core::{Repeat, RepeatEnd, Rule, Sentence, When};
 use hytte_client::types::{
     Access, AccountId, Answer, Attachment, Audience, CalendarDetails, CalendarId, Call, CallKind,
     Color, DefaultReminders, Email, EventId, FinishLogin, GoogleAccount, GoogleCalendar,
-    GoogleOverview, Language, Member, Name, NewsId, Preferences, ProjectId, ProjectInvite,
-    ProjectInviteId, ProjectRole, Reminders, Role, SubscriptionId, User, UserId,
+    GoogleOverview, InviteId, Language, Member, Name, NewsId, Preferences, ProjectId,
+    ProjectInvite, ProjectInviteId, ProjectRole, Reminders, Role, SharedProject, SubscriptionId,
+    User, UserId,
 };
 use hytte_client::{
     AnswerFilter, Deleted, Destination, Draft, Filters, KnownPerson, OccurrenceId, Repetition,
@@ -39,6 +40,7 @@ ids!(
     AccountId,
     CalendarId,
     EventId,
+    InviteId,
     NewsId,
     ProjectId,
     ProjectInviteId,
@@ -299,4 +301,10 @@ pub struct FinishLogin {
 pub enum Destination {
     Event(OccurrenceId),
     Google(Option<FinishLogin>),
+}
+
+#[uniffi::remote(Record)]
+pub struct SharedProject {
+    pub id: ProjectId,
+    pub name: Name,
 }

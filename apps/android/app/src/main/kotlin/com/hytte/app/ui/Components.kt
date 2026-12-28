@@ -97,6 +97,7 @@ fun SmallButton(label: String, modifier: Modifier = Modifier, enabled: Boolean =
     modifier.clip(CircleShape).background(LocalPalette.current.hover)
         .clickable(enabled, role = Role.Button, onClick = onClick).padding(16.dp, 10.dp),
     style = Strong,
+    maxLines = 1,
 )
 
 @Composable

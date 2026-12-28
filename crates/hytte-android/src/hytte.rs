@@ -90,6 +90,11 @@ impl Hytte {
 }
 
 impl Hytte {
+    pub(crate) fn page(&self, path: &str) -> Option<String> {
+        let session = self.client.state().session?;
+        Some(session.server.page(path))
+    }
+
     fn occurrences(&self, first: Date, days: i32) -> Result<Vec<Occurrence>> {
         let zone = own_zone();
         let range = Range::new(first, first + days.days(), zone.clone()).map_err(Failure::new)?;
