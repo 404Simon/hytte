@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use hytte_client::core::Range;
-use hytte_client::types::{Email, Language, LoginRequest, Member, ProjectId};
+use hytte_client::types::{Email, Language, LoginRequest, Member};
 use hytte_client::{Client, Occurrence, OccurrenceId, ServerAddress, State, own_zone};
 use hytte_texts::Phrases;
 use jiff::ToSpan;
@@ -121,11 +121,6 @@ impl Hytte {
 
     pub async fn keep_synced(&self) {
         self.client.keep_synced().await;
-    }
-
-    pub async fn members(&self, project: ProjectId) -> Result<Vec<Member>> {
-        let members = self.client.api().members(project).await;
-        members.map_err(Failure::new)
     }
 }
 

@@ -36,8 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,13 +79,10 @@ import com.hytte.app.client.Call
 import com.hytte.app.client.CallKind
 import com.hytte.app.client.EventView
 import com.hytte.app.client.ExtrasView
-import com.hytte.app.client.Failure
 import com.hytte.app.client.Member
 import com.hytte.app.client.Person
 import com.hytte.app.client.ProjectId
 import com.hytte.app.client.reminderText
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 fun BoxScope.EventSheet(state: CalendarState, wide: Boolean) {
@@ -122,16 +119,8 @@ fun BoxScope.EventSheet(state: CalendarState, wide: Boolean) {
 
 @Composable
 fun membersOf(project: ProjectId?): List<Member> {
-    val hytte = LocalHytte.current
-    val members by produceState(emptyList(), project) {
-        value = emptyList()
-        value = try {
-            withContext(Dispatchers.Default) { project?.let { hytte.members(it) }.orEmpty() }
-        } catch (_: Failure) {
-            emptyList()
-        }
-    }
-    return members
+    val members = key(project) { fetched { project?.let { members(it) } } }
+    return members.orEmpty()
 }
 
 @Composable

@@ -4,6 +4,7 @@ mod editing;
 mod failure;
 mod hytte;
 mod inbox;
+mod projects;
 mod settings;
 mod types;
 mod views;
