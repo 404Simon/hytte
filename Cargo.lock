@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "fake-google"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1155,7 +1155,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-core"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "jiff",
@@ -1173,7 +1173,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-ics"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "calcard",
  "hytte-core",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-server"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1223,7 +1223,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-wasm"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "hytte-core",
  "serde",
