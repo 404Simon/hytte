@@ -23,10 +23,10 @@ import { LoginPage } from "./pages/login";
 import { ResetPasswordPage } from "./pages/reset-password";
 import { SettingsPage } from "./pages/settings";
 import { ProjectPage } from "./project/project-page";
+import { loadFonts } from "./fonts";
 import { appLink, connectAccount, RETURN_PATH } from "./google/connect";
 import { ConnectGooglePage } from "./google/connect-google-page";
 import { ReturnToAppPage } from "./google/return-to-app-page";
-import { loadPosterFont } from "./poster-font";
 import { currentUser, useSession } from "./session";
 import { Shell } from "./shell/shell";
 import { useLanguage } from "./texts";
@@ -34,7 +34,7 @@ import loadRepetitions from "./wasm/hytte_wasm";
 
 const root = createRootRoute({
   beforeLoad: async () => {
-    const [user] = await Promise.all([currentUser(), loadPosterFont()]);
+    const [user] = await Promise.all([currentUser(), loadFonts()]);
     return { user };
   },
   component: function Root() {

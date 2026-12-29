@@ -17,17 +17,25 @@ test("logging in and out", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
-test("the form stays in place when the heading font arrives late", async ({ page }) => {
-  await page.route(/sofia-sans.*\.woff2$/, async (route) => {
+test("the page stays in place when the fonts arrive late", async ({ page }) => {
+  await page.route(/\.woff2$/, async (route) => {
     await setTimeout(500);
     await route.continue();
   });
   await page.goto("/login");
   const button = page.getByRole("button", { name: "Log in" });
+  const link = page.getByRole("link", { name: "Forgot your password?" });
   await expect(button).toBeVisible();
-  const before = await button.boundingBox();
+  const boxes = () => Promise.all([button.boundingBox(), link.boundingBox()]);
+  const before = await boxes();
   await page.evaluate(() => document.fonts.ready);
-  expect(await button.boundingBox()).toEqual(before);
+  expect(await boxes()).toEqual(before);
+});
+
+test("the page appears when the fonts fail to load", async ({ page }) => {
+  await page.route(/\.woff2$/, (route) => route.abort());
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
 });
 
 test("a wrong password is explained", async ({ page }) => {
