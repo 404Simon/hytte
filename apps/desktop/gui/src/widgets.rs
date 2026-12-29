@@ -104,6 +104,31 @@ pub fn field(p: &Palette, edit: &TextEdit, key: &str, label: &str) -> El {
         .focus_border(p.accent)
 }
 
+pub fn secret(
+    p: &Palette,
+    edit: &TextEdit,
+    input: El,
+    key: &str,
+    label: &str,
+    lens: impl for<'a> Fn(&'a mut State) -> Option<&'a mut TextEdit> + 'static,
+) -> El {
+    let is_revealed = edit.is_revealed();
+    let icon = if is_revealed { Icon::EyeOff } else { Icon::Eye };
+    let inset = (LARGE_CONTROL - CONTROL) / 2.0;
+    let reveal = round_button(p, &format!("reveal-{key}"), icon, label, Color::TRANSPARENT)
+        .role("switch")
+        .checked(is_revealed)
+        .pin(None, Some(inset), Some(inset), None)
+        .on_press(move |s: &mut State| {
+            if let Some(edit) = lens(s) {
+                edit.set_revealed(!is_revealed);
+            }
+        });
+    el().w_full()
+        .child(input.pr(LARGE_CONTROL).secure())
+        .child(reveal)
+}
+
 pub fn notes(
     p: &Palette,
     edit: &TextEdit,

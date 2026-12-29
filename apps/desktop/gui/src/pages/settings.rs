@@ -165,8 +165,10 @@ fn projects(s: &State, p: &Palette) -> El {
 fn password(s: &State, p: &Palette, open: &OpenPage) -> El {
     let texts = s.phrases.texts;
     let inputs = [
-        Input::new(texts.settings.current_password, Kind::Secret),
-        Input::new(texts.account.new_password, Kind::NewPassword).hint(texts.account.password_hint),
+        Input::new(texts.settings.current_password, Kind::Secret).concealed(texts.common.reveal),
+        Input::new(texts.account.new_password, Kind::NewPassword)
+            .hint(texts.account.password_hint)
+            .concealed(texts.common.reveal),
     ];
     let label = texts.account.save_password;
     let form = form::view(

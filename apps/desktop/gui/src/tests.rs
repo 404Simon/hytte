@@ -123,6 +123,14 @@ impl Bench {
         element.expect("element").rect
     }
 
+    fn typed_width(&mut self, key: &str) -> f32 {
+        self.click(key);
+        let mut elements = self.rt.elements().into_iter();
+        let field = elements.find(|element| element.key.as_deref() == Some(key));
+        let field = field.expect("field");
+        field.caret.expect("caret")[0] - field.rect[0]
+    }
+
     fn top(&self, key: &str) -> f32 {
         let [_, top, ..] = self.place(key);
         top
@@ -284,6 +292,20 @@ fn logging_in_shows_the_calendar() {
     bench.press(Key::Enter);
     bench.wait_until("logging in", |bench| bench.shows("Choir"));
     assert!(bench.shows(CONCERT) || bench.shows("more"));
+}
+
+#[test]
+fn a_password_is_shown_on_request() {
+    let mut bench = Bench::new(SIZE, true);
+    bench.open_settings();
+    bench.click("page-0");
+    bench.write("iiiiiiiiii");
+    let masked = bench.typed_width("page-0");
+    bench.click("reveal-page-0");
+    assert!(bench.typed_width("page-0") < masked);
+    bench.assert_accessible(SIZE, "settings");
+    bench.click("reveal-page-0");
+    assert_eq!(bench.typed_width("page-0"), masked);
 }
 
 #[test]
