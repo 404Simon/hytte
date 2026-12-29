@@ -45,7 +45,11 @@ import com.hytte.app.R
 import com.hytte.app.client.ProjectId
 import java.io.Serializable
 
-sealed interface Route : Serializable {
+sealed interface Place : Serializable
+
+data object OpenSidebar : Place
+
+sealed interface Route : Place {
     data object Inbox : Route
 
     data object Settings : Route
@@ -60,18 +64,20 @@ sealed interface Route : Serializable {
 }
 
 @Stable
-class Pages(routes: List<Route> = emptyList()) {
-    private val stack = mutableStateListOf(*routes.toTypedArray())
-    val root get() = stack.firstOrNull()
-    val current get() = stack.lastOrNull()
+class Pages(places: List<Place> = emptyList()) {
+    private val stack = mutableStateListOf(*places.toTypedArray())
+    private val routes get() = stack.filterIsInstance<Route>()
+    val root get() = routes.firstOrNull()
+    val current get() = routes.lastOrNull()
+    val isSidebarOpen get() = stack.lastOrNull() == OpenSidebar
 
     fun show(route: Route?) {
         stack.clear()
         route?.let(stack::add)
     }
 
-    fun open(route: Route) {
-        stack.add(route)
+    fun open(place: Place) {
+        stack.add(place)
     }
 
     fun back() {
@@ -79,7 +85,7 @@ class Pages(routes: List<Route> = emptyList()) {
     }
 
     companion object {
-        val Saver = listSaver<Pages, Route>(save = { it.stack.toList() }, restore = ::Pages)
+        val Saver = listSaver<Pages, Place>(save = { it.stack.toList() }, restore = ::Pages)
     }
 }
 

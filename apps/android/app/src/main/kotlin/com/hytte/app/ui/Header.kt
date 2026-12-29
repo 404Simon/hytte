@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -27,31 +28,34 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.PanelLeft
 import com.composables.icons.lucide.Search
-import com.composables.icons.lucide.UserRound
 import com.hytte.app.R
 import java.time.temporal.IsoFields
 
 @Composable
-fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int, show: (Route) -> Unit) {
+fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int, open: (Place) -> Unit) {
     val today = LocalNow.current.toLocalDate()
     Box(Modifier.fillMaxWidth()) {
         Landscape(state.day.month, Modifier.matchParentSize())
         Box((if (wide) Modifier else Modifier.statusBarsPadding()).fillMaxWidth().height(if (wide) 168.dp else 148.dp)) {
-            Steps(
-                Modifier.padding(16.dp, if (wide) 14.dp else 6.dp),
-                back = { state.step(-1, daysInWeek, today) },
-                today = { state.day = today },
-                forward = { state.step(1, daysInWeek, today) },
-            )
-            if (!wide) {
-                val fill = LocalPalette.current.panel.copy(alpha = 0.8f)
-                Row(Modifier.align(Alignment.TopEnd).padding(16.dp, 6.dp), Arrangement.spacedBy(8.dp)) {
-                    RoundButton(Lucide.Search, stringResource(R.string.search_title), fill = fill) { show(Route.Search) }
-                    RoundButton(Lucide.UserRound, stringResource(R.string.settings_title), fill = fill) {
-                        show(Route.Settings)
+            val fill = LocalPalette.current.panel.copy(alpha = 0.8f)
+            Row(Modifier.padding(16.dp, if (wide) 14.dp else 6.dp), Arrangement.spacedBy(8.dp)) {
+                if (!wide) {
+                    WithHiddenDot(LocalPalette.current.panel) { label ->
+                        RoundButton(Lucide.PanelLeft, label, fill = fill) { open(OpenSidebar) }
                     }
                 }
+                Steps(
+                    fill,
+                    back = { state.step(-1, daysInWeek, today) },
+                    today = { state.day = today },
+                    forward = { state.step(1, daysInWeek, today) },
+                )
+            }
+            if (!wide) {
+                val corner = Modifier.align(Alignment.TopEnd).padding(16.dp, 6.dp)
+                RoundButton(Lucide.Search, stringResource(R.string.search_title), corner, fill) { open(Route.Search) }
             }
             Title(
                 state,
@@ -85,8 +89,8 @@ private fun Title(state: CalendarState, wide: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun Steps(modifier: Modifier, back: () -> Unit, today: () -> Unit, forward: () -> Unit) = Row(
-    modifier.clip(CircleShape).background(LocalPalette.current.panel.copy(alpha = 0.8f)),
+private fun Steps(fill: Color, back: () -> Unit, today: () -> Unit, forward: () -> Unit) = Row(
+    Modifier.clip(CircleShape).background(fill),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     RoundButton(Lucide.ChevronLeft, stringResource(R.string.calendar_back), onClick = back)

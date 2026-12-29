@@ -110,11 +110,7 @@ impl Hytte {
             || state.copy.editable_projects(),
             |occurrence| state.copy.targets_of(&occurrence),
         );
-        Ok(views::projects(
-            &targets,
-            &state.copy,
-            Phrases::new(language),
-        ))
+        Ok(views::projects(&targets, &state, Phrases::new(language)))
     }
 
     #[must_use]
