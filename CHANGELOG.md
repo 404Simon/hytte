@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0](https://github.com/404Simon/hytte/compare/v1.1.0...v1.2.0) (2026-12-29)
+
+
+### Features
+
+* **android:** show the password on request ([f389e48](https://github.com/404Simon/hytte/commit/f389e48ddcb3efdb6cc2f113c6bc56f44ff50b75))
+* **apps:** send custom HTTP headers ([ed65372](https://github.com/404Simon/hytte/commit/ed65372808359ddde5694b41fc5043eb10eea337))
+
+
+### Bug Fixes
+
+* **android:** keep the login form above the keyboard ([113c313](https://github.com/404Simon/hytte/commit/113c3130047c57001565653e5b6cccfcee90a474))
+
 ## [1.1.0](https://github.com/404Simon/hytte/compare/v1.0.0...v1.1.0) (2026-12-28)
 
 
