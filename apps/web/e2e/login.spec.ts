@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import { expect, test } from "./test";
 
 import { openSettings } from "./pages";
@@ -13,6 +15,19 @@ test("logging in and out", async ({ page }) => {
   await openSettings(page);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL("/login");
+});
+
+test("the form stays in place when the heading font arrives late", async ({ page }) => {
+  await page.route(/sofia-sans.*\.woff2$/, async (route) => {
+    await setTimeout(500);
+    await route.continue();
+  });
+  await page.goto("/login");
+  const button = page.getByRole("button", { name: "Log in" });
+  await expect(button).toBeVisible();
+  const before = await button.boundingBox();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await button.boundingBox()).toEqual(before);
 });
 
 test("a wrong password is explained", async ({ page }) => {
