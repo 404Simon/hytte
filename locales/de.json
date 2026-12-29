@@ -247,6 +247,8 @@
     "show": "{project} anzeigen",
     "move": "{name} verschieben",
     "draggable": "verschiebbar",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
     "position": "{name}, Position {position}",
     "instructions": "Leertaste zum Aufnehmen, Pfeiltasten zum Verschieben und noch einmal Leertaste zum Ablegen. Escape bricht ab."
   },

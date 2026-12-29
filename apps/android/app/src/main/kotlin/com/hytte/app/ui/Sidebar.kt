@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,9 +64,17 @@ fun Sidebar(pages: Pages, modifier: Modifier) = Column(
 ) {
     var isCreating by remember { mutableStateOf(false) }
     Logo(Modifier.clip(RowShape).clickable(role = Role.Button) { pages.show(null) })
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
-        listedProjects().forEach { project ->
-            key(project.id) { ProjectGroup(project) { pages.open(Route.Project(project.id)) } }
+    val scroll = rememberScrollState()
+    val edges = remember { ScrollEdges(scroll) }
+    Column(Modifier.weight(1f).then(edges.viewport).verticalScroll(scroll), Arrangement.spacedBy(16.dp)) {
+        SortableColumn(
+            listedProjects(),
+            { it.id },
+            edges,
+            16.dp,
+            place = { id, position -> placeProject(id, position.toUShort()) },
+        ) { project, handle ->
+            ProjectGroup(project, edges, handle) { pages.open(Route.Project(project.id)) }
         }
         ActionRow(Lucide.Plus, stringResource(R.string.projects_create)) { isCreating = true }
     }
@@ -76,7 +83,7 @@ fun Sidebar(pages: Pages, modifier: Modifier) = Column(
 }
 
 @Composable
-private fun ProjectGroup(project: ProjectView, open: () -> Unit) = Column {
+private fun ProjectGroup(project: ProjectView, edges: ScrollEdges, handle: Modifier, open: () -> Unit) = Column {
     val palette = LocalPalette.current
     val notices = LocalNotices.current
     val calendars = project.listedCalendars
@@ -90,7 +97,7 @@ private fun ProjectGroup(project: ProjectView, open: () -> Unit) = Column {
             RowToggle(chevron, foldLabel, !isFolded) { notices.attempt({ toggleFolded(project.id) }) }
         }
         Box(
-            Modifier.weight(1f).height(RowHeight).clip(RowShape).clickable(role = Role.Button, onClick = open),
+            Modifier.weight(1f).height(RowHeight).clip(RowShape).clickable(role = Role.Button, onClick = open).then(handle),
             Alignment.CenterStart,
         ) { Text(project.name, color = palette.ink, style = Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (calendars.isNotEmpty()) {
@@ -103,10 +110,13 @@ private fun ProjectGroup(project: ProjectView, open: () -> Unit) = Column {
         }
     }
     if (!isFolded) {
-        calendars.forEach { calendar ->
-            key(calendar.id) {
-                CalendarRow(calendar) { notices.attempt({ showCalendars(listOf(calendar.id), it) }) }
-            }
+        SortableColumn(
+            calendars,
+            { it.id },
+            edges,
+            place = { id, position -> placeCalendar(project.id, id, position.toUShort()) },
+        ) { calendar, handle ->
+            CalendarRow(calendar, handle) { notices.attempt({ showCalendars(listOf(calendar.id), it) }) }
         }
     }
 }
@@ -118,12 +128,13 @@ private fun RowToggle(icon: ImageVector, label: String, isOn: Boolean, change: (
 ) { Icon(icon, label, Modifier.size(18.dp), LocalPalette.current.faint) }
 
 @Composable
-private fun CalendarRow(calendar: CalendarView, show: (Boolean) -> Unit) {
+private fun CalendarRow(calendar: CalendarView, handle: Modifier, show: (Boolean) -> Unit) {
     val palette = LocalPalette.current
     val tones = remember(palette, calendar.color) { tones(palette, calendar.color) }
     Row(
         Modifier.fillMaxWidth().height(RowHeight).clip(RowShape)
-            .toggleable(calendar.isShown, role = Role.Checkbox, onValueChange = show).padding(horizontal = 14.dp),
+            .toggleable(calendar.isShown, role = Role.Checkbox, onValueChange = show).then(handle)
+            .padding(horizontal = 14.dp),
         Arrangement.spacedBy(14.dp),
         Alignment.CenterVertically,
     ) {

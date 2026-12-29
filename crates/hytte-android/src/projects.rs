@@ -5,7 +5,7 @@ use hytte_client::types::{
     ChangeProjectRole, CreateProjectInvite, Email, Language, Member, Name, ProjectDetails,
     ProjectId, ProjectInvite, ProjectInviteId, ProjectRole, Sidebar, Trash, UserId,
 };
-use hytte_client::{Deleted, OccurrenceId};
+use hytte_client::{Deleted, LocalCopy, OccurrenceId};
 use hytte_texts::Phrases;
 
 use crate::failure::{Failure, Result};
@@ -25,9 +25,11 @@ pub struct TrashView {
 }
 
 impl Hytte {
-    pub(crate) async fn arrange_sidebar(&self, change: impl FnOnce(&mut Sidebar)) -> Result<()> {
-        let mut sidebar = self.client.state().copy.sidebar.clone();
-        change(&mut sidebar);
+    pub(crate) async fn arrange_sidebar(
+        &self,
+        arrange: impl FnOnce(&LocalCopy) -> Sidebar,
+    ) -> Result<()> {
+        let sidebar = arrange(&self.client.state().copy);
         let arranged = self.client.arrange_sidebar(sidebar).await;
         arranged.map_err(Failure::new)
     }
@@ -53,7 +55,16 @@ impl Hytte {
     }
 
     pub async fn list_project(&self, id: ProjectId, is_listed: bool) -> Result<()> {
-        self.arrange_sidebar(|sidebar| list(&mut sidebar.hidden_projects, id, is_listed))
+        self.arrange_sidebar(|copy| {
+            let mut sidebar = copy.sidebar.clone();
+            list(&mut sidebar.hidden_projects, id, is_listed);
+            sidebar
+        })
+        .await
+    }
+
+    pub async fn place_project(&self, id: ProjectId, position: u16) -> Result<()> {
+        self.arrange_sidebar(|copy| copy.with_project_at(id, position.into()))
             .await
     }
 
