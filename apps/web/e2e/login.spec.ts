@@ -1,15 +1,16 @@
 import { expect, test } from "./test";
 
+import { openSettings } from "./pages";
 import { ADMIN, logIn } from "./people";
 
 test("logging in and out", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL("/login");
   await logIn(page, ADMIN);
-  await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Agenda" })).toBeVisible();
 
   await page.reload();
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL("/login");
 });

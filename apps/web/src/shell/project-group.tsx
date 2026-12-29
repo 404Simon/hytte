@@ -34,12 +34,16 @@ export function ProjectGroup({ project, name, onSort }: Props) {
           aria-expanded={open}
           disabled={empty}
           onClick={() => toggleFolded(project)}
-          className="group rounded-xl px-2.5 py-2 text-faint hover:text-ink disabled:invisible"
+          className="group rounded-xl px-2.5 py-2 max-desktop:py-4 text-faint hover:text-ink disabled:invisible"
         >
           <ChevronRight size={14} className="transition group-aria-expanded:rotate-90" />
         </button>
         <h2 className="min-w-0 flex-1 text-sm font-bold">
-          <Link to="/projects/$id" params={{ id }} className="block truncate rounded-xl py-1.5">
+          <Link
+            to="/projects/$id"
+            params={{ id }}
+            className="block truncate rounded-xl py-1.5 max-desktop:py-3.5 max-desktop:text-base"
+          >
             {name}
           </Link>
         </h2>

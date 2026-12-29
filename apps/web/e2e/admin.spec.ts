@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { required } from "../src/api/client";
-import { deleteProject, openAdminPages } from "./pages";
+import { deleteProject, openAdminPages, openSettings } from "./pages";
 import { apiOf, createPerson, logIn, newClient, uniqueEmail } from "./people";
 import { expect, test } from "./test";
 
@@ -93,7 +93,7 @@ test("the admin renames and deletes a project of others", async ({ page }) => {
 test("other people do not get the admin pages", async ({ page }) => {
   await page.goto("/login");
   await logIn(page, await createPerson("Oskar"));
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect(page.getByRole("link", { name: "People and projects" })).toBeHidden();
   await page.goto("/admin");

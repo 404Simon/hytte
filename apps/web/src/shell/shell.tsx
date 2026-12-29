@@ -11,6 +11,7 @@ import { useTexts } from "../texts";
 import { Toaster } from "../ui/toast";
 import { Rail } from "./rail";
 import { Sidebar } from "./sidebar";
+import { Stage } from "./stage";
 import { Tabs } from "./tabs";
 
 export function Shell() {
@@ -20,18 +21,20 @@ export function Shell() {
   const { online } = useConnection();
   const { connection } = useTexts();
   return (
-    <div className="grid h-full fold:grid-cols-[76px_1fr] fold:py-2 fold:pr-2 desktop:grid-cols-[264px_1fr]">
+    <div className="relative h-full overflow-clip [--rail:76px] [--sidebar:min(80vw,20rem)] [--slide:var(--sidebar)] fold:[--slide:calc(var(--sidebar)-var(--rail))] desktop:grid desktop:grid-cols-[264px_1fr] desktop:grid-rows-1">
       <Sidebar />
-      <Rail />
-      <div className="relative min-w-0 overflow-auto bg-panel fold:rounded-3xl">
-        <Outlet />
-        {!online && (
-          <output className="fixed bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-ink px-5 py-2.5 font-semibold whitespace-nowrap text-panel desktop:bottom-6">
-            {connection.offline}
-          </output>
-        )}
-      </div>
-      <Tabs />
+      <Stage>
+        <Rail />
+        <div className="relative min-w-0 overflow-auto bg-panel fold:rounded-3xl">
+          <Outlet />
+          {!online && (
+            <output className="fixed bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-ink px-5 py-2.5 font-semibold whitespace-nowrap text-panel desktop:bottom-6">
+              {connection.offline}
+            </output>
+          )}
+        </div>
+        <Tabs />
+      </Stage>
       <Toaster />
       <InvitePrompt />
       <Editor />

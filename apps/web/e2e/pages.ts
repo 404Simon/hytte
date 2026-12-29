@@ -2,10 +2,18 @@ import type { Page } from "@playwright/test";
 
 import { ADMIN, logIn } from "./people";
 
+export async function openSettings(page: Page) {
+  const link = page.getByRole("link", { name: "Settings" });
+  const sidebarButton = page.getByRole("button", { name: "Projects and calendars" });
+  await link.or(sidebarButton).filter({ visible: true }).first().waitFor();
+  if (await link.isHidden()) await sidebarButton.click();
+  await link.click();
+}
+
 export async function openAdminPages(page: Page) {
   await page.goto("/login");
   await logIn(page, ADMIN);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
   await page.getByRole("link", { name: "People and projects" }).click();
 }
 
