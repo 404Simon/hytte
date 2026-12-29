@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.3.0](https://github.com/404Simon/hytte/compare/v1.2.0...v1.3.0) (2026-12-29)
+
+
+### Features
+
+* **android:** open the sidebar ([d612dfb](https://github.com/404Simon/hytte/commit/d612dfbb7bfdb5f6f8b6d0069740f7e4e11496cb))
+* **android:** reorder the sidebar ([596a5a6](https://github.com/404Simon/hytte/commit/596a5a6481a4f6fd6fc143b50b45aa67b341b1c4))
+* **apps:** show passwords on request ([fa99409](https://github.com/404Simon/hytte/commit/fa994098d183715d461770e9df254592d48a5e02))
+* **web:** open the sidebar on phones and tablets ([4220062](https://github.com/404Simon/hytte/commit/4220062ac521115262e7b746df55bdf5d9d6d8f6))
+
+
+### Bug Fixes
+
+* **web:** hide at once with reduced motion ([f7292d6](https://github.com/404Simon/hytte/commit/f7292d674502af23f4799cdaa7378197a7d03210))
+* **web:** load the body font before rendering ([0953033](https://github.com/404Simon/hytte/commit/0953033af00719c52263e1ba241ed629d8964457))
+* **web:** load the heading font before rendering ([ef3ae34](https://github.com/404Simon/hytte/commit/ef3ae34499919e89c49c813868e9d48d6d458625))
+
 ## [1.2.0](https://github.com/404Simon/hytte/compare/v1.1.0...v1.2.0) (2026-12-29)
 
 
