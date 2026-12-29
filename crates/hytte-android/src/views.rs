@@ -5,7 +5,7 @@ use hytte_client::types::{
     Access, Answer, Attachment, Calendar, CalendarId, Call, Color, EventId, Extras, Language,
     Member, Preferences, ProjectId, ProjectRole, User, UserId,
 };
-use hytte_client::{LocalCopy, Occurrence, OccurrenceId, Project, Scope, State, Theme};
+use hytte_client::{Occurrence, OccurrenceId, Project, Scope, State, Theme};
 use hytte_texts::{Person, Phrases};
 use jiff::ToSpan;
 use jiff::civil::{Date, DateTime};
@@ -20,6 +20,7 @@ pub struct Overview {
     pub theme: Theme,
     pub reminders: bool,
     pub projects: Vec<ProjectView>,
+    pub folded_projects: Vec<ProjectId>,
 }
 
 #[derive(uniffi::Record)]
@@ -41,6 +42,7 @@ pub struct CalendarView {
     pub shared_color: Color,
     pub preferences: Preferences,
     pub is_listed: bool,
+    pub is_shown: bool,
     pub takes_events: bool,
     pub access: Option<Access>,
 }
@@ -150,12 +152,14 @@ pub fn overview(state: &State, language: Language) -> Overview {
         inbox_count: counted(copy.inbox_count()),
         theme: preferences.theme,
         reminders: preferences.reminders,
-        projects: projects(&copy.sorted_projects(), copy, phrases),
+        folded_projects: preferences.folded_projects.iter().copied().collect(),
+        projects: projects(&copy.sorted_projects(), state, phrases),
     }
 }
 
-pub fn projects(projects: &[Arc<Project>], copy: &LocalCopy, phrases: Phrases) -> Vec<ProjectView> {
-    let sidebar = &copy.sidebar;
+pub fn projects(projects: &[Arc<Project>], state: &State, phrases: Phrases) -> Vec<ProjectView> {
+    let sidebar = &state.copy.sidebar;
+    let preferences = &state.preferences;
     let project = |project: &Arc<Project>| {
         let calendar = |calendar: &Arc<Calendar>| CalendarView {
             id: calendar.id,
@@ -164,6 +168,7 @@ pub fn projects(projects: &[Arc<Project>], copy: &LocalCopy, phrases: Phrases) -
             shared_color: calendar.color.clone(),
             preferences: calendar.preferences.clone(),
             is_listed: !sidebar.hidden_calendars.contains(&calendar.id),
+            is_shown: preferences.shows(calendar.id),
             takes_events: project.takes_events(calendar),
             access: calendar.subscription.as_ref().map(|link| link.access),
         };

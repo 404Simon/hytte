@@ -97,7 +97,7 @@ private fun Projects(open: (ProjectId) -> Unit) {
 }
 
 @Composable
-private fun NewProjectSheet(close: () -> Unit, open: (ProjectId) -> Unit) {
+fun NewProjectSheet(close: () -> Unit, open: (ProjectId) -> Unit) {
     val name = remember { TextFieldState() }
     val submission = rememberSubmission()
 

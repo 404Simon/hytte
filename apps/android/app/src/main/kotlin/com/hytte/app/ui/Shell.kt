@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +43,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Inbox
@@ -60,6 +62,8 @@ private const val PHONE_DAYS = 3
 val WideFrom = 600.dp
 private val TabBarHeight = 64.dp
 private val FrameShape = RoundedCornerShape(24.dp)
+private val RailWidth = 76.dp
+private val LogoShape = RoundedCornerShape(8.dp)
 private val RailItemShape = RoundedCornerShape(18.dp)
 
 @Composable
@@ -135,16 +139,22 @@ private fun Frame(pages: Pages) = Box(Modifier.fillMaxSize()) {
         }
     }
     if (wide) {
-        Row(Modifier.fillMaxSize().background(palette.side).padding(WindowInsets.systemBars.asPaddingValues())) {
-            Rail(views + search, listOf(inbox, settings)) { create(state.day, null) }
-            Box(Modifier.padding(top = 8.dp, end = 8.dp, bottom = 8.dp).clip(FrameShape)) {
-                content(true, 24.dp, create)
-            }
+        val frame = Modifier.padding(start = RailWidth, top = 8.dp, end = 8.dp, bottom = 8.dp)
+        Box(Modifier.fillMaxSize().background(palette.side).systemBarsPadding()) {
+            SidebarStage(pages, RailWidth, FrameShape, frame, { hidden ->
+                Rail(views + search, listOf(inbox, settings), hidden, { pages.open(OpenSidebar) }) {
+                    create(state.day, null)
+                }
+            }) { content(true, 24.dp, create) }
         }
     } else {
         val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        content(false, navigation + TabBarHeight + 32.dp, create)
-        TabBar(views + inbox, Modifier.align(Alignment.BottomCenter)) { create(state.day, null) }
+        Box(Modifier.fillMaxSize().background(palette.side)) {
+            SidebarStage(pages) {
+                content(false, navigation + TabBarHeight + 32.dp, create)
+                TabBar(views + inbox, Modifier.align(Alignment.BottomCenter)) { create(state.day, null) }
+            }
+        }
     }
     EventSheet(state, wide)
     NoticeArea(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (wide) 24.dp else 96.dp))
@@ -164,7 +174,7 @@ private fun Content(
     if (route != null) return PageContent(route, pages, state, wide, bottom)
     val daysInWeek = if (wide) WEEK else PHONE_DAYS
     Column(Modifier.fillMaxSize().background(LocalPalette.current.panel)) {
-        CalendarHeader(state, wide, daysInWeek, pages::show)
+        CalendarHeader(state, wide, daysInWeek, pages::open)
         when (state.view) {
             CalendarView.MONTH -> MonthView(state, wide, bottom)
             CalendarView.WEEK -> WeekView(state, wide, daysInWeek, bottom) { create(it.toLocalDate(), it) }
@@ -174,12 +184,23 @@ private fun Content(
 }
 
 @Composable
-private fun Rail(views: List<NavigationItem>, pages: List<NavigationItem>, create: () -> Unit) = Column(
-    Modifier.width(76.dp).fillMaxHeight().padding(vertical = 16.dp),
+private fun Rail(
+    views: List<NavigationItem>,
+    pages: List<NavigationItem>,
+    modifier: Modifier,
+    openSidebar: () -> Unit,
+    create: () -> Unit,
+) = Column(
+    modifier.width(RailWidth).fillMaxHeight().padding(vertical = 16.dp),
     Arrangement.spacedBy(8.dp),
     Alignment.CenterHorizontally,
 ) {
-    LogoMark()
+    WithHiddenDot(LocalPalette.current.side) { label ->
+        LogoMark(
+            Modifier.clip(LogoShape).clickable(role = Role.Button, onClick = openSidebar)
+                .semantics { contentDescription = label },
+        )
+    }
     CreateButton(Modifier.padding(vertical = 8.dp), create)
     views.forEach { RailItem(it) }
     Spacer(Modifier.weight(1f))
