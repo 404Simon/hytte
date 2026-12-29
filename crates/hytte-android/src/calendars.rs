@@ -53,7 +53,21 @@ impl Hytte {
     }
 
     pub async fn list_calendar(&self, id: CalendarId, is_listed: bool) -> Result<()> {
-        self.arrange_sidebar(|sidebar| list(&mut sidebar.hidden_calendars, id, is_listed))
+        self.arrange_sidebar(|copy| {
+            let mut sidebar = copy.sidebar.clone();
+            list(&mut sidebar.hidden_calendars, id, is_listed);
+            sidebar
+        })
+        .await
+    }
+
+    pub async fn place_calendar(
+        &self,
+        project: ProjectId,
+        id: CalendarId,
+        position: u16,
+    ) -> Result<()> {
+        self.arrange_sidebar(|copy| copy.with_calendar_at(project, id, position.into()))
             .await
     }
 

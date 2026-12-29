@@ -247,6 +247,8 @@
     "show": "Show {project}",
     "move": "Move {name}",
     "draggable": "draggable",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
     "position": "{name}, position {position}",
     "instructions": "Press space to pick it up, the arrow keys to move it and space again to put it down. Escape cancels."
   },
