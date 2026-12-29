@@ -45,6 +45,21 @@ test("a calendar is hidden while the calendar stays in view", async ({ page }) =
   await expect(button).not.toHaveAccessibleName(/some calendars are hidden/);
 });
 
+test("with reduced motion the whole sidebar hides at once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { sidebar } = await openSidebar(page);
+  const checkbox = await sidebar.getByRole("checkbox", { name: "Rehearsals" }).elementHandle();
+  await page.keyboard.press("Escape");
+  const visibility = await checkbox.evaluate(async (input) => {
+    const aside = input.closest("aside") ?? input;
+    while (getComputedStyle(aside).visibility === "visible") {
+      await new Promise(requestAnimationFrame);
+    }
+    return getComputedStyle(input).visibility;
+  });
+  expect(visibility).toBe("hidden");
+});
+
 test("a project opens from the sidebar and going back returns to it", async ({ page }) => {
   const { sidebar } = await openSidebar(page);
   await sidebar.getByRole("link", { name: "Band" }).click();
