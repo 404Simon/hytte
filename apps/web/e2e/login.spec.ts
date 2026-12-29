@@ -21,6 +21,19 @@ test("a wrong password is explained", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText("The email or password is wrong.");
 });
 
+test("a password is shown on request", async ({ page }) => {
+  await page.goto("/login");
+  const password = page.getByLabel("Password");
+  const reveal = page.getByRole("button", { name: "Show input" });
+  await password.fill("battery staple");
+  await expect(password).toHaveAttribute("type", "password");
+  await reveal.click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue("battery staple");
+  await reveal.click();
+  await expect(password).toHaveAttribute("type", "password");
+});
+
 test("too many wrong passwords block for a minute", async ({ page }) => {
   await page.goto("/login");
   const alert = page.getByRole("alert");

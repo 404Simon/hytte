@@ -272,7 +272,7 @@ pub fn google_client(scene: &Scene, form: &Form, height: f32) -> El {
         Area::Dialog,
         &[
             Input::new(texts.client_id, Kind::Text),
-            Input::new(texts.client_secret, Kind::Secret),
+            Input::new(texts.client_secret, Kind::Secret).concealed(s.phrases.texts.common.reveal),
         ],
         None,
         s.phrases.texts.common.save,

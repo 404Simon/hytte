@@ -3,7 +3,7 @@ use rune::{El, TextEdit, Tx, col, text};
 use crate::action::{Action, Area};
 use crate::state::State;
 use crate::theme::{self, Palette};
-use crate::widgets::{Look, button, enabled, error_text, field, labelled};
+use crate::widgets::{Look, button, enabled, error_text, field, labelled, secret};
 
 const SHORTEST_PASSWORD: usize = 10;
 
@@ -16,6 +16,7 @@ pub struct Form {
 pub struct Input<'a> {
     pub label: &'a str,
     pub hint: Option<&'a str>,
+    pub reveal: Option<&'a str>,
     pub kind: Kind,
 }
 
@@ -45,6 +46,7 @@ impl<'a> Input<'a> {
         Self {
             label,
             hint: None,
+            reveal: None,
             kind,
         }
     }
@@ -52,6 +54,13 @@ impl<'a> Input<'a> {
     pub const fn hint(self, hint: &'a str) -> Self {
         Self {
             hint: Some(hint),
+            ..self
+        }
+    }
+
+    pub const fn concealed(self, reveal: &'a str) -> Self {
+        Self {
+            reveal: Some(reveal),
             ..self
         }
     }
@@ -87,6 +96,13 @@ fn current(s: &mut State, area: Area) -> Option<&mut Form> {
     }
 }
 
+fn edit_at(
+    area: Area,
+    index: usize,
+) -> impl for<'a> Fn(&'a mut State) -> Option<&'a mut TextEdit> + Copy + 'static {
+    move |s| current(s, area)?.edits.get_mut(index)
+}
+
 pub fn view(
     p: &Palette,
     form: &Form,
@@ -99,12 +115,14 @@ pub fn view(
     let submit = checked(area, inputs, submit);
     let fields = inputs.iter().zip(&form.edits).enumerate();
     let fields = fields.map(|(index, (input, edit))| {
-        let field = field(p, edit, &key(area, index), input.label)
-            .on_edit_opt(move |s| current(s, area)?.edits.get_mut(index))
+        let key = key(area, index);
+        let lens = edit_at(area, index);
+        let field = field(p, edit, &key, input.label)
+            .on_edit_opt(lens)
             .on_submit(submit.clone());
-        let field = match input.kind {
-            Kind::Secret | Kind::NewPassword => field.secure(),
-            Kind::Text | Kind::Email | Kind::OptionalEmail => field,
+        let field = match input.reveal {
+            Some(reveal) => secret(p, edit, field, &key, reveal, lens),
+            None => field,
         };
         let hint = input
             .hint

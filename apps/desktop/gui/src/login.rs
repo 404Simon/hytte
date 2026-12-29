@@ -11,7 +11,9 @@ use crate::landscape::landscape;
 use crate::logo::logo;
 use crate::state::State;
 use crate::theme::{self, Palette, poster};
-use crate::widgets::{Look, button, enabled, error_text, field, labelled, round_button, text_link};
+use crate::widgets::{
+    Look, button, enabled, error_text, field, labelled, round_button, secret, text_link,
+};
 
 const FORM_WIDTH: f32 = 336.0;
 const SCENE_SHARE: f32 = 0.36;
@@ -101,8 +103,11 @@ fn account_step(s: &State, p: &Palette, server: &ServerAddress) -> El {
         .on_submit(log_in);
     let password = field(p, &login.password, "password", texts.account.password)
         .on_edit(|s: &mut State| &mut s.login.password)
-        .on_submit(log_in)
-        .secure();
+        .on_submit(log_in);
+    let reveal = texts.common.reveal;
+    let password = secret(p, &login.password, password, "password", reveal, |s| {
+        Some(&mut s.login.password)
+    });
     col()
         .key("account-step")
         .gap(16.0)
