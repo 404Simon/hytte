@@ -26,7 +26,7 @@ export function CreateProject() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 font-semibold text-soft hover:bg-hover"
+        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 max-desktop:py-3 font-semibold text-soft hover:bg-hover"
       >
         <Plus size={18} />
         {texts.create}

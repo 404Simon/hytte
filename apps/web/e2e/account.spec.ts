@@ -1,4 +1,5 @@
 import { required } from "../src/api/client";
+import { openSettings } from "./pages";
 import { ADMIN, apiOf, createPerson, logIn } from "./people";
 import { expect, test } from "./test";
 
@@ -34,7 +35,7 @@ test("changing the password", async ({ page }) => {
   const person = await createPerson("Barbara");
   await page.goto("/login");
   await logIn(page, person);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
 
   await page.getByLabel("Current password").fill("not my password");
   await page.getByLabel("New password").fill("a different one");
@@ -53,7 +54,7 @@ test("changing the password", async ({ page }) => {
 test("choosing language and appearance", async ({ page }) => {
   await page.goto("/login");
   await logIn(page, await createPerson("Barbara"));
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
 
   const background = () =>
     page.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor);

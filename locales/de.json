@@ -239,6 +239,9 @@
     "times": "{count}-mal"
   },
   "sidebar": {
+    "title": "Projekte und Kalender",
+    "close": "Zurück zum Kalender",
+    "incomplete": "einige Kalender sind ausgeblendet",
     "shown": "In Seitenleiste und Kalender anzeigen",
     "calendarsOf": "Kalender von {project}",
     "show": "{project} anzeigen",

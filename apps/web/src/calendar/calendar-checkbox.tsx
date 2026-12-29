@@ -13,7 +13,7 @@ export function CalendarCheckbox({ calendar, checked, onChange, onDoublePress }:
     onDoublePress !== undefined && button === 0 && detail === 2;
   return (
     <label
-      className="calendar-color relative flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-1.5 text-soft hover:bg-hover has-focus-visible:outline-2 has-focus-visible:outline-accent"
+      className="calendar-color relative flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-1.5 max-desktop:py-3 text-soft hover:bg-hover has-focus-visible:outline-2 has-focus-visible:outline-accent"
       style={tones(calendar)}
     >
       <input
@@ -28,7 +28,7 @@ export function CalendarCheckbox({ calendar, checked, onChange, onDoublePress }:
         }}
         className="peer absolute inset-0 cursor-pointer opacity-0"
       />
-      <span className="size-3.5 shrink-0 rounded-[5px] inset-ring-2 inset-ring-(--bar) peer-checked:bg-(--bar)" />
+      <span className="size-3.5 max-desktop:size-5 max-desktop:rounded-[7px] shrink-0 rounded-[5px] inset-ring-2 inset-ring-(--bar) peer-checked:bg-(--bar)" />
       <span className="truncate text-faint peer-checked:text-soft">{calendar.name}</span>
     </label>
   );

@@ -239,6 +239,9 @@
     "times": "{count} times"
   },
   "sidebar": {
+    "title": "Projects and calendars",
+    "close": "Back to the calendar",
+    "incomplete": "some calendars are hidden",
     "shown": "Show in the sidebar and calendar",
     "calendarsOf": "Calendars of {project}",
     "show": "Show {project}",

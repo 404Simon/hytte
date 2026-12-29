@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { required } from "../src/api/client";
 import { openBand } from "./band";
-import { deleteProject, invite } from "./pages";
+import { deleteProject, invite, openSettings } from "./pages";
 import { createPerson, logIn, uniqueEmail, switchTo } from "./people";
 import { expect, test } from "./test";
 
@@ -24,7 +24,7 @@ async function openProject(page: Page) {
 test("a project is created and renamed", async ({ page }) => {
   await page.goto("/login");
   await logIn(page, await createPerson("Nina"));
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
   await page.getByRole("main").getByRole("button", { name: "New project" }).click();
   await page.getByRole("dialog").getByLabel("Name").fill("Band");
   await page.getByRole("button", { name: "Save" }).click();

@@ -1,10 +1,10 @@
-import { Link } from "@tanstack/react-router";
 import { clsx } from "clsx";
-import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, PanelLeft } from "lucide-react";
 
 import { CreateButton } from "../event/create-button";
 import { Landscape } from "../landscape/landscape";
 import { SearchButton } from "../search/search-button";
+import { SidebarButton } from "../shell/sidebar-button";
 import { fill, useTexts } from "../texts";
 import { monthOf, weekNumber, yearOf } from "../time/days";
 import { useFormat } from "../time/format";
@@ -16,43 +16,43 @@ const PILL = "flex h-10 items-center rounded-full bg-panel/80";
 const ROUND = "grid size-10 place-items-center rounded-full transition-colors hover:bg-ink/12";
 
 export function CalendarHeader() {
-  const { calendar, settings } = useTexts();
+  const { calendar } = useTexts();
   const { day, today, show, step } = useCalendar();
   return (
     <header className="relative h-42 shrink-0 desktop:h-46 desktop:short:h-38">
       <Landscape month={monthOf(day)} className="absolute inset-0" />
       <div className="absolute inset-x-4 top-3.5 z-1 flex justify-between">
-        <div className={PILL}>
-          <button
-            type="button"
-            aria-label={calendar.back}
-            onClick={() => step(-1)}
-            className={ROUND}
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <button
-            type="button"
-            onClick={() => show(today)}
-            className="h-10 rounded-full px-3 text-sm font-bold transition-colors hover:bg-ink/12"
-          >
-            {calendar.today}
-          </button>
-          <button
-            type="button"
-            aria-label={calendar.forward}
-            onClick={() => step(1)}
-            className={ROUND}
-          >
-            <ChevronRight size={20} />
-          </button>
+        <div className="flex gap-2">
+          <SidebarButton className={`${PILL} ${ROUND} fold:hidden`}>
+            <PanelLeft size={20} />
+          </SidebarButton>
+          <div className={PILL}>
+            <button
+              type="button"
+              aria-label={calendar.back}
+              onClick={() => step(-1)}
+              className={ROUND}
+            >
+              <ChevronLeft size={20} />
+            </button>
+            <button
+              type="button"
+              onClick={() => show(today)}
+              className="h-10 rounded-full px-3 text-sm font-bold transition-colors hover:bg-ink/12"
+            >
+              {calendar.today}
+            </button>
+            <button
+              type="button"
+              aria-label={calendar.forward}
+              onClick={() => step(1)}
+              className={ROUND}
+            >
+              <ChevronRight size={20} />
+            </button>
+          </div>
         </div>
-        <div className="flex gap-2 fold:hidden">
-          <SearchButton className={`${PILL} ${ROUND}`} />
-          <Link to="/settings" aria-label={settings.title} className={`${PILL} ${ROUND}`}>
-            <UserRound size={20} />
-          </Link>
-        </div>
+        <SearchButton className={`${PILL} ${ROUND} fold:hidden`} />
         <div className="flex gap-2 max-desktop:hidden">
           <nav className={`${PILL} p-[3px]`}>
             <ViewLinks

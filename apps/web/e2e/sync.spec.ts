@@ -1,4 +1,5 @@
 import { openBand } from "./band";
+import { openSettings } from "./pages";
 import { createPerson, logIn } from "./people";
 import { expect, test } from "./test";
 
@@ -24,7 +25,7 @@ test("another person on the same browser starts empty", async ({ page }) => {
   const { createToday } = await openBand(page);
   await createToday("Secret plans");
   await expect(page.getByText("Secret plans")).toBeVisible();
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
   await page.getByRole("button", { name: "Log out" }).click();
   await logIn(page, await createPerson("Sofia"));
   await expect(page.getByRole("heading", { level: 1, name: "December" })).toBeVisible();
