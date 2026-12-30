@@ -495,3 +495,51 @@ fn write_recurrence(schedule: &Schedule) -> Value {
     };
     json!([format!("RRULE:{rule}{end}")])
 }
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    fn series() -> impl Strategy<Value = Schedule> {
+        let rules = prop::sample::select(&[
+            "FREQ=DAILY;INTERVAL=3",
+            "FREQ=WEEKLY;BYDAY=MO,FR",
+            "FREQ=MONTHLY;BYDAY=-1SU",
+            "FREQ=YEARLY",
+        ]);
+        let day = (1600..=9999_i16, 1..=12_i8, 1..=28_i8)
+            .prop_map(|(year, month, day)| Date::new(year, month, day).unwrap());
+        let end = prop_oneof![
+            Just(json!({ "kind": "never" })),
+            (1..1000_u32).prop_map(|count| json!({ "kind": "count", "count": count })),
+            day.clone()
+                .prop_map(|date| json!({ "kind": "until", "date": date })),
+        ];
+        let zone = prop::sample::select(&["Europe/Berlin", "Pacific/Kiritimati", "Asia/Kolkata"]);
+        (day, 0..24_i8, zone, any::<bool>(), rules, end).prop_filter_map(
+            "not a series",
+            |(day, hour, zone, all_day, rule, end)| {
+                let span = if all_day {
+                    json!({ "kind": "allDay", "start": day, "end": day.tomorrow().ok()? })
+                } else {
+                    let moment = json!({ "local": day.at(hour, 0, 0, 0), "zone": zone });
+                    json!({ "kind": "timed", "start": moment, "end": moment })
+                };
+                let span = serde_json::from_value(span).ok()?;
+                let repeat = serde_json::from_value(json!({ "rule": rule, "end": end })).unwrap();
+                Schedule::from_first_match(&span, repeat).ok()
+            },
+        )
+    }
+
+    proptest! {
+        #[test]
+        fn a_series_comes_back_from_google_unchanged(series in series()) {
+            let lines: Vec<String> = serde_json::from_value(write_recurrence(&series)).unwrap();
+            let read = read_recurrence(series.span(), &lines).unwrap();
+            prop_assert_eq!(read, (series, BTreeSet::new()));
+        }
+    }
+}

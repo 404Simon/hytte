@@ -612,6 +612,22 @@ fn guests_and_a_video_call_are_added_and_removed() {
 }
 
 #[test]
+fn a_series_with_a_distant_end_arrives_without_an_end() {
+    let google = Google::open();
+    let band = Band::connected(&google);
+    band.add_google(NINA);
+    let calendar = band.calendar_of(&band.personal(&band.owner));
+    let mut body = lesson(&calendar);
+    body["schedule"]["repeat"]["end"] = json!({ "kind": "until", "date": "9999-12-31" });
+
+    band.do_it(Method::POST, "/events", &band.owner, &body);
+
+    let recurrence = || google.event(NINA, LESSON)["recurrence"].clone();
+    eventually(|| !recurrence().is_null());
+    assert!(!recurrence()[0].as_str().unwrap().contains("UNTIL"));
+}
+
+#[test]
 fn a_new_event_invites_its_guests() {
     let google = Google::open();
     let band = Band::connected(&google);

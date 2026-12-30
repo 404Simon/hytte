@@ -115,7 +115,11 @@ fn only_existing_occurrences_change() {
     let calendar = band.calendar(&band.path, "Gigs");
     let gig = band.event(&calendar, "Gig", &once("2026-12-05"));
 
-    for path in [on(&rehearsal, "2026-12-09"), on(&gig, "2026-12-05")] {
+    for path in [
+        on(&rehearsal, "2026-12-09"),
+        on(&rehearsal, "9999-12-31"),
+        on(&gig, "2026-12-05"),
+    ] {
         let changes = json!({ "title": "Recording" });
         assert_eq!(
             band.change(&band.owner, &path, &changes),
