@@ -1,11 +1,13 @@
 use std::sync::Arc;
+use std::time::Instant;
 
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 
+use super::limit::{Attempt, Limiter};
 use super::password::{self, NewPassword};
 use super::session::{AdminSession, Delivery};
 use super::token::{self, Token};
@@ -20,6 +22,8 @@ use crate::error::ApiError;
 use crate::language::Language;
 use crate::mail::Mailer;
 use crate::users::{Email, Name, User, UserId};
+
+const MAX_EMAILED_LINKS: u32 = 3;
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -42,9 +46,12 @@ struct ForgotPassword {
 async fn forgot(
     State(db): State<SqlitePool>,
     State(mailer): State<Option<Arc<Mailer>>>,
+    State(limiter): State<Arc<Limiter>>,
+    ClientNetwork(network): ClientNetwork,
     Json(request): Json<ForgotPassword>,
 ) -> Result<StatusCode, ApiError> {
     let mailer = mailer.ok_or(ApiError::MailDisabled)?;
+    limiter.count(&[Attempt::ResetFrom(network)], Instant::now())?;
     tokio::spawn(async move {
         if let Err(error) = send_link(&db, &mailer, request).await {
             tracing::error!("send password reset: {error:#}");
@@ -70,13 +77,13 @@ async fn send_link(
     };
     let token = Token::generate()?;
     let stored = sqlx::query!(
-        "INSERT INTO password_resets (user_id, token_hash, expires_at)
-         VALUES (?, ?, unixepoch('now', '+1 hour'))
-         ON CONFLICT (user_id) DO UPDATE
-         SET token_hash = excluded.token_hash, expires_at = excluded.expires_at
-         WHERE expires_at <= unixepoch('now', '+55 minutes')",
+        "INSERT INTO password_resets (token_hash, user_id, emailed, expires_at)
+         SELECT ?1, ?2, 1, unixepoch('now', '+1 hour')
+         WHERE (SELECT count(*) FROM password_resets
+                WHERE user_id = ?2 AND emailed AND expires_at > unixepoch()) < ?3",
+        token.hash,
         user.id,
-        token.hash
+        MAX_EMAILED_LINKS
     )
     .execute(db)
     .await?;
@@ -119,18 +126,24 @@ async fn create(
 
 async fn issue(db: &SqlitePool, user_id: UserId) -> Result<CreatedReset, ApiError> {
     let token = Token::generate().map_err(anyhow::Error::from)?;
+    let mut tx = db.begin().await?;
+    sqlx::query!(
+        "DELETE FROM password_resets WHERE user_id = ? AND NOT emailed",
+        user_id
+    )
+    .execute(&mut *tx)
+    .await?;
     let expires_at = sqlx::query_scalar!(
-        "INSERT INTO password_resets (user_id, token_hash, expires_at)
-         SELECT id, ?, unixepoch('now', '+1 hour') FROM users WHERE id = ?
-         ON CONFLICT (user_id) DO UPDATE
-         SET token_hash = excluded.token_hash, expires_at = excluded.expires_at
+        "INSERT INTO password_resets (token_hash, user_id, emailed, expires_at)
+         SELECT ?, id, 0, unixepoch('now', '+1 hour') FROM users WHERE id = ?
          RETURNING expires_at",
         token.hash,
         user_id
     )
-    .fetch_optional(db)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
+    tx.commit().await?;
     Ok(CreatedReset {
         token: token.secret,
         expires_at,
@@ -182,12 +195,27 @@ async fn redeem(db: &SqlitePool, request: ResetPassword) -> Result<User, ApiErro
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
+    delete_links(&mut *tx, user_id).await?;
     let user = password::store(&mut *tx, user_id, password_hash).await?;
     sqlx::query!("DELETE FROM sessions WHERE user_id = ?", user_id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
     Ok(user)
+}
+
+pub async fn delete_links(db: impl SqliteExecutor<'_>, user_id: UserId) -> sqlx::Result<()> {
+    sqlx::query!("DELETE FROM password_resets WHERE user_id = ?", user_id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_expired(db: &SqlitePool) -> sqlx::Result<()> {
+    sqlx::query!("DELETE FROM password_resets WHERE expires_at <= unixepoch()")
+        .execute(db)
+        .await?;
+    Ok(())
 }
 
 #[cfg(test)]

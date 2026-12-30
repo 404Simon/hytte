@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO password_resets (user_id, token_hash, expires_at)\n         SELECT id, ?, unixepoch('now', '+1 hour') FROM users WHERE id = ?\n         ON CONFLICT (user_id) DO UPDATE\n         SET token_hash = excluded.token_hash, expires_at = excluded.expires_at\n         RETURNING expires_at",
+  "query": "INSERT INTO password_resets (token_hash, user_id, emailed, expires_at)\n         SELECT ?, id, 0, unixepoch('now', '+1 hour') FROM users WHERE id = ?\n         RETURNING expires_at",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "f9c56a83d1ded25b883905214f51f081c165ee94d1818536fde4e421a23914cc"
+  "hash": "b76844094beefa7426bf23e1e00e000234fca2c8687ce93494e10dd684ced671"
 }

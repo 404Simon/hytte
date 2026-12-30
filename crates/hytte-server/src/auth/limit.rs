@@ -14,6 +14,7 @@ pub enum Attempt {
     PasswordFrom(IpNet),
     LoginTo(Email),
     PasswordChange(UserId),
+    ResetFrom(IpNet),
 }
 
 struct Allowance {
@@ -74,6 +75,7 @@ impl Attempt {
         let (attempts, period) = match self {
             Self::PasswordFrom(_) => (5, Duration::from_mins(1)),
             Self::LoginTo(_) | Self::PasswordChange(_) => (100, Duration::from_mins(15)),
+            Self::ResetFrom(_) => (5, Duration::from_hours(1)),
         };
         Allowance { attempts, period }
     }

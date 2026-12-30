@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO password_resets (token_hash, user_id, emailed, expires_at)\n         SELECT ?1, ?2, 1, unixepoch('now', '+1 hour')\n         WHERE (SELECT count(*) FROM password_resets\n                WHERE user_id = ?2 AND emailed AND expires_at > unixepoch()) < ?3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "d647518d40b7afb62435373c510748a55e061633f61589027e0a2c8fed050d51"
+}

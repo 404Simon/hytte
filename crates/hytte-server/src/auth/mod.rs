@@ -1,7 +1,7 @@
 pub mod known_networks;
 pub mod limit;
 pub mod password;
-mod reset;
+pub mod reset;
 pub mod session;
 pub mod token;
 
@@ -147,12 +147,7 @@ async fn change_password(
     let new_hash = request.new_password.hash().await?;
     let mut tx = db.begin().await?;
     password::store(&mut *tx, session.user.id, new_hash).await?;
-    sqlx::query!(
-        "DELETE FROM password_resets WHERE user_id = ?",
-        session.user.id
-    )
-    .execute(&mut *tx)
-    .await?;
+    reset::delete_links(&mut *tx, session.user.id).await?;
     session.delete_others(&mut *tx).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
