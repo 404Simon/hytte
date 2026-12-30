@@ -1,5 +1,7 @@
 package com.hytte.app.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +61,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 private const val PHONE_DAYS = 3
+private const val VIEW_FADE_MILLIS = 150
 val WideFrom = 600.dp
 private val TabBarHeight = 64.dp
 private val FrameShape = RoundedCornerShape(24.dp)
@@ -176,10 +179,12 @@ private fun Content(
     val daysInWeek = if (wide) WEEK else PHONE_DAYS
     Column(Modifier.fillMaxSize().background(LocalPalette.current.panel)) {
         CalendarHeader(state, wide, daysInWeek, pages::open)
-        when (state.view) {
-            CalendarView.MONTH -> MonthView(state, wide, bottom)
-            CalendarView.WEEK -> WeekView(state, wide, daysInWeek, bottom) { create(it.toLocalDate(), it) }
-            CalendarView.AGENDA -> Agenda(state.day, bottom) { state.opened = it }
+        Crossfade(state.view, animationSpec = tween(VIEW_FADE_MILLIS), label = "view") { view ->
+            when (view) {
+                CalendarView.MONTH -> MonthView(state, wide, bottom)
+                CalendarView.WEEK -> WeekView(state, wide, daysInWeek, bottom) { create(it.toLocalDate(), it) }
+                CalendarView.AGENDA -> Agenda(state.day, bottom) { state.opened = it }
+            }
         }
     }
 }
