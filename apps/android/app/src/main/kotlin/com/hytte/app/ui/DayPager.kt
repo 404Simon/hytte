@@ -7,21 +7,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import java.time.LocalDate
+import java.time.Month
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 private const val MIDDLE = 10_000
 
 interface Paging {
     fun pageOf(day: LocalDate): Int
     fun firstOn(page: Int): LocalDate
+    fun dayOn(page: Int): LocalDate = firstOn(page)
 }
 
-class MonthPaging(day: LocalDate) : Paging {
-    private val base = startOfMonth(day)
+class MonthPaging(private val today: LocalDate) : Paging {
+    private val base = startOfMonth(today)
 
     override fun pageOf(day: LocalDate) = MIDDLE + ChronoUnit.MONTHS.between(base, startOfMonth(day)).toInt()
     override fun firstOn(page: Int): LocalDate = base.plusMonths((page - MIDDLE).toLong())
+    override fun dayOn(page: Int) = firstIn(firstOn(page), today)
 }
 
 class WeekPaging(private val base: LocalDate, private val length: Int) : Paging {
@@ -31,13 +34,19 @@ class WeekPaging(private val base: LocalDate, private val length: Int) : Paging 
     override fun firstOn(page: Int): LocalDate = base.plusDays((page - MIDDLE).toLong() * length)
 }
 
+class MonthSwipe(private val pager: PagerState, private val paging: MonthPaging) {
+    val month: Month get() = paging.firstOn(pager.currentPage).month
+    val offset get() = pager.currentPageOffsetFraction
+}
+
 @Composable
-fun rememberDayPager(state: CalendarState, paging: Paging, dayOn: (Int) -> LocalDate): PagerState {
+fun rememberDayPager(state: CalendarState, paging: Paging): PagerState {
     val pager = rememberPagerState(remember { paging.pageOf(state.day) }) { 2 * MIDDLE }
     val page = paging.pageOf(state.day)
-    LaunchedEffect(page) { if (page != pager.settledPage) pager.animateScrollToPage(page) }
-    LaunchedEffect(pager, paging) {
-        snapshotFlow { pager.settledPage }.drop(1).collect { if (it != paging.pageOf(state.day)) state.day = dayOn(it) }
+    LaunchedEffect(pager, paging, page) {
+        val isSwipedHere = pager.isScrollInProgress && pager.targetPage == page
+        if (!isSwipedHere) launch { pager.animateScrollToPage(page) }.join()
+        snapshotFlow { pager.targetPage }.collect { if (it != page) state.day = state.dayOn(it, paging) }
     }
     return pager
 }
