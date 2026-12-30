@@ -5,6 +5,7 @@ Self-hosted calendar for projects, with a web app and native apps for Android an
 - Each project has its own calendars and members. Your personal calendar is a project too.
 - Hytte syncs with Google Calendar and subscribes to iCalendar addresses.
 - When you share a calendar with a project, you choose between all details and busy times only.
+- You can import events from calendar files, and on Android also from other apps.
 - You can invite people to events and get reminders on your devices.
 - You can read your calendar offline. Changes need a connection.
 - The app is available in English and German.
@@ -22,6 +23,7 @@ The Linux packages include `hytte`. Log in with `hytte login hytte.example.org`.
 
 - `hytte agenda` lists the next days, `hytte next` shows the next event and `hytte search dentist` finds events. `--json` prints them for scripts.
 - `hytte add "Coffee with Mira fri 15:00"` adds an event.
+- `hytte import events.ics` opens the events of a calendar file in the desktop app, one after the other.
 - `hytte daemon` keeps the copy on this computer up to date and shows reminders. The other commands ask it and start it when it is not running.
 
 ## Develop
