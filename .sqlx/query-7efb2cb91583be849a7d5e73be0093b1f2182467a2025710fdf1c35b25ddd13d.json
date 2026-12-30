@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM known_networks WHERE last_login_at <= unixepoch('now', '-90 days')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "7efb2cb91583be849a7d5e73be0093b1f2182467a2025710fdf1c35b25ddd13d"
+}

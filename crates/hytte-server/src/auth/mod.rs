@@ -1,3 +1,4 @@
+pub mod known_networks;
 pub mod limit;
 pub mod password;
 mod reset;
@@ -10,6 +11,7 @@ use std::time::Instant;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use utoipa::ToSchema;
@@ -17,11 +19,11 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::app::AppState;
-use crate::client_ip::ClientIp;
+use crate::client_network::ClientNetwork;
 use crate::error::ApiError;
 use crate::language::Language;
 use crate::users::{Email, Name, Role, User, UserId};
-use limit::{Guess, LoginLimit};
+use limit::{Attempt, Limiter};
 use password::NewPassword;
 use session::{Delivery, Session, SetCookie};
 
@@ -55,13 +57,16 @@ pub struct LoginResponse {
 )]
 async fn login(
     State(db): State<SqlitePool>,
-    State(limit): State<Arc<LoginLimit>>,
-    ClientIp(client): ClientIp,
+    State(limiter): State<Arc<Limiter>>,
+    ClientNetwork(network): ClientNetwork,
     delivery: Delivery,
     Json(request): Json<LoginRequest>,
 ) -> Result<StartedSession, ApiError> {
-    let guess = Guess::Login(request.email.clone());
-    limit.count_failure(client, &guess, Instant::now())?;
+    let mut attempts = vec![Attempt::PasswordFrom(network)];
+    if !known_networks::is_known(&db, &request.email, network).await? {
+        attempts.push(Attempt::LoginTo(request.email.clone()));
+    }
+    limiter.count(&attempts, Instant::now())?;
     let account = sqlx::query!(
         r#"SELECT id AS "id: UserId", email AS "email: Email", name AS "name: Name", role AS "role: Role", language AS "language: Language", password_hash
            FROM users WHERE email = ?"#,
@@ -76,7 +81,7 @@ async fn login(
     if !password::verify(request.password, account.password_hash).await? {
         return Err(ApiError::Unauthorized);
     }
-    limit.forgive_failure(client, &guess);
+    limiter.forgive(&attempts);
     let user = User {
         id: account.id,
         email: account.email,
@@ -84,7 +89,7 @@ async fn login(
         role: account.role,
         language: account.language,
     };
-    Ok(start_session(&db, user, delivery).await?)
+    Ok(start_session(&db, user, network, delivery).await?)
 }
 
 pub type StartedSession = (Option<SetCookie>, Json<LoginResponse>);
@@ -92,8 +97,10 @@ pub type StartedSession = (Option<SetCookie>, Json<LoginResponse>);
 pub async fn start_session(
     db: &SqlitePool,
     user: User,
+    network: IpNet,
     delivery: Delivery,
 ) -> anyhow::Result<StartedSession> {
+    known_networks::remember(db, user.id, network).await?;
     let token = session::create(db, user.id).await?;
     let (cookie, token) = match delivery {
         Delivery::Token => (None, Some(token)),
@@ -118,12 +125,15 @@ struct ChangePassword {
 async fn change_password(
     session: Session,
     State(db): State<SqlitePool>,
-    State(limit): State<Arc<LoginLimit>>,
-    ClientIp(client): ClientIp,
+    State(limiter): State<Arc<Limiter>>,
+    ClientNetwork(network): ClientNetwork,
     Json(request): Json<ChangePassword>,
 ) -> Result<StatusCode, ApiError> {
-    let guess = Guess::PasswordChange(session.user.id);
-    limit.count_failure(client, &guess, Instant::now())?;
+    let attempts = [
+        Attempt::PasswordFrom(network),
+        Attempt::PasswordChange(session.user.id),
+    ];
+    limiter.count(&attempts, Instant::now())?;
     let current_hash = sqlx::query_scalar!(
         "SELECT password_hash FROM users WHERE id = ?",
         session.user.id
@@ -133,7 +143,7 @@ async fn change_password(
     if !password::verify(request.current_password, current_hash).await? {
         return Err(ApiError::Forbidden);
     }
-    limit.forgive_failure(client, &guess);
+    limiter.forgive(&attempts);
     let new_hash = request.new_password.hash().await?;
     let mut tx = db.begin().await?;
     password::store(&mut *tx, session.user.id, new_hash).await?;

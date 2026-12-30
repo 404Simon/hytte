@@ -3,7 +3,7 @@ mod auth;
 mod backup;
 mod calendars;
 mod changes;
-mod client_ip;
+mod client_network;
 mod config;
 mod db;
 mod error;
@@ -36,7 +36,7 @@ use anyhow::Context;
 use tokio::net::TcpListener;
 
 use crate::app::AppState;
-use crate::auth::limit::LoginLimit;
+use crate::auth::limit::Limiter;
 use crate::changes::Live;
 use crate::config::Config;
 use crate::mail::Mailer;
@@ -81,7 +81,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         db,
         live: live.clone(),
-        login_limit: Arc::new(LoginLimit::default()),
+        limiter: Arc::new(Limiter::default()),
         mailer: config.mail.map(Mailer::new).map(Arc::new),
         trusted_proxies: Arc::new(config.trusted_proxies),
         web_client,

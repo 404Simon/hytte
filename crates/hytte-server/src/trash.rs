@@ -10,6 +10,7 @@ use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::auth::session::{self, Session};
+use crate::auth::known_networks;
 use crate::calendars::{CalendarId, Color};
 use crate::error::ApiError;
 use crate::events::{EventId, Title};
@@ -113,6 +114,7 @@ pub async fn purge_hourly(db: SqlitePool) {
             purge(&db).await,
             news::purge_read(&db).await,
             session::delete_expired(&db).await,
+            known_networks::delete_old(&db).await,
         ] {
             if let Err(error) = purged {
                 tracing::error!("delete old data: {error:#}");

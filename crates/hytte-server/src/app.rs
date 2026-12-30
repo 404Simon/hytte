@@ -18,7 +18,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::auth;
-use crate::auth::limit::LoginLimit;
+use crate::auth::limit::Limiter;
 use crate::changes::Live;
 use crate::error::ApiError;
 use crate::mail::Mailer;
@@ -35,7 +35,7 @@ use crate::{
 pub struct AppState {
     pub db: SqlitePool,
     pub live: Live,
-    pub login_limit: Arc<LoginLimit>,
+    pub limiter: Arc<Limiter>,
     pub mailer: Option<Arc<Mailer>>,
     pub trusted_proxies: Arc<Networks>,
     pub web_client: WebClient,

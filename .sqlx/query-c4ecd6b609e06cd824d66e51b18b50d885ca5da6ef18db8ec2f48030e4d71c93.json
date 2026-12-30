@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n             SELECT 1 FROM known_networks JOIN users ON users.id = user_id\n             WHERE email = ? AND network = ?\n           ) AS \"exists: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "exists: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c4ecd6b609e06cd824d66e51b18b50d885ca5da6ef18db8ec2f48030e4d71c93"
+}

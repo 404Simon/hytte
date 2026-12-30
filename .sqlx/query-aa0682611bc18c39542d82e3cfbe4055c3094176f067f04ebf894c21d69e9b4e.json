@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO known_networks (user_id, network) VALUES (?, ?)\n         ON CONFLICT DO UPDATE SET last_login_at = unixepoch()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "aa0682611bc18c39542d82e3cfbe4055c3094176f067f04ebf894c21d69e9b4e"
+}

@@ -16,6 +16,7 @@ use crate::auth::session::{AdminSession, Delivery, Session};
 use crate::auth::token::{self, Token};
 use crate::auth::{self, LoginResponse, StartedSession};
 use crate::changes::Live;
+use crate::client_network::ClientNetwork;
 use crate::error::ApiError;
 use crate::language::Language;
 use crate::mail::Mailer;
@@ -228,11 +229,12 @@ pub async fn delete_expired(db: &SqlitePool) -> sqlx::Result<()> {
 )]
 async fn accept(
     State(db): State<SqlitePool>,
+    ClientNetwork(network): ClientNetwork,
     delivery: Delivery,
     Json(request): Json<AcceptInvite>,
 ) -> Result<(StatusCode, StartedSession), ApiError> {
     let user = redeem(&db, request).await?;
-    let session = auth::start_session(&db, user, delivery).await?;
+    let session = auth::start_session(&db, user, network, delivery).await?;
     Ok((StatusCode::CREATED, session))
 }
 
