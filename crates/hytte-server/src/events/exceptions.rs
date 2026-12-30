@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -183,30 +185,34 @@ pub async fn prune(
     )
     .fetch_all(&mut *db)
     .await?;
-    for date in dates {
-        if !schedule.repeats_on(date.parse()?) {
-            sqlx::query!(
-                "DELETE FROM event_exceptions WHERE event_id = ? AND date = ?",
-                id,
-                date
-            )
-            .execute(&mut *db)
-            .await?;
-            sqlx::query!(
-                "DELETE FROM event_answers WHERE event_id = ? AND date = ?",
-                id,
-                date
-            )
-            .execute(&mut *db)
-            .await?;
-            sqlx::query!(
-                "DELETE FROM event_participants WHERE event_id = ? AND date = ?",
-                id,
-                date
-            )
-            .execute(&mut *db)
-            .await?;
-        }
+    let dates = dates
+        .iter()
+        .map(|date| date.parse())
+        .collect::<Result<BTreeSet<Date>, _>>()?;
+    let kept = schedule.repeats_on_any(dates.clone());
+    for date in dates.difference(&kept) {
+        let date = date.to_string();
+        sqlx::query!(
+            "DELETE FROM event_exceptions WHERE event_id = ? AND date = ?",
+            id,
+            date
+        )
+        .execute(&mut *db)
+        .await?;
+        sqlx::query!(
+            "DELETE FROM event_answers WHERE event_id = ? AND date = ?",
+            id,
+            date
+        )
+        .execute(&mut *db)
+        .await?;
+        sqlx::query!(
+            "DELETE FROM event_participants WHERE event_id = ? AND date = ?",
+            id,
+            date
+        )
+        .execute(&mut *db)
+        .await?;
     }
     Ok(())
 }

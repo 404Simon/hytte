@@ -3,6 +3,7 @@ use axum::extract::{Query, State};
 use hytte_core::{Date, Exception, Range, Schedule, Span, Zone};
 use serde::Serialize;
 use sqlx::{SqlitePool, types};
+use tokio::task::spawn_blocking;
 
 use super::EventId;
 use super::exceptions::{Changes, EventException};
@@ -68,12 +69,13 @@ async fn list(
     )
     .fetch_all(&db)
     .await?;
-    Ok(Json(
+    let occurrences = spawn_blocking(move || {
         events
             .into_iter()
             .flat_map(|event| event.occurrences(&range))
-            .collect(),
-    ))
+            .collect()
+    });
+    Ok(Json(occurrences.await.map_err(anyhow::Error::from)?))
 }
 
 impl Event {

@@ -2,6 +2,7 @@ use hytte_core::{Date, Range, Schedule, Span, Zone};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use sqlx::{SqlitePool, types};
+use tokio::task::spawn_blocking;
 
 use super::EventId;
 use super::answers::has_declined;
@@ -69,27 +70,25 @@ pub async fn due_reminders(
     )
     .fetch_all(db)
     .await?;
-    let mut due = Vec::new();
-    let mut db = db.acquire().await?;
-    for row in events {
-        let event = Event {
-            id: row.id,
-            calendar_id: row.calendar_id,
-            title: row.title,
-            description: Text::default(),
-            location: row.location,
-            schedule: row.schedule,
-            exceptions: row.exceptions,
-        };
-        for occurrence in event.occurrences(&range) {
-            let start = occurrence.span.starts_at(zone);
-            if !row.reminders.fall_between(start, after, until) {
-                continue;
-            }
-            let date = date_key(occurrence.date);
-            let wanted = row.is_chosen || is_for(&mut db, row.id, &date, user_id).await?;
-            if wanted && !has_declined(&mut db, row.id, &date, user_id).await? {
-                due.push(DueReminder {
+    let zone = zone.clone();
+    let candidates = spawn_blocking(move || {
+        let mut candidates = Vec::new();
+        for row in events {
+            let event = Event {
+                id: row.id,
+                calendar_id: row.calendar_id,
+                title: row.title,
+                description: Text::default(),
+                location: row.location,
+                schedule: row.schedule,
+                exceptions: row.exceptions,
+            };
+            for occurrence in event.occurrences(&range) {
+                let start = occurrence.span.starts_at(&zone);
+                if !row.reminders.fall_between(start, after, until) {
+                    continue;
+                }
+                let reminder = DueReminder {
                     event_id: row.id,
                     date: occurrence
                         .date
@@ -99,8 +98,19 @@ pub async fn due_reminders(
                     span: occurrence.span,
                     start,
                     locked: row.locked,
-                });
+                };
+                candidates.push((reminder, date_key(occurrence.date), row.is_chosen));
             }
+        }
+        candidates
+    });
+    let mut due = Vec::new();
+    let mut db = db.acquire().await?;
+    for (reminder, date, is_chosen) in candidates.await? {
+        let id = reminder.event_id;
+        let wanted = is_chosen || is_for(&mut db, id, &date, user_id).await?;
+        if wanted && !has_declined(&mut db, id, &date, user_id).await? {
+            due.push(reminder);
         }
     }
     Ok(due)
