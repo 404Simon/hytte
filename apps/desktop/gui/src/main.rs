@@ -14,6 +14,7 @@ mod event_sheet;
 mod form;
 mod google;
 mod icons;
+mod import;
 mod invite;
 mod invite_person;
 mod keys;
@@ -39,8 +40,10 @@ mod widgets;
 #[cfg(test)]
 mod tests;
 
+use std::env;
 use std::sync::Arc;
 
+use hytte_client::Import;
 use hytte_desktop_core::{Daemon, Place};
 use rune::{App, AppSpec};
 use tokio::runtime::Runtime;
@@ -62,11 +65,14 @@ fn main() -> anyhow::Result<()> {
     let runtime = Runtime::new()?;
     let place = Place::find()?;
     let daemon = runtime.block_on(Daemon::connect_or_start(&place))?;
-    app(runtime, place, daemon).run();
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let files = import::files_in(&args, &env::current_dir().unwrap_or_default());
+    let import = (!files.is_empty()).then(|| import::read(&files));
+    app(runtime, place, daemon, import).run();
     Ok(())
 }
 
-fn app(runtime: Runtime, place: Place, daemon: Arc<Daemon>) -> App<State> {
+fn app(runtime: Runtime, place: Place, daemon: Arc<Daemon>, import: Option<Import>) -> App<State> {
     let mut spec = AppSpec::without_init("Hytte", SIZE, shell::view);
     spec.min_size = Some(MIN_SIZE);
     spec.fonts = &[FIGTREE, SOFIA];
@@ -75,8 +81,9 @@ fn app(runtime: Runtime, place: Place, daemon: Arc<Daemon>) -> App<State> {
     spec.setup = Some(|state, _| state.link().follow());
     let app = App::new(spec);
     let link = Link::new(runtime, place, daemon, app.handle());
-    app.init(move || State::new(link))
+    app.init(move || State::new(link, import))
         .app_id(APP_ID)
         .on_open_url(destination::open)
+        .on_open_args(|s, launch, tx| import::launch(s, &launch, tx))
         .on_key_capture(keys::capture)
 }

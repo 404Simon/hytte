@@ -1,8 +1,8 @@
 use std::io;
 use std::process::{Command, Stdio};
 
-pub fn show_window(link: &str) -> io::Result<()> {
-    program("hytte-desktop")?.arg(link).status().map(drop)
+pub fn window() -> io::Result<Command> {
+    program("hytte-desktop")
 }
 
 pub(crate) fn program(name: &str) -> io::Result<Command> {

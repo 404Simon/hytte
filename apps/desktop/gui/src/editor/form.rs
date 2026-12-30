@@ -6,16 +6,18 @@ use rune::{El, TextEdit, col, el, row, text, text_input};
 
 use super::time_input::TimeInput;
 use super::{
-    Editor, EndKind, TITLE, add_guest, change, choose_calendar, current, end_of, save, submit,
+    Editor, EndKind, TITLE, add_guest, change, choose_calendar, current, end_of, leave, save,
+    submit,
 };
 use crate::icons::Icon;
+use crate::import::{self, Queue};
 use crate::popup::{Choice, Popup};
 use crate::shell::Scene;
 use crate::state::State;
 use crate::theme::{self, CONTROL, Palette, poster};
 use crate::widgets::{
     DIALOG_PADDING, Look, button, calendar_chip, choice, dialog, enabled, error_text, field,
-    labelled, notes, pressable, round_button, select, toggle,
+    labelled, notes, pressable, round_button, select, text_link, toggle,
 };
 
 const NARROW: f32 = 448.0;
@@ -102,13 +104,24 @@ fn form(s: &State, p: &Palette, editor: &Editor, is_wide: bool) -> El {
     } else {
         texts.editor.add
     };
+    let has_more = editor.queue.as_ref().is_some_and(Queue::has_more);
+    let cancel = if has_more {
+        texts.imports.skip
+    } else {
+        texts.common.cancel
+    };
+    let queue = editor.queue.as_ref();
+    let hints = queue.map_or_else(Vec::new, |queue| queue.notes(&s.phrases));
+    let hints = hints
+        .into_iter()
+        .map(|hint| text(hint).font(theme::BODY).color(p.soft).wrap());
     let buttons = row()
         .w_full()
         .gap(12.0)
         .child(
-            button(p, "cancel", texts.common.cancel, Look::Quiet)
+            button(p, "cancel", cancel, Look::Quiet)
                 .grow(1.0)
-                .on_press(|s: &mut State| s.dialog = None),
+                .on_press(leave),
         )
         .child(
             enabled(
@@ -121,6 +134,7 @@ fn form(s: &State, p: &Palette, editor: &Editor, is_wide: bool) -> El {
     col()
         .w_full()
         .gap(GAP)
+        .children(hints)
         .child(title(s, p, editor))
         .child(fields)
         .children(error.map(|error| error_text(p, error).key("error")))
@@ -139,7 +153,7 @@ fn title(s: &State, p: &Palette, editor: &Editor) -> El {
     let texts = &s.phrases.texts.editor;
     let lens: for<'a> fn(&'a mut State) -> Option<&'a mut TextEdit> =
         |s| Some(&mut current(s)?.title);
-    if editor.before.is_some() {
+    if editor.reader.is_none() {
         let input = field(p, &editor.title, TITLE, texts.title)
             .on_edit_opt(lens)
             .on_submit(submit);
@@ -171,6 +185,7 @@ fn title(s: &State, p: &Palette, editor: &Editor) -> El {
         .gap(4.0)
         .child(input)
         .child(text(hint).font(theme::BODY).color(p.soft))
+        .child(text_link(p, "import", s.phrases.texts.imports.open).on_press(import::choose))
 }
 
 fn calendars(s: &State, p: &Palette, editor: &Editor) -> El {

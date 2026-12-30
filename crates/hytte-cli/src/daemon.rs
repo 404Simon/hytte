@@ -1,11 +1,12 @@
 use std::fs::File;
+use std::process::ExitStatus;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
 use anyhow::Context;
 use hytte_client::{Client, own_zone};
-use hytte_desktop_core::{Place, Socket, language_of, show_window};
+use hytte_desktop_core::{Place, Socket, language_of, window};
 use hytte_texts::Phrases;
 use jiff::Timestamp;
 use notify_rust::Notification;
@@ -60,11 +61,12 @@ fn remind(client: &Client, now: Timestamp) -> anyhow::Result<()> {
 }
 
 fn show(notification: &Notification, link: &str) -> anyhow::Result<()> {
-    let mut opened = Ok(());
+    let mut opened = Ok(ExitStatus::default());
     notification.show()?.wait_for_action(|action| {
         if action == OPEN {
-            opened = show_window(link);
+            opened = window().and_then(|mut window| window.arg(link).status());
         }
     });
-    Ok(opened?)
+    opened?;
+    Ok(())
 }

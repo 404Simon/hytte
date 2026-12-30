@@ -4,8 +4,8 @@ use std::sync::Arc;
 use hytte_client::core::{Date, Range, Zone};
 use hytte_client::types::{AccountId, Member, ProjectId, ReceivedInvite, Sidebar};
 use hytte_client::{
-    self as client, Deleted, DevicePreferences, Error, LocalCopy, Occurrence, OccurrenceId, Scope,
-    Search, own_zone,
+    self as client, Deleted, DevicePreferences, Error, Import, LocalCopy, Occurrence, OccurrenceId,
+    Scope, Search, own_zone,
 };
 use hytte_desktop_core::{Daemon, language_of};
 use hytte_texts::{Phrases, Texts, start_of_week};
@@ -20,6 +20,7 @@ use crate::days::{WEEK, is_same_month, weeks_of_month};
 use crate::delete::Deletion;
 use crate::editor::Editor;
 use crate::form::Form;
+use crate::import;
 use crate::invite::Invite;
 use crate::link::Link;
 use crate::login::Login;
@@ -143,6 +144,7 @@ pub struct State {
     pub opened: Option<Occurrence>,
     pub pages: Vec<OpenPage>,
     pub dialog: Option<Dialog>,
+    pub import: Option<Import>,
     pub popup: Option<Popup>,
     pub invites_postponed: bool,
     pub pressed_at: Option<f32>,
@@ -154,7 +156,7 @@ pub struct State {
 }
 
 impl State {
-    pub fn new(link: Link) -> Self {
+    pub fn new(link: Link, import: Option<Import>) -> Self {
         let data = link.daemon().state();
         let zone = own_zone();
         let now = zone.local(Timestamp::now());
@@ -171,6 +173,7 @@ impl State {
             opened: None,
             pages: Vec::new(),
             dialog: None,
+            import,
             popup: None,
             invites_postponed: false,
             pressed_at: None,
@@ -521,6 +524,7 @@ impl State {
         let was_shown = self.toast.is_some();
         self.toast.take_if(|toast| toast.until <= clock);
         let mut changed = was_shown && self.toast.is_none();
+        changed |= import::start_waiting(self, tx);
         let today = self.today();
         if let Some(Dialog::Editor(editor)) = &mut self.dialog {
             changed |= editor.follow_typing(today, &self.phrases);
