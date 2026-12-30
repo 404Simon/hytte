@@ -12,6 +12,7 @@ services:
       HYTTE_PUBLIC_URL:
       HYTTE_SMTP_URL:
       HYTTE_MAIL_FROM:
+      HYTTE_TRUSTED_PROXIES:
     volumes:
       - ./data:/data
     networks:
