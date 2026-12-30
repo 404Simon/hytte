@@ -288,6 +288,23 @@ fn counts_events_it_cannot_read_and_keeps_the_rest() {
 }
 
 #[test]
+fn reads_five_thousand_series_and_any_number_of_single_events() {
+    let events: String = (0..5001)
+        .map(|index| {
+            let event =
+                format!("BEGIN:VEVENT\nUID:{index}\nDTSTART:20260105T090000Z\nEND:VEVENT\n");
+            let series = event
+                .replace("UID:", "UID:series")
+                .replace("END:", "RRULE:FREQ=DAILY\nEND:");
+            event + &series
+        })
+        .collect();
+    let calendar = parse(&events);
+    assert_eq!(calendar.events.len(), 10_001);
+    assert_eq!(calendar.unreadable, 1);
+}
+
+#[test]
 fn rejects_what_is_not_a_complete_calendar() {
     let zone = BERLIN.parse().unwrap();
     for text in [
