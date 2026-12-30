@@ -66,14 +66,6 @@ private fun seasonOf(month: Month) = when (month) {
     Month.DECEMBER -> Season(258f, 30f, 262f, 122f, snow = true)
 }
 
-private class Colors(palette: Palette) {
-    val sun = palette.pick(oklch(0.95f, 0.12f, 88f), oklch(0.94f, 0.045f, 88f))
-    val cabin = palette.pick(oklch(0.52f, 0.19f, 31f), oklch(0.5f, 0.16f, 33f))
-    val lamp = oklch(0.86f, 0.16f, 84f)
-    val flake = palette.pick(Color.White.copy(alpha = 0.7f), Color(0x8CEBF0FF))
-    val star = Color.White.copy(alpha = 0.6f)
-}
-
 private class Look(
     val zenith: Color,
     val horizon: Color,
@@ -142,10 +134,11 @@ private class Blend(look: Look) {
     }
 }
 
-private class Spot(val at: Offset, val size: Float)
+private class Spot(val at: Offset, val size: Float) {
+    fun isIn(shown: ClosedRange<Float>) = at.x + size >= shown.start && at.x - size <= shown.endInclusive
+}
 
-private class Tree(spot: Spot, val near: Boolean) {
-    val x = spot.at.x
+private class Tree(val spot: Spot, val near: Boolean) {
     val shape = spruce(spot)
 }
 
@@ -155,7 +148,7 @@ private object Scenery {
     val trees = List(21) { index ->
         val at = Offset(690f + index * 34 + random(0f, 22f), 199f + random(0f, 6f))
         Tree(Spot(at, random(9f, 22f)), random(0f, 1f) > 0.5f)
-    }.filter { it.x !in 950f..CABIN_END }
+    }.filter { it.spot.at.x !in 950f..CABIN_END }
     val snowflakes = spots(46, 190f, 1f, 2.8f)
     val stars = spots(34, 90f, 0.5f, 1.5f)
 
@@ -177,6 +170,18 @@ private fun spruce(spot: Spot) = Path().apply {
     close()
 }
 
+private class Scene(val palette: Palette, val narrow: Boolean, shown: ClosedRange<Float>) {
+    val sun = palette.pick(oklch(0.95f, 0.12f, 88f), oklch(0.94f, 0.045f, 88f))
+    val cabin = palette.pick(oklch(0.52f, 0.19f, 31f), oklch(0.5f, 0.16f, 33f))
+    val lamp = oklch(0.86f, 0.16f, 84f)
+    val glow = Brush.radialGradient(listOf(lamp.copy(alpha = 0.5f), lamp.copy(alpha = 0f)), GlowAt, GLOW)
+    val flake = palette.pick(Color.White.copy(alpha = 0.7f), Color(0x8CEBF0FF))
+    val star = Color.White.copy(alpha = 0.6f)
+    val trees = Scenery.trees.filter { (!narrow || it.spot.at.x > CABIN_END) && it.spot.isIn(shown) }
+    val snowflakes = Scenery.snowflakes.filter { it.isIn(shown) }
+    val stars = Scenery.stars.filter { palette.dark && it.isIn(shown) }
+}
+
 @Composable
 fun Landscape(month: Month, modifier: Modifier = Modifier, swipe: MonthSwipe? = null) {
     val palette = LocalPalette.current
@@ -185,41 +190,37 @@ fun Landscape(month: Month, modifier: Modifier = Modifier, swipe: MonthSwipe? = 
     LaunchedEffect(blend, month) { blend.show(looks.of(month)) }
     Spacer(
         modifier.clipToBounds().drawWithCache {
-            val colors = Colors(palette)
             val narrow = size.width < WideFrom.toPx()
-            val trees = Scenery.trees.filter { !narrow || it.x > CABIN_END }
             val scale = max(size.width / if (narrow) NARROW_WIDTH else WIDTH, size.height / HEIGHT)
             val end = if (narrow) NARROW_END else WIDTH
+            val scene = Scene(palette, narrow, shown = (end - size.width / scale)..end)
             onDrawBehind {
                 val look = swipe?.let(looks::of) ?: blend.look
                 withTransform({
                     translate(size.width - end * scale, size.height - HEIGHT * scale)
                     scale(scale, scale, Offset.Zero)
-                }) { scene(palette, colors, look, trees, narrow) }
+                }) { draw(scene, look) }
             }
         },
     )
 }
 
-private fun DrawScope.scene(palette: Palette, colors: Colors, look: Look, trees: List<Tree>, narrow: Boolean) {
+private fun DrawScope.draw(scene: Scene, look: Look) {
     drawRect(Brush.verticalGradient(listOf(look.zenith, look.horizon), 0f, SKY), size = Size(WIDTH, SKY))
-    if (palette.dark) Scenery.stars.forEach { drawCircle(colors.star, it.size, it.at) }
-    drawCircle(colors.sun, 30f, if (narrow) Offset(1066f, min(look.sun, 92f)) else Offset(830f, look.sun))
+    scene.stars.forEach { drawCircle(scene.star, it.size, it.at) }
+    drawCircle(scene.sun, 30f, if (scene.narrow) Offset(1066f, min(look.sun, 92f)) else Offset(830f, look.sun))
     drawPath(FarHills, look.far)
     if (look.snow > 0f) drawPath(Peaks, look.peak, look.snow)
     drawPath(MiddleHills, look.middle)
-    trees.forEach { drawPath(it.shape, if (it.near) look.nearTree else look.farTree) }
+    scene.trees.forEach { drawPath(it.shape, if (it.near) look.nearTree else look.farTree) }
     withTransform({
         translate(CabinAt.x, CabinAt.y)
         scale(CABIN_SCALE, CABIN_SCALE, Offset.Zero)
     }) {
-        if (palette.dark) {
-            val glow = listOf(colors.lamp.copy(alpha = 0.5f), colors.lamp.copy(alpha = 0f))
-            drawCircle(Brush.radialGradient(glow, GlowAt, GLOW), GLOW, GlowAt)
-        }
-        drawPath(Cabin, colors.cabin)
-        drawPath(Door, colors.lamp)
+        if (scene.palette.dark) drawCircle(scene.glow, GLOW, GlowAt)
+        drawPath(Cabin, scene.cabin)
+        drawPath(Door, scene.lamp)
     }
-    drawPath(NearHill, palette.panel)
-    if (look.snow > 0f) Scenery.snowflakes.forEach { drawCircle(colors.flake, it.size, it.at, look.snow) }
+    drawPath(NearHill, scene.palette.panel)
+    if (look.snow > 0f) scene.snowflakes.forEach { drawCircle(scene.flake, it.size, it.at, look.snow) }
 }
