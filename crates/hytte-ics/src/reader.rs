@@ -20,6 +20,8 @@ pub struct Reader<'a> {
     utc: Zone,
 }
 
+const MAX_SERIES: usize = 5000;
+
 struct Unreadable;
 
 enum Point {
@@ -40,8 +42,16 @@ impl<'a> Reader<'a> {
     pub fn read(&self) -> (Vec<Event>, usize) {
         let mut by_uid: BTreeMap<String, Vec<&ICalendarComponent>> = BTreeMap::new();
         let mut unreadable = 0;
+        let mut series = 0;
         for component in &self.file.components {
             if component.component_type == ICalendarComponentType::VEvent {
+                if component.has_property(&ICalendarProperty::Rrule) {
+                    series += 1;
+                    if series > MAX_SERIES {
+                        unreadable += 1;
+                        continue;
+                    }
+                }
                 match self.uid(component) {
                     Ok(uid) => by_uid.entry(uid).or_default().push(component),
                     Err(Unreadable) => unreadable += 1,
@@ -86,14 +96,21 @@ impl<'a> Reader<'a> {
                 .ok(),
             None => None,
         };
-        let mut single = BTreeMap::new();
+        let mut overrides = Vec::new();
         for component in occurrences {
-            let Ok((date, exception)) = self.occurrence(component, series.as_ref()) else {
-                results.push(Err(Unreadable));
-                continue;
-            };
+            match self.occurrence(component, series.as_ref()) {
+                Ok((date, exception)) => overrides.push((component, date, exception)),
+                Err(unreadable) => results.push(Err(unreadable)),
+            }
+        }
+        let dates = overrides.iter().map(|(_, date, _)| *date).collect();
+        let repeated = series
+            .as_ref()
+            .map_or_default(|series| series.schedule.repeats_on_any(dates));
+        let mut single = BTreeMap::new();
+        for (component, date, exception) in overrides {
             match (&mut series, exception) {
-                (Some(series), exception) if series.schedule.repeats_on(date) => {
+                (Some(series), exception) if repeated.contains(&date) => {
                     series.exceptions.insert(date, exception);
                 }
                 (_, Exception::Cancelled) => {
@@ -130,15 +147,16 @@ impl<'a> Reader<'a> {
                 Schedule::from_first_match(&span, repeat).map_err(|_| Unreadable)?
             }
         };
-        let mut exceptions = BTreeMap::new();
-        for entry in component.properties(&ICalendarProperty::Exdate) {
-            for value in &entry.values {
-                let date = self.date(entry, value, schedule.span().shape())?;
-                if schedule.repeats_on(date) {
-                    exceptions.insert(date, Exception::Cancelled);
-                }
-            }
-        }
+        let cancelled = component
+            .properties(&ICalendarProperty::Exdate)
+            .flat_map(|entry| entry.values.iter().map(move |value| (entry, value)))
+            .map(|(entry, value)| self.date(entry, value, schedule.span().shape()))
+            .collect::<Result<_, _>>()?;
+        let exceptions = schedule
+            .repeats_on_any(cancelled)
+            .into_iter()
+            .map(|date| (date, Exception::Cancelled))
+            .collect();
         Ok(Event {
             key: Key {
                 uid: uid.to_owned(),
