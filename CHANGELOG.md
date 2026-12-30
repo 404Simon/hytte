@@ -1,5 +1,41 @@
 # Changelog
 
+## [1.4.0](https://github.com/404Simon/hytte/compare/v1.3.0...v1.4.0) (2026-12-30)
+
+
+### Features
+
+* **android:** animate the agenda and view switch ([9d5a3a5](https://github.com/404Simon/hytte/commit/9d5a3a563ca00f00c131a95d550115123ff87f8b))
+* **android:** blend the banner between months ([014f4f2](https://github.com/404Simon/hytte/commit/014f4f28dce9832ac15306574996074c0298a0d2))
+* **android:** import events from other apps ([60df570](https://github.com/404Simon/hytte/commit/60df570ccde584fe03b53508b64e05b9c7905bdb))
+* **android:** move events with the month swipe ([4621335](https://github.com/404Simon/hytte/commit/46213350a43d7ca291721747480321d3a9976c2a))
+* **android:** open calendar files from the form ([452c065](https://github.com/404Simon/hytte/commit/452c06568669534ad16b2be8581cb7460412c5de))
+* **client:** draft events from calendar files ([7efe3ca](https://github.com/404Simon/hytte/commit/7efe3ca31249c1401b90827d06d609e05154e50d))
+* **desktop:** import calendar files ([25eaa94](https://github.com/404Simon/hytte/commit/25eaa949df8ee1a024a014f5281d5feb54cacc24))
+* **web:** import calendar files ([e24b9cd](https://github.com/404Simon/hytte/commit/e24b9cd64ab17d273b4180cd7a0cc810ed0a4761))
+
+
+### Bug Fixes
+
+* **android:** settle the pager after a resize ([d0f8fb0](https://github.com/404Simon/hytte/commit/d0f8fb0fdb17a161cf848577b22ca6b5efec8cae))
+* **docker:** make trusted proxies configurable ([3112048](https://github.com/404Simon/hytte/commit/3112048e21ca22c9012a0fe2bd77713bf5735962))
+* **ics:** read events without an ID ([f93c03d](https://github.com/404Simon/hytte/commit/f93c03d9c08934afd0ecd5fbf4a80542b5ac80c2))
+* limit the dependency update to zbus ([53cadd8](https://github.com/404Simon/hytte/commit/53cadd8c5a8813c0b001ee668a7c69c98937578e))
+* **server:** allow logins from known networks ([33a1356](https://github.com/404Simon/hytte/commit/33a1356c5d22ac47dbdc6a77e279318aec1bee02))
+* **server:** keep a failed sync to its calendar ([acda0cc](https://github.com/404Simon/hytte/commit/acda0cc829f7598275adcd73e91b936a4839031b))
+* **server:** limit invite emails per member ([b0c37b0](https://github.com/404Simon/hytte/commit/b0c37b036ffc855bd29f700fae5ff95143407a72))
+* **server:** limit requests for reset links ([7131825](https://github.com/404Simon/hytte/commit/7131825d30a669a19859c54c5b92f75aef1aced7))
+* **web:** check dragged data for files explicitly ([e8548cb](https://github.com/404Simon/hytte/commit/e8548cb52ba81001faa4768bd64c401f153d787a))
+
+
+### Performance Improvements
+
+* **android:** share the date formatters ([9e885f8](https://github.com/404Simon/hytte/commit/9e885f885ea7467d6d695875cf22eb001181c410))
+* **android:** skip banner parts off screen ([45d53d4](https://github.com/404Simon/hytte/commit/45d53d464c85714ea20da31dfdc5bb72e09802a7))
+* **core:** skip to the wanted dates of a series ([397cea3](https://github.com/404Simon/hytte/commit/397cea31928526aa574c5605756edac7a0c73b27))
+* **ics:** check excluded dates in one pass ([1d819fa](https://github.com/404Simon/hytte/commit/1d819fa256f8dd94258607dbb1ee034e44a4e10e))
+* **server:** expand events off the async threads ([93919ec](https://github.com/404Simon/hytte/commit/93919ec4889f95b3b377d3038fdf9320d8747904))
+
 ## [1.3.0](https://github.com/404Simon/hytte/compare/v1.2.0...v1.3.0) (2026-12-29)
 
 
