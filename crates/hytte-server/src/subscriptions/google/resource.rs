@@ -181,13 +181,12 @@ fn read(event: Resource, changed: &[Resource], zone: &Zone) -> Result<SourceEven
             .collect::<BTreeMap<_, _>>()
     });
     let mut extras = vec![event.extras(None)];
+    let original_day = |occurrence: &Resource| occurrence.original_day(schedule.span(), zone);
+    let dates = schedule.repeats_on_any(changed.iter().filter_map(original_day).collect());
     for occurrence in changed {
-        let Some(date) = occurrence.original_day(schedule.span(), zone) else {
+        let Some(date) = original_day(occurrence).filter(|date| dates.contains(date)) else {
             continue;
         };
-        if !schedule.repeats_on(date) {
-            continue;
-        }
         if occurrence.is_cancelled() {
             exceptions.insert(date, Exception::Cancelled);
             continue;
