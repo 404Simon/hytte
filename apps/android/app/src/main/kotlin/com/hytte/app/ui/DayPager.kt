@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalWindowInfo
 import java.time.LocalDate
 import java.time.Month
 import java.time.temporal.ChronoUnit
@@ -43,7 +44,8 @@ class MonthSwipe(private val pager: PagerState, private val paging: MonthPaging)
 fun rememberDayPager(state: CalendarState, paging: Paging): PagerState {
     val pager = rememberPagerState(remember { paging.pageOf(state.day) }) { 2 * MIDDLE }
     val page = paging.pageOf(state.day)
-    LaunchedEffect(pager, paging, page) {
+    val windowSize = LocalWindowInfo.current.containerSize
+    LaunchedEffect(pager, paging, page, windowSize) {
         val isSwipedHere = pager.isScrollInProgress && pager.targetPage == page
         if (!isSwipedHere) launch { pager.animateScrollToPage(page) }.join()
         snapshotFlow { pager.targetPage }.collect { if (it != page) state.day = state.dayOn(it, paging) }
