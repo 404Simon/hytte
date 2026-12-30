@@ -87,6 +87,37 @@ fn a_client_cannot_pose_as_others() {
 }
 
 #[test]
+fn guesses_from_elsewhere_do_not_lock_people_out_where_they_logged_in() {
+    let (server, dir) = start("127.0.0.1/32");
+    for home in ["198.51.100.1", "2001:db8:1:2::3"] {
+        assert_eq!(login(&server, home, PASSWORD).status(), StatusCode::OK);
+    }
+    drop(server);
+    let server =
+        Server::start(command_with_admin(dir.path()).env("HYTTE_TRUSTED_PROXIES", "127.0.0.1/32"));
+    for client in 1..=100 {
+        fail(&server, &format!("192.0.2.{client}"));
+    }
+
+    for (client, status) in [
+        ("198.51.100.1", StatusCode::OK),
+        ("2001:db8:1:2::4", StatusCode::OK),
+        ("198.51.100.2", StatusCode::TOO_MANY_REQUESTS),
+    ] {
+        assert_eq!(
+            login(&server, client, PASSWORD).status(),
+            status,
+            "{client}"
+        );
+    }
+    for _ in 0..5 {
+        fail(&server, "198.51.100.1");
+    }
+    let blocked = login(&server, "198.51.100.1", PASSWORD);
+    assert_eq!(blocked.status(), StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[test]
 fn blocks_an_account_that_many_clients_guess() {
     let (server, _dir) = start("127.0.0.1/32");
     let admin = server.token(EMAIL, PASSWORD);

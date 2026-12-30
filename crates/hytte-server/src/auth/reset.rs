@@ -15,6 +15,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::app::AppState;
+use crate::client_network::ClientNetwork;
 use crate::error::ApiError;
 use crate::language::Language;
 use crate::mail::Mailer;
@@ -151,11 +152,12 @@ struct ResetPassword {
 )]
 async fn reset(
     State(db): State<SqlitePool>,
+    ClientNetwork(network): ClientNetwork,
     delivery: Delivery,
     Json(request): Json<ResetPassword>,
 ) -> Result<StartedSession, ApiError> {
     let user = redeem(&db, request).await?;
-    Ok(start_session(&db, user, delivery).await?)
+    Ok(start_session(&db, user, network, delivery).await?)
 }
 
 async fn redeem(db: &SqlitePool, request: ResetPassword) -> Result<User, ApiError> {
