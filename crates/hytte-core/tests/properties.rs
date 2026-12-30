@@ -1,10 +1,12 @@
 #![expect(clippy::unwrap_used, reason = "a failing test helper should panic")]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use hytte_core::{
-    Date, Exception, Occurrence, Range, Schedule, SearchIndex, SeenOccurrence, Wanted, Zone,
+    Date, Exception, Occurrence, Range, RepeatEnd, Schedule, SearchIndex, SeenOccurrence, Wanted,
+    YEARS, Zone,
 };
+use jiff::ToSpan;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -14,6 +16,26 @@ const ZONES: [&str; 5] = [
     "Asia/Kolkata",
     "Australia/Lord_Howe",
     "Pacific/Kiritimati",
+];
+
+const PATTERNS: [&str; 17] = [
+    "DAILY",
+    "DAILY;BYDAY=MO,WE,SA",
+    "DAILY;BYMONTH=2,3;BYMONTHDAY=29,30",
+    "WEEKLY",
+    "WEEKLY;BYDAY=SU,TU,FR",
+    "WEEKLY;WKST=SU;BYDAY=SU,MO,SA",
+    "WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=-1",
+    "MONTHLY",
+    "MONTHLY;BYMONTHDAY=31",
+    "MONTHLY;BYMONTHDAY=1,-1",
+    "MONTHLY;BYDAY=2TU,-1FR",
+    "MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1,-1",
+    "YEARLY",
+    "YEARLY;BYMONTH=2;BYMONTHDAY=29",
+    "YEARLY;BYWEEKNO=1,53;BYDAY=MO,SU",
+    "YEARLY;BYYEARDAY=1,100,-1",
+    "YEARLY;BYDAY=SU;BYSETPOS=5,-2",
 ];
 
 fn date(days: i64) -> Date {
@@ -63,6 +85,45 @@ fn repeating() -> impl Strategy<Value = Schedule> {
     (span(), repeat()).prop_map(|(span, repeat)| {
         serde_json::from_value(json!({"span": span, "repeat": repeat})).unwrap()
     })
+}
+
+fn rules() -> impl Strategy<Value = String> {
+    (prop::sample::select(&PATTERNS), 1..15_u8)
+        .prop_map(|(pattern, interval)| format!("FREQ={pattern};INTERVAL={interval}"))
+}
+
+fn any_date() -> impl Strategy<Value = Date> {
+    let years = prop_oneof![
+        -9999..=9999_i16,
+        1599..=1601_i16,
+        2020..=2030_i16,
+        2399..=2401_i16
+    ];
+    (years, 1..=12_i8, 1..=31_i8).prop_filter_map("no such day", |(year, month, day)| {
+        Date::new(year, month, day).ok()
+    })
+}
+
+fn any_series() -> impl Strategy<Value = Schedule> {
+    let end = prop_oneof![
+        Just(json!({"kind": "never"})),
+        (1..=u32::MAX).prop_map(|count| json!({"kind": "count", "count": count})),
+        any_date().prop_map(|date| json!({"kind": "until", "date": date})),
+    ];
+    let pattern = prop::sample::select(&PATTERNS);
+    let interval = prop_oneof![1..5_u16, any::<u16>()];
+    let time = prop::sample::select(&["00:00:00", "23:59:59"]);
+    (any_date(), time, zone(), pattern, interval, end).prop_filter_map(
+        "not a series",
+        |(day, time, zone, pattern, interval, end)| {
+            let moment = json!({"local": format!("{day}T{time}"), "zone": zone});
+            let span = json!({"kind": "timed", "start": moment, "end": moment});
+            let rule = format!("FREQ={pattern};INTERVAL={interval}");
+            let repeat = json!({"rule": rule, "end": end});
+            let span = serde_json::from_value(span).ok()?;
+            Schedule::from_first_match(&span, serde_json::from_value(repeat).unwrap()).ok()
+        },
+    )
 }
 
 fn dates_in(schedule: &Schedule, from: Date, days: i64, zone: &str) -> Vec<Date> {
@@ -248,6 +309,48 @@ proptest! {
             .map(|days| start + jiff::Span::new().days(days))
             .collect();
         prop_assert_eq!(dates_in(&schedule, start, 100, "Europe/Berlin"), expected);
+    }
+
+    #[test]
+    fn years_later_the_dates_are_the_same_as_counted_from_the_start(
+        first in days(), rule in rules(), from in 1500..9_000_i64,
+    ) {
+        let start = json!({"kind": "allDay", "start": first, "end": first.tomorrow().unwrap()});
+        let span = serde_json::from_value(start).unwrap();
+        let with_end = |end: Value| {
+            let repeat = json!({"rule": rule, "end": end});
+            Schedule::from_first_match(&span, serde_json::from_value(repeat).unwrap())
+        };
+        let never = with_end(json!({"kind": "never"}));
+        prop_assume!(never.is_ok());
+        let counted = with_end(json!({"kind": "count", "count": 40_000})).unwrap();
+        let expected = dates_in(&counted, date(from), 366, "UTC");
+        let never = never.unwrap();
+        prop_assert_eq!(&dates_in(&never, date(from), 366, "UTC"), &expected);
+
+        let wanted: BTreeSet<_> = (from..from + 366).map(date).collect();
+        prop_assert_eq!(&never.repeats_on_any(wanted.clone()), &expected.iter().copied().collect());
+        prop_assert_eq!(never.repeats_on_any(wanted.clone()), counted.repeats_on_any(wanted));
+    }
+
+    #[test]
+    fn any_series_stays_in_the_supported_years(series in any_series(), day in any_date()) {
+        let first_day = series.span().first_day();
+        for day in [day, first_day] {
+            let repeats = series.repeats_on(day);
+            prop_assert!(!repeats || YEARS.contains(&day.year()));
+            let occurrence = series.occurrence_on(day, &BTreeMap::new());
+            prop_assert_eq!(occurrence.is_some(), repeats);
+            prop_assert_eq!(series.split(day).is_some(), repeats && day > first_day);
+            if let Ok(range) = Range::new(day, day.saturating_add(366.days()), "UTC".parse().unwrap()) {
+                let shown = series.occurrences(&range, &BTreeMap::new());
+                let dates: BTreeSet<_> = shown.iter().map(|occurrence| occurrence.date).collect();
+                prop_assert_eq!(series.repeats_on_any(dates.clone()), dates);
+            }
+        }
+        if let Some(RepeatEnd::Until { date }) = series.repeat().map(|repeat| repeat.end) {
+            prop_assert!(YEARS.contains(&date.year()));
+        }
     }
 
     #[test]
