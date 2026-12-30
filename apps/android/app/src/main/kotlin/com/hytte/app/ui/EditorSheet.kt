@@ -1,5 +1,7 @@
 package com.hytte.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,11 +20,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.X
+import com.hytte.app.CalendarFileTypes
 import com.hytte.app.R
 import com.hytte.app.client.Audience
 import com.hytte.app.client.Draft
@@ -47,7 +52,9 @@ import com.hytte.app.client.Rule
 import com.hytte.app.client.Scope
 import com.hytte.app.client.ruleText
 import com.hytte.app.client.usualRules
+import com.hytte.app.importFiles
 import java.net.HttpURLConnection.HTTP_CONFLICT
+import kotlinx.coroutines.launch
 
 private const val HTTP_UNPROCESSABLE = 422
 
@@ -121,8 +128,12 @@ fun EditorSheet(
             },
         ) {
             notes.forEach { Soft(it) }
-            if (editor.readsTitle) SentenceField(editor, focus)
-            else Field(editor.title, stringResource(R.string.editor_title), Modifier.focusRequester(focus))
+            if (editor.readsTitle) {
+                SentenceField(editor, focus)
+                ImportButton(close)
+            } else {
+                Field(editor.title, stringResource(R.string.editor_title), Modifier.focusRequester(focus))
+            }
             Calendars(editor)
             Times(editor)
             Repeats(editor)
@@ -180,6 +191,21 @@ private fun SentenceField(editor: Editor, focus: FocusRequester) = Column(
         },
     )
     Text(hint, color = palette.soft, style = Small)
+}
+
+@Composable
+private fun ImportButton(close: () -> Unit) {
+    val context = LocalContext.current
+    val links = LocalLinks.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
+        if (files.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            links.imported = context.importFiles(files)
+            close()
+        }
+    }
+    SmallButton(stringResource(R.string.imports_open)) { picker.launch(CalendarFileTypes) }
 }
 
 @Composable

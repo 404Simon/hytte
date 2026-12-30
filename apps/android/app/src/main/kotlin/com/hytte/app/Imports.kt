@@ -16,7 +16,9 @@ import kotlinx.coroutines.withContext
 
 private val FileSchemes = setOf(ContentResolver.SCHEME_CONTENT, ContentResolver.SCHEME_FILE)
 
-suspend fun Context.importFrom(intent: Intent): Import? = withContext(Dispatchers.IO) {
+val CalendarFileTypes = arrayOf("text/calendar", "application/ics", "text/x-vcalendar", "application/octet-stream")
+
+suspend fun Context.importFrom(intent: Intent): Import? =
     when (intent.action) {
         Intent.ACTION_INSERT, Intent.ACTION_EDIT -> Import.fromRequest(requestIn(intent), LocalDateTime.now())
         Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme in FileSchemes }?.let { importFiles(listOf(it)) }
@@ -28,9 +30,10 @@ suspend fun Context.importFrom(intent: Intent): Import? = withContext(Dispatcher
             )
         else -> null
     }
-}
 
-private fun Context.importFiles(files: List<Uri>) = Import.fromFiles(files.map { read(it).orEmpty() })
+suspend fun Context.importFiles(files: List<Uri>) = withContext(Dispatchers.IO) {
+    Import.fromFiles(files.map { read(it).orEmpty() })
+}
 
 private fun Context.read(file: Uri): String? = try {
     contentResolver.openInputStream(file)?.use { it.reader().readText() }
