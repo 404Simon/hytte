@@ -1,8 +1,10 @@
 mod add;
 mod daemon;
+mod import;
 mod list;
 mod login;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
@@ -25,6 +27,11 @@ struct Cli {
 enum Command {
     /// Keep the calendars up to date and show reminders
     Daemon,
+    /// Open the events of calendar files (.ics) in the window to add them
+    Import {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+    },
     #[command(flatten)]
     Ask(Ask),
 }
@@ -76,6 +83,7 @@ async fn main() -> anyhow::Result<()> {
     let place = Place::find()?;
     match command {
         Command::Daemon => daemon::run(&place).await,
+        Command::Import { files } => import::open(&files),
         Command::Ask(ask) => answer(ask, &Daemon::connect_or_start(&place).await?).await,
     }
 }

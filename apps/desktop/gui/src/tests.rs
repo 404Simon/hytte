@@ -8,7 +8,7 @@ use hytte_client::types::{Email, LoginRequest};
 use hytte_client::{Client, Headers, own_zone};
 use hytte_desktop_core::Socket;
 use jiff::{Timestamp, ToSpan};
-use rune::{A11yAuditOptions, A11yAuditRule, ElementInfo, Env, Key, KeyEvent, Mods};
+use rune::{A11yAuditOptions, A11yAuditRule, ElementInfo, Env, Key, KeyEvent, LaunchArgs, Mods};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -50,7 +50,7 @@ impl Bench {
             tokio::spawn(socket.serve(client));
             Daemon::connect_or_start(&place).await.expect("daemon")
         });
-        let mut rt = app(runtime, place, daemon).headless_runtime(size, Env::default());
+        let mut rt = app(runtime, place, daemon, None).headless_runtime(size, Env::default());
         rt.frame(0.0);
         rt.state.link().follow();
         Self {
@@ -210,6 +210,13 @@ impl Bench {
 
     fn follow(&mut self, link: &str) {
         self.rt.update(|s, tx| destination::open(s, link, tx));
+        self.settle();
+    }
+
+    fn drop_file(&mut self, file: &std::path::Path) {
+        let middle = (SIZE.0 / 2.0, SIZE.1 / 2.0);
+        self.rt.drop_files(vec![file.to_owned()], Some(middle));
+        self.settle();
         self.settle();
     }
 
@@ -1039,4 +1046,94 @@ fn a_link_opens_its_event() {
     bench.follow(&link);
     assert!(bench.is_open("close-event"));
     assert!(bench.shows("Sound check at five"));
+}
+
+fn calendar_file(folder: &TempDir, name: &str, events: &[&str]) -> std::path::PathBuf {
+    let events = events
+        .iter()
+        .map(|event| format!("BEGIN:VEVENT\r\n{event}\r\nDURATION:PT1H\r\nEND:VEVENT\r\n"));
+    let events: String = events.collect();
+    let file = folder.path().join(name);
+    let content = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{events}END:VCALENDAR\r\n");
+    std::fs::write(&file, content).expect("calendar file");
+    file
+}
+
+const DENTIST: &str = "UID:dentist\r\nSUMMARY:Dentist fri 15:00\r\nDTSTART:20270112T083000";
+const CHECKUP: &str = "UID:checkup\r\nSUMMARY:Checkup\r\nDTSTART:20270113T100000";
+const HAIRCUT: &str = "UID:haircut\r\nSUMMARY:Haircut\r\nDTSTART:20270114T100000";
+
+#[test]
+fn dropped_events_are_added_one_by_one() {
+    let mut bench = Bench::new(SIZE, true);
+    let folder = tempfile::tempdir().expect("folder");
+    let file = calendar_file(&folder, "events.ics", &[HAIRCUT, DENTIST, CHECKUP]);
+    bench.drop_file(&file);
+    assert!(bench.shows("Event 1 of 3"));
+    bench.assert_accessible(SIZE, "import");
+    bench.click("save");
+    bench.wait_until("adding the first", |bench| bench.shows("Event 2 of 3"));
+    let (request, event) = bench.server.written().pop().expect("a request");
+    assert_eq!(request, "POST /events");
+    assert_eq!(event["title"], "Dentist fri 15:00");
+    let start = &event["schedule"]["span"]["start"]["local"];
+    assert_eq!(start, "2027-01-12T08:30:00");
+
+    bench.click("cancel");
+    assert!(bench.shows("Event 3 of 3"));
+    bench.click("save");
+    bench.wait_until("adding the last", |bench| bench.rt.state.dialog.is_none());
+    let (_, event) = bench.server.written().pop().expect("a request");
+    assert_eq!(event["title"], "Haircut");
+}
+
+#[test]
+fn escape_ends_an_import() {
+    let mut bench = Bench::new(SIZE, true);
+    let folder = tempfile::tempdir().expect("folder");
+    let file = calendar_file(&folder, "events.ics", &[DENTIST, CHECKUP]);
+    bench.drop_file(&file);
+    assert!(bench.shows("Event 1 of 2"));
+    bench.press(Key::Escape);
+    assert!(bench.rt.state.dialog.is_none());
+}
+
+#[test]
+fn files_from_the_command_line_wait_for_the_open_dialog() {
+    let mut bench = Bench::new(SIZE, true);
+    let folder = tempfile::tempdir().expect("folder");
+    calendar_file(&folder, "one.ics", &[CHECKUP]);
+    bench.write("n");
+    bench.write("Coffee");
+    let launch = LaunchArgs::new(vec!["one.ics".into()], Some(folder.path().to_owned()));
+    bench.rt.update(|s, tx| import::launch(s, &launch, tx));
+    bench.settle();
+    assert!(bench.is_open("import"));
+    bench.press(Key::Escape);
+    bench.settle();
+    assert!(bench.is_open("save") && !bench.is_open("import"));
+}
+
+#[test]
+fn a_file_without_events_is_explained() {
+    let mut bench = Bench::new(SIZE, true);
+    let folder = tempfile::tempdir().expect("folder");
+    bench.drop_file(&calendar_file(&folder, "empty.ics", &[]));
+    assert!(bench.shows("There is no event in here that Hytte can read."));
+}
+
+#[test]
+fn file_managers_pass_paths_or_links() {
+    let folder = std::env::temp_dir();
+    let [absolute, linked] = ["two.ics", "my three.ics"].map(|name| folder.join(name));
+    let link = url::Url::from_file_path(&linked).expect("link");
+    assert!(link.as_str().ends_with("my%20three.ics"));
+    let args = [
+        "one.ics".into(),
+        absolute.clone().into(),
+        link.as_str().into(),
+        "hytte://event/1".into(),
+    ];
+    let files = import::files_in(&args, &folder);
+    assert_eq!(files, [folder.join("one.ics"), absolute, linked]);
 }

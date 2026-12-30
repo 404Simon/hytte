@@ -13,6 +13,7 @@ use jiff::civil::DateTime;
 use rune::{TextEdit, Tx};
 
 use crate::action::{Action, Area};
+use crate::import::Queue;
 use crate::state::{Dialog, State, Undo};
 use time_input::TimeInput;
 
@@ -28,6 +29,7 @@ pub struct Editor {
     initial: Draft,
     draft: Draft,
     reader: Option<SentenceReader>,
+    queue: Option<Queue>,
     when: Option<When>,
     title: TextEdit,
     location: TextEdit,
@@ -53,6 +55,7 @@ impl Editor {
             before,
             initial: draft.clone(),
             reader: None,
+            queue: None,
             when: None,
             title: TextEdit::new(draft.title.as_str()),
             location: TextEdit::new(draft.location.as_str()),
@@ -200,6 +203,22 @@ pub fn start_changing(s: &mut State, tx: &mut Tx) {
     }
 }
 
+pub fn open_next(s: &mut State, mut queue: Queue, tx: &mut Tx) {
+    if let Some(draft) = queue.next() {
+        let mut editor = Editor::new(None, draft, &s.phrases);
+        editor.queue = Some(queue);
+        open(s, editor, tx);
+    }
+}
+
+fn leave(s: &mut State, tx: &mut Tx) {
+    let queue = current(s).and_then(|editor| editor.queue.take());
+    s.dialog = None;
+    if let Some(queue) = queue {
+        open_next(s, queue, tx);
+    }
+}
+
 fn open(s: &mut State, editor: Editor, tx: &mut Tx) {
     let project = editor.project(s);
     s.dialog = Some(Dialog::Editor(Box::new(editor)));
@@ -308,6 +327,7 @@ fn save(s: &mut State, scope: Scope) {
         );
     } else {
         let (day, calendar) = (draft.start.date(), draft.calendar);
+        let queue = current(s).and_then(|editor| editor.queue.clone());
         s.perform(
             Area::Dialog,
             &messages,
@@ -318,6 +338,9 @@ fn save(s: &mut State, scope: Scope) {
                 let text = fill(s.phrases.texts.editor.created, &[("calendar", &name)]);
                 let undo = Undo::Create(OccurrenceId { event, date: day });
                 s.toast_with_undo(text, undo, tx);
+                if let Some(queue) = queue {
+                    open_next(s, queue, tx);
+                }
             },
         );
     }

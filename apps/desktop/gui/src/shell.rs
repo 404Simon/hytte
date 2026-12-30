@@ -5,8 +5,9 @@ use crate::state::{Dialog, State};
 use crate::theme::{self, PANEL_RADIUS, Palette};
 use crate::widgets::pressable;
 use crate::{
-    calendar, calendar_dialog, confirm, delete, editor, event_sheet, google, invite, invite_person,
-    login, new_project, pages, popup, reminders, search, shared_link, sidebar, subscriptions,
+    calendar, calendar_dialog, confirm, delete, editor, event_sheet, google, import, invite,
+    invite_person, login, new_project, pages, popup, reminders, search, shared_link, sidebar,
+    subscriptions,
 };
 
 const GAP: f32 = 8.0;
@@ -39,7 +40,8 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         palette: p,
         docked: width >= DOCK_FROM,
     };
-    root.child(signed_in(&scene, width, height))
+    import::accept_drops(root)
+        .child(signed_in(&scene, width, height))
         .children(covering_sheet(&scene, height))
         .children(dialog(&scene, width, height).or_else(|| pages::invite_prompt(&scene, height)))
         .children(s.popup.as_ref().map(|popup| popup::view(s, &p, popup)))
