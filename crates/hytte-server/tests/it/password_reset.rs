@@ -76,22 +76,62 @@ fn unknown_addresses_look_the_same_but_get_no_email() {
 }
 
 #[test]
-fn repeated_requests_send_one_email() {
+fn an_account_has_up_to_three_emailed_links() {
     let dir = tempfile::tempdir().unwrap();
     let inbox = Inbox::open();
     let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
     let admin = server.token(EMAIL, PASSWORD);
     server.add_member(&admin, "bob@example.org", "battery staple");
 
-    forgot(&server, EMAIL);
-    let mail = inbox.next();
+    let mails: Vec<_> = (0..3)
+        .map(|_| {
+            forgot(&server, EMAIL);
+            inbox.next()
+        })
+        .collect();
     forgot(&server, EMAIL);
     forgot(&server, "bob@example.org");
 
     assert_eq!(inbox.next().to, "bob@example.org");
     assert!(inbox.is_empty());
-    let response = reset(&server, mail.token("reset-password"));
-    assert_eq!(response.status(), StatusCode::OK);
+    let [first, _, last] = mails.try_into().ok().unwrap();
+    let used = reset(&server, first.token("reset-password"));
+    assert_eq!(used.status(), StatusCode::OK);
+    let refused = reset(&server, last.token("reset-password"));
+    assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn a_client_asks_for_five_links_an_hour() {
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = Inbox::open();
+    let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
+    for _ in 0..5 {
+        assert_eq!(forgot(&server, "eve@example.org"), StatusCode::ACCEPTED);
+    }
+
+    assert_eq!(forgot(&server, EMAIL), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(server.login(EMAIL, PASSWORD).status(), StatusCode::OK);
+}
+
+#[test]
+fn a_new_link_from_an_admin_replaces_the_one_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = Inbox::open();
+    let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
+    let admin = server.token(EMAIL, PASSWORD);
+    let bob = server.add_member(&admin, "bob@example.org", "battery staple");
+    forgot(&server, "bob@example.org");
+    let emailed = inbox.next();
+    let [replaced, _] = [(); 2].map(|()| {
+        let created = create_reset(&server, &admin, bob["id"].as_str().unwrap());
+        created.json::<Value>().unwrap()
+    });
+
+    let refused = reset(&server, replaced["token"].as_str().unwrap());
+    assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+    let accepted = reset(&server, emailed.token("reset-password"));
+    assert_eq!(accepted.status(), StatusCode::OK);
 }
 
 #[test]

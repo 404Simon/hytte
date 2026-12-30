@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM password_resets WHERE expires_at <= unixepoch()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "15ed382dc296ab928262bcd93d4287a7b3f276ace0977fe4803e3fb38fdfe561"
+}
