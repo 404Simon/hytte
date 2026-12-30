@@ -1,5 +1,12 @@
 package com.hytte.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -26,15 +34,32 @@ import com.hytte.app.client.OccurrenceId
 import java.time.LocalDate
 
 private const val DAYS = 90
+private const val SLIDE_MILLIS = 140
+
+private class Listing(val from: LocalDate, val days: List<DayTiles>)
 
 @Composable
 fun Agenda(day: LocalDate, bottom: Dp, open: (OccurrenceId) -> Unit) {
     val copy = LocalCopy.current
-    val days by produceState<List<DayTiles>?>(null, copy, day) { value = groupByDay(copy.tiles(day, DAYS), day) }
-    val shown = days ?: return
-    if (shown.isEmpty()) return Nothing(Modifier.padding(horizontal = 20.dp))
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, bottom)) {
-        items(shown, { it.day.toEpochDay() }) { AgendaDay(it, open) }
+    val listing by produceState<Listing?>(null, copy, day) {
+        value = Listing(day, groupByDay(copy.tiles(day, DAYS), day))
+    }
+    val slide = with(LocalDensity.current) { 32.dp.roundToPx() }
+    AnimatedContent(
+        listing ?: return,
+        Modifier.fillMaxSize(),
+        transitionSpec = {
+            val side = if (targetState.from > initialState.from) slide else -slide
+            val enter = slideInHorizontally(tween(SLIDE_MILLIS)) { side } + fadeIn(tween(SLIDE_MILLIS), 0.3f)
+            enter togetherWith fadeOut(snap()) using null
+        },
+        contentKey = { it.from },
+        label = "agenda",
+    ) { shown ->
+        if (shown.days.isEmpty()) return@AnimatedContent Nothing(Modifier.padding(horizontal = 20.dp))
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, bottom)) {
+            items(shown.days, { it.day.toEpochDay() }) { AgendaDay(it, open) }
+        }
     }
 }
 
