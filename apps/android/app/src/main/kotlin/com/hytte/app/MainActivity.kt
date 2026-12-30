@@ -25,12 +25,14 @@ import com.hytte.app.client.destinationOf
 import com.hytte.app.ui.HytteTheme
 import com.hytte.app.ui.Links
 import com.hytte.app.ui.LocalCopy
+import com.hytte.app.ui.LocalDayFormat
 import com.hytte.app.ui.LocalHytte
 import com.hytte.app.ui.LocalLinks
 import com.hytte.app.ui.LocalNow
 import com.hytte.app.ui.LoginScreen
 import com.hytte.app.ui.Shell
 import com.hytte.app.ui.isDark
+import com.hytte.app.ui.rememberDayFormat
 import com.hytte.app.ui.rememberNow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,6 +91,7 @@ class MainActivity : AppCompatActivity() {
         HytteTheme(dark) {
             CompositionLocalProvider(
                 LocalNow provides now,
+                LocalDayFormat provides rememberDayFormat(),
                 LocalHytte provides opened.hytte,
                 LocalCopy provides copy,
                 LocalLinks provides links,

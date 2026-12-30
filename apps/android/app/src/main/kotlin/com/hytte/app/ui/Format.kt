@@ -3,6 +3,7 @@ package com.hytte.app.ui
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAccessor
@@ -28,8 +29,10 @@ class DayFormat(locale: Locale) {
     fun date(day: TemporalAccessor): String = date.format(day)
 }
 
+val LocalDayFormat = staticCompositionLocalOf<DayFormat> { error("No day format") }
+
 @Composable
-fun dayFormat(): DayFormat {
+fun rememberDayFormat(): DayFormat {
     val locale = LocalConfiguration.current.locales[0]
     return remember(locale) { DayFormat(locale) }
 }

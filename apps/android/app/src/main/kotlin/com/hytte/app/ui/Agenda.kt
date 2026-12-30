@@ -65,7 +65,7 @@ fun Agenda(day: LocalDate, bottom: Dp, open: (OccurrenceId) -> Unit) {
 
 @Composable
 private fun AgendaDay(day: DayTiles, open: (OccurrenceId) -> Unit) = Row(Modifier.padding(vertical = 12.dp)) {
-    val format = dayFormat()
+    val format = LocalDayFormat.current
     val palette = LocalPalette.current
     val isToday = day.day == LocalNow.current.toLocalDate()
     val ink = if (isToday) palette.accentText else palette.ink

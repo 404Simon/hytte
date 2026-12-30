@@ -86,7 +86,7 @@ fun MonthView(state: CalendarState, wide: Boolean, bottom: Dp) {
 fun WeekdayRow(today: LocalDate, showsToday: Boolean) = Row(
     Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 4.dp),
 ) {
-    val format = dayFormat()
+    val format = LocalDayFormat.current
     val palette = LocalPalette.current
     daysFrom(startOfWeek(today), WEEK).forEach { day ->
         Text(
@@ -142,7 +142,7 @@ private fun DayCell(
 ) {
     val palette = LocalPalette.current
     val isToday = day == LocalNow.current.toLocalDate()
-    val label = dayFormat().longDay(day)
+    val label = LocalDayFormat.current.longDay(day)
     val ink = when {
         isToday -> palette.onAccent
         isInMonth -> palette.ink
@@ -198,7 +198,7 @@ private fun DaySection(day: DayTiles, modifier: Modifier, open: (OccurrenceId) -
     val name = when (day.day) {
         LocalNow.current.toLocalDate() -> stringResource(R.string.calendar_today)
         LocalNow.current.toLocalDate().plusDays(1) -> stringResource(R.string.calendar_tomorrow)
-        else -> dayFormat().weekday(day.day)
+        else -> LocalDayFormat.current.weekday(day.day)
     }
     Text(
         buildAnnotatedString {
