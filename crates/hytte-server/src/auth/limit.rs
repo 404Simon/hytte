@@ -15,6 +15,7 @@ pub enum Attempt {
     LoginTo(Email),
     PasswordChange(UserId),
     ResetFrom(IpNet),
+    InviteEmail(UserId),
 }
 
 struct Allowance {
@@ -76,6 +77,7 @@ impl Attempt {
             Self::PasswordFrom(_) => (5, Duration::from_mins(1)),
             Self::LoginTo(_) | Self::PasswordChange(_) => (100, Duration::from_mins(15)),
             Self::ResetFrom(_) => (5, Duration::from_hours(1)),
+            Self::InviteEmail(_) => (20, Duration::from_hours(24)),
         };
         Allowance { attempts, period }
     }

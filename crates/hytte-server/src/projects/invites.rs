@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Instant;
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -13,6 +14,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::app::AppState;
+use crate::auth::limit::{Attempt, Limiter};
 use crate::auth::session::Session;
 use crate::auth::token::Token;
 use crate::changes::Live;
@@ -102,6 +104,7 @@ async fn create(
     State(db): State<SqlitePool>,
     State(live): State<Live>,
     State(mailer): State<Option<Arc<Mailer>>>,
+    State(limiter): State<Arc<Limiter>>,
     Path(project_id): Path<ProjectId>,
     Json(CreateProjectInvite { email, role }): Json<CreateProjectInvite>,
 ) -> Result<(StatusCode, Json<CreatedProjectInvite>), ApiError> {
@@ -125,8 +128,13 @@ async fn create(
         None => Some(Token::generate().map_err(anyhow::Error::from)?),
     };
     let secret = token.as_ref().map(|token| token.secret.clone());
-    let shares_link = mailer.is_none() || matches!(session.user.role, Role::Admin);
+    let is_admin = matches!(session.user.role, Role::Admin);
+    let shares_link = mailer.is_none() || is_admin;
     if let Some(mailer) = mailer {
+        let attempt = [Attempt::InviteEmail(session.user.id)];
+        if !is_admin {
+            limiter.count(&attempt, Instant::now())?;
+        }
         mailer
             .send_project_invite(
                 &email,
@@ -136,6 +144,7 @@ async fn create(
                 recipient.map_or(session.user.language, |recipient| recipient.language),
             )
             .await
+            .inspect_err(|_| limiter.forgive(&attempt))
             .map_err(ApiError::MailFailed)?;
     }
 
