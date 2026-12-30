@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
-use anyhow::Context;
-use futures_util::{StreamExt, stream};
+use anyhow::{Context, anyhow};
+use futures_util::{FutureExt, StreamExt, stream};
 use hytte_core::{Date, Zone};
 use reqwest::{Method, StatusCode};
 use serde_json::{Map, Value};
@@ -82,7 +83,11 @@ async fn sync_all(
         .filter(|calendar| load_all || calendar.has_unsent);
     stream::iter(due)
         .for_each_concurrent(AT_ONCE, async |calendar| {
-            if let Err(error) = calendar.sync(db, live, google).await {
+            let synced = AssertUnwindSafe(calendar.sync(db, live, google))
+                .catch_unwind()
+                .await
+                .unwrap_or_else(|_| Err(anyhow!("the sync panicked").into()));
+            if let Err(error) = synced {
                 tracing::warn!(
                     "sync the Google calendar {:?}: {error:#}",
                     calendar.subscription_id
