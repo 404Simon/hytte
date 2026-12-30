@@ -1,5 +1,7 @@
 package com.hytte.app.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,11 +35,13 @@ import com.composables.icons.lucide.Search
 import com.hytte.app.R
 import java.time.temporal.IsoFields
 
+private const val TITLE_FADE_MILLIS = 200
+
 @Composable
 fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int, open: (Place) -> Unit) {
     val today = LocalNow.current.toLocalDate()
     Box(Modifier.fillMaxWidth()) {
-        Landscape(state.day.month, Modifier.matchParentSize())
+        Landscape(state.day.month, Modifier.matchParentSize(), state.monthSwipe)
         Box((if (wide) Modifier else Modifier.statusBarsPadding()).fillMaxWidth().height(if (wide) 168.dp else 148.dp)) {
             val fill = LocalPalette.current.panel.copy(alpha = 0.8f)
             Row(Modifier.padding(16.dp, if (wide) 14.dp else 6.dp), Arrangement.spacedBy(8.dp)) {
@@ -77,15 +81,18 @@ private fun Title(state: CalendarState, wide: Boolean, modifier: Modifier) {
         month to if (year == LocalNow.current.year) "" else "$year"
     }
     val detailStyle = SpanStyle(LocalPalette.current.ink.copy(alpha = 0.6f))
-    Text(
-        buildAnnotatedString {
-            append("$title ")
-            withStyle(detailStyle) { append(detail) }
-        },
-        modifier.semantics { heading() },
-        style = poster(if (wide) 72.sp else 60.sp),
-        maxLines = 1,
-    )
+    val text = buildAnnotatedString {
+        append("$title ")
+        withStyle(detailStyle) { append(detail) }
+    }
+    Crossfade(text, modifier, tween(TITLE_FADE_MILLIS), label = "title") { shown ->
+        Text(
+            shown,
+            Modifier.semantics { heading() },
+            style = poster(if (wide) 72.sp else 60.sp),
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable
