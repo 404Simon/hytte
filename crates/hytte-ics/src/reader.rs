@@ -38,19 +38,19 @@ impl<'a> Reader<'a> {
     }
 
     pub fn read(&self) -> (Vec<Event>, usize) {
-        let mut by_uid: BTreeMap<&str, Vec<&ICalendarComponent>> = BTreeMap::new();
+        let mut by_uid: BTreeMap<String, Vec<&ICalendarComponent>> = BTreeMap::new();
         let mut unreadable = 0;
         for component in &self.file.components {
             if component.component_type == ICalendarComponentType::VEvent {
-                match component.uid() {
-                    Some(uid) => by_uid.entry(uid).or_default().push(component),
-                    None => unreadable += 1,
+                match self.uid(component) {
+                    Ok(uid) => by_uid.entry(uid).or_default().push(component),
+                    Err(Unreadable) => unreadable += 1,
                 }
             }
         }
         let mut events = Vec::new();
         for (uid, components) in by_uid {
-            for event in self.events(uid, components) {
+            for event in self.events(&uid, components) {
                 match event {
                     Ok(event) => events.push(event),
                     Err(Unreadable) => unreadable += 1,
@@ -58,6 +58,14 @@ impl<'a> Reader<'a> {
             }
         }
         (events, unreadable)
+    }
+
+    fn uid(&self, component: &ICalendarComponent) -> Result<String, Unreadable> {
+        if let Some(uid) = component.uid() {
+            return Ok(uid.to_owned());
+        }
+        let start = self.span(component)?.starts_at(self.floating);
+        Ok(format!("{start} {}", details(component).title))
     }
 
     fn events(
