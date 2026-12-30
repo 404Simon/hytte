@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 
 import { api } from "../api/client";
+import type { CalendarId } from "../api/schema";
 import { type Occurrence, takesEvents } from "../calendar/occurrences";
 import { useCalendar } from "../calendar/use-calendar";
 import { listedProjects, type Project, useCopy } from "../copy/copy";
@@ -12,12 +13,13 @@ import type { Day } from "../time/days";
 import { dayOf, type Moment } from "../time/moments";
 import { Dialog } from "../ui/dialog";
 import { toast } from "../ui/toast";
-import { type Draft, draftOf, newDraft, nextHour } from "./draft";
+import type { Import } from "../wasm/hytte_wasm";
+import { type Draft, draftOf, importedDraft, newDraft, nextHour } from "./draft";
 import { EventForm } from "./event-form";
 import { NoCalendar } from "./no-calendar";
 import { changeEvent, createEvent } from "./save";
 import type { Scope } from "./scope";
-import { stopEditing, useEditor } from "./use-editor";
+import { startImporting, stopEditing, useEditor } from "./use-editor";
 
 export function Editor() {
   const { task } = useEditor();
@@ -28,12 +30,12 @@ export function Editor() {
       open
       wide
       onClose={stopEditing}
-      title={task.kind === "create" ? editor.create : editor.change}
+      title={task.kind === "change" ? editor.change : editor.create}
     >
-      {task.kind === "create" ? (
-        <CreateEvent day={task.day} start={task.start} />
-      ) : (
-        <ChangeEvent occurrence={task.occurrence} />
+      {task.kind === "create" && <CreateEvent day={task.day} start={task.start} />}
+      {task.kind === "change" && <ChangeEvent occurrence={task.occurrence} />}
+      {task.kind === "import" && (
+        <ImportEvent key={task.index} imported={task.imported} index={task.index} />
       )}
     </Dialog>
   );
@@ -47,9 +49,49 @@ function useEditableProjects(): Project[] {
 }
 
 function CreateEvent({ day, start }: { day: Day; start: Moment | undefined }) {
+  const now = useNow();
+  return (
+    <NewEvent
+      draftIn={(calendar) => newDraft(start ?? nextHour(day, now), start === undefined, calendar)}
+      onDone={stopEditing}
+    />
+  );
+}
+
+function ImportEvent({ imported, index }: { imported: Import; index: number }) {
+  const { imports } = useTexts();
+  const { events, isComplete } = imported;
+  const event = events[index];
+  if (event === undefined) return null;
+  const skip = index + 1 < events.length ? () => startImporting(imported, index + 1) : undefined;
+  return (
+    <>
+      {events.length > 1 && (
+        <p className="mb-5 text-soft">
+          {fill(imports.position, { position: String(index + 1), count: String(events.length) })}
+        </p>
+      )}
+      {!isComplete && <p className="mb-5 text-soft">{imports.incomplete}</p>}
+      <NewEvent
+        imported
+        draftIn={(calendar) => importedDraft(event, calendar)}
+        onSkip={skip}
+        onDone={skip ?? stopEditing}
+      />
+    </>
+  );
+}
+
+interface NewEventProps {
+  draftIn: (calendar: CalendarId) => Draft;
+  imported?: boolean;
+  onSkip?: (() => void) | undefined;
+  onDone: () => void;
+}
+
+function NewEvent({ draftIn, imported = false, onSkip, onDone }: NewEventProps) {
   const { editor } = useTexts();
   const { show } = useCalendar();
-  const now = useNow();
   const projects = useEditableProjects();
   const calendars = projects.flatMap((project) => project.calendars);
   const sidebar = useCopy((copy) => copy.sidebar);
@@ -60,7 +102,7 @@ function CreateEvent({ day, start }: { day: Day; start: Moment | undefined }) {
 
   async function save(draft: Draft) {
     const id = await createEvent(draft);
-    stopEditing();
+    onDone();
     show(dayOf(draft.start));
     const calendar = calendars.find((known) => known.id === draft.calendarId);
     toast({
@@ -69,8 +111,15 @@ function CreateEvent({ day, start }: { day: Day; start: Moment | undefined }) {
     });
   }
 
-  const initial = newDraft(start ?? nextHour(day, now), start === undefined, first.id);
-  return <EventForm initial={initial} projects={projects} onSave={save} />;
+  return (
+    <EventForm
+      initial={draftIn(first.id)}
+      projects={projects}
+      imported={imported}
+      onSkip={onSkip}
+      onSave={save}
+    />
+  );
 }
 
 function ChangeEvent({ occurrence }: { occurrence: Occurrence }) {

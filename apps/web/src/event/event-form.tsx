@@ -27,11 +27,20 @@ interface Props {
   initial: Draft;
   projects: Project[];
   occurrence?: Occurrence;
+  imported?: boolean;
+  onSkip?: (() => void) | undefined;
   onSave: (draft: Draft, scope: Scope) => Promise<void>;
 }
 
-export function EventForm({ initial, projects, occurrence, onSave }: Props) {
-  const { common, editor } = useTexts();
+export function EventForm({
+  initial,
+  projects,
+  occurrence,
+  imported = false,
+  onSkip,
+  onSave,
+}: Props) {
+  const { common, editor, imports } = useTexts();
   const { run, pending, error } = useAction({ 409: editor.cannotMove, 422: editor.invalid });
   const [draft, setDraft] = useState(initial);
   const [choosing, setChoosing] = useState(false);
@@ -76,7 +85,7 @@ export function EventForm({ initial, projects, occurrence, onSave }: Props) {
   return (
     <form onSubmit={submit} className="grid gap-x-10 gap-y-5 desktop:grid-cols-2">
       <div className="desktop:col-span-2">
-        {occurrence ? (
+        {occurrence || imported ? (
           <Field
             label={editor.title}
             value={draft.title}
@@ -118,8 +127,8 @@ export function EventForm({ initial, projects, occurrence, onSave }: Props) {
       </div>
       <ErrorText>{error}</ErrorText>
       <div className="sticky -bottom-7 -mb-7 grid grid-cols-2 gap-3 bg-popup pt-2 pb-7 desktop:col-span-2">
-        <Button look="quiet" onClick={stopEditing} className="h-12">
-          {common.cancel}
+        <Button look="quiet" onClick={onSkip ?? stopEditing} className="h-12">
+          {onSkip ? imports.skip : common.cancel}
         </Button>
         <Button type="submit" disabled={pending} className="h-12">
           {occurrence ? common.save : editor.add}

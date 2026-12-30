@@ -12,7 +12,7 @@ import {
   ownZone,
   timeOf,
 } from "../time/moments";
-import type { When } from "../wasm/hytte_wasm";
+import type { ImportedEvent, SeenOccurrence, When } from "../wasm/hytte_wasm";
 
 export interface Draft {
   title: string;
@@ -54,16 +54,26 @@ export function newDraft(start: Moment, allDay: boolean, calendarId: CalendarId)
   };
 }
 
+export function importedDraft(event: ImportedEvent, calendarId: CalendarId): Draft {
+  const { title, location, description, repeat, seen } = event;
+  const times = timesOf(seen);
+  const draft = newDraft(times.start, times.allDay, calendarId);
+  return { ...draft, ...times, title, location, description, repeat };
+}
+
+function timesOf({ allDay, firstDay, lastDay, start, end }: SeenOccurrence) {
+  if (!allDay) return { allDay, start, end };
+  return { allDay, start: atTime(firstDay, "09:00"), end: atTime(lastDay, "10:00") };
+}
+
 export function draftOf(occurrence: Occurrence): Draft {
-  const { event, date, calendar, title, location, description, allDay } = occurrence;
+  const { event, date, calendar, title, location, description } = occurrence;
   const changes = event.exceptions.find((exception) => exception.date === date)?.changes;
   const extras = event.extras.find((given) => given.date == null);
   return {
     title,
     calendarId: calendar.id,
-    allDay,
-    start: allDay ? atTime(occurrence.firstDay, "09:00") : occurrence.start,
-    end: allDay ? atTime(occurrence.lastDay, "10:00") : occurrence.end,
+    ...timesOf(occurrence),
     repeat: event.schedule.repeat ?? null,
     location,
     description,

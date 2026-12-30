@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { useConnection, useLiveUpdates } from "../copy/live";
 import { Editor } from "../event/editor";
+import { useFileDrop } from "../event/use-import";
 import { InvitePrompt } from "../pages/invite-prompt";
 import { renewDevice } from "../reminder/device";
 import { Search } from "../search/search";
@@ -17,6 +18,7 @@ import { Tabs } from "./tabs";
 export function Shell() {
   useLiveUpdates();
   useSearchShortcut();
+  useFileDrop();
   useEffect(() => void renewDevice(), []);
   const { online } = useConnection();
   const { connection } = useTexts();

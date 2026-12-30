@@ -1700,6 +1700,7 @@ name = "hytte-wasm"
 version = "1.3.0"
 dependencies = [
  "hytte-core",
+ "hytte-ics",
  "serde",
  "tsify",
  "wasm-bindgen",

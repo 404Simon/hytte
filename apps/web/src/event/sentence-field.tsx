@@ -7,6 +7,7 @@ import { useFormat } from "../time/format";
 import { dayOf } from "../time/moments";
 import { readSentence, type When } from "../wasm/hytte_wasm";
 import { differs, type Draft, follow } from "./draft";
+import { ImportButton } from "./import-button";
 
 interface Props {
   draft: Draft;
@@ -61,6 +62,7 @@ export function SentenceField({ draft, day, onChange }: Props) {
               .join(" · ")
           : editor.hint}
       </p>
+      <ImportButton />
     </div>
   );
 }
