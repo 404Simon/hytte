@@ -93,7 +93,7 @@ fun WeekView(state: CalendarState, wide: Boolean, daysInWeek: Int, bottom: Dp, c
 @Composable
 private fun DayName(day: LocalDate, modifier: Modifier) {
     val palette = LocalPalette.current
-    val format = dayFormat()
+    val format = LocalDayFormat.current
     val isToday = day == LocalNow.current.toLocalDate()
     val label = format.longDay(day)
     Row(

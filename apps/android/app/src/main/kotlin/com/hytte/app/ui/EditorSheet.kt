@@ -176,7 +176,7 @@ private fun SentenceField(editor: Editor, focus: FocusRequester) = Column(
         stringResource(R.string.editor_hint)
     } else {
         val time = if (draft.allDay) null else time(draft.start)
-        listOfNotNull(draft.title, dayFormat().longDay(draft.start), time).joinToString(" · ")
+        listOfNotNull(draft.title, LocalDayFormat.current.longDay(draft.start), time).joinToString(" · ")
     }
     BasicTextField(
         editor.title,

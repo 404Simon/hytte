@@ -72,7 +72,7 @@ fun CalendarHeader(state: CalendarState, wide: Boolean, daysInWeek: Int, open: (
 
 @Composable
 private fun Title(state: CalendarState, wide: Boolean, modifier: Modifier) {
-    val month = dayFormat().month(state.day)
+    val month = LocalDayFormat.current.month(state.day)
     val year = state.day.year
     val (title, detail) = if (wide && state.view == CalendarView.WEEK) {
         val week = state.day.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)

@@ -45,7 +45,7 @@ fun TileCard(tile: Tile, onClick: () -> Unit) = TileRow(tile, onClick) { tones -
 
 @Composable
 fun DatedTileCard(tile: Tile, onClick: () -> Unit) = TileRow(tile, onClick) { tones ->
-    val format = dayFormat()
+    val format = LocalDayFormat.current
     val isThisYear = tile.firstDay.year == LocalNow.current.year
     val time = if (tile.isAllDay) stringResource(R.string.calendar_allDay) else time(tile.start)
     Text(if (isThisYear) format.shortDay(tile.firstDay) else format.date(tile.firstDay), color = tones.ink, style = Strong)

@@ -41,7 +41,7 @@ private val DayRow = 44.dp
 @Composable
 fun DayButton(label: String, day: LocalDate?, choose: (LocalDate) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
-    ValueButton(label, day?.let(dayFormat()::shortDay) ?: "–") { isOpen = true }
+    ValueButton(label, day?.let(LocalDayFormat.current::shortDay) ?: "–") { isOpen = true }
     if (isOpen) {
         DayDialog(day ?: LocalNow.current.toLocalDate(), { isOpen = false }) {
             isOpen = false
@@ -69,7 +69,7 @@ private fun DayDialog(chosen: LocalDate, close: () -> Unit, choose: (LocalDate) 
     var month by remember { mutableStateOf(startOfMonth(chosen)) }
     Row(Modifier.padding(start = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "${dayFormat().month(month)} ${month.year}",
+            "${LocalDayFormat.current.month(month)} ${month.year}",
             Modifier.weight(1f).semantics { heading() },
             style = poster(30.sp),
         )
@@ -96,7 +96,7 @@ private fun DayDialog(chosen: LocalDate, close: () -> Unit, choose: (LocalDate) 
 
 @Composable
 private fun PickedDay(day: LocalDate, isChosen: Boolean, ink: Color, modifier: Modifier, choose: () -> Unit) {
-    val label = dayFormat().longDay(day)
+    val label = LocalDayFormat.current.longDay(day)
     Box(
         modifier.height(DayRow).padding(2.dp).clip(CircleShape)
             .background(if (isChosen) LocalPalette.current.accent else Color.Transparent)
