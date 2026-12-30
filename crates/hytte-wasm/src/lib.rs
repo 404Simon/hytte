@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use hytte_core::{
-    Block, Date, Exception, Pattern, Place, Range, Rule, Schedule, SearchIndex, SeenOccurrence,
-    Sentence, SentenceReader, Span, Wanted, Words, Zone,
+    Block, Date, Exception, Pattern, Place, Range, Repeat, Rule, Schedule, SearchIndex,
+    SeenOccurrence, Sentence, SentenceReader, Span, Wanted, Words, Zone,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -171,6 +171,44 @@ pub fn read_sentence(
     Ok(reader
         .read(text, today.parse()?, usual_day.parse()?)
         .into_ts()?)
+}
+
+#[derive(Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct Import {
+    events: Vec<ImportedEvent>,
+    is_complete: bool,
+}
+
+#[derive(Serialize, Tsify)]
+pub struct ImportedEvent {
+    title: String,
+    location: String,
+    description: String,
+    seen: SeenOccurrence,
+    #[tsify(type = "Schemas[\"Repeat\"] | null")]
+    repeat: Option<Repeat>,
+}
+
+#[wasm_bindgen(js_name = readCalendars)]
+pub fn read_calendars(files: Vec<String>, zone: &str) -> Result<Ts<Import>, JsError> {
+    let zone = zone.parse()?;
+    let hytte_ics::Import {
+        events,
+        is_complete,
+    } = hytte_ics::Import::from_files(files, &zone);
+    let events = events.into_iter().map(|event| ImportedEvent {
+        seen: event.seen_from(&zone),
+        repeat: event.schedule.repeat().cloned(),
+        title: event.details.title,
+        location: event.details.location,
+        description: event.details.description,
+    });
+    let import = Import {
+        events: events.collect(),
+        is_complete,
+    };
+    Ok(import.into_ts()?)
 }
 
 #[wasm_bindgen(js_name = placeInLanes)]
