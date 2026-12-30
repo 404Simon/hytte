@@ -52,7 +52,13 @@ import java.net.HttpURLConnection.HTTP_CONFLICT
 private const val HTTP_UNPROCESSABLE = 422
 
 @Composable
-fun EditorSheet(state: CalendarState, editor: Editor, close: () -> Unit) {
+fun EditorSheet(
+    state: CalendarState,
+    editor: Editor,
+    close: () -> Unit,
+    skip: (() -> Unit)? = null,
+    notes: List<String> = emptyList(),
+) {
     val notices = LocalNotices.current
     val today = LocalNow.current.toLocalDate()
     val submission = rememberSubmission()
@@ -65,7 +71,7 @@ fun EditorSheet(state: CalendarState, editor: Editor, close: () -> Unit) {
     fun saveNew(draft: Draft) = submission.run(messages, { create(draft) }) { id ->
         state.day = draft.start.toLocalDate()
         notices.show(created) { delete(id, Scope.ALL) }
-        close()
+        (skip ?: close)()
     }
 
     fun saveChange(id: OccurrenceId, draft: Draft, scope: Scope) =
@@ -90,7 +96,7 @@ fun EditorSheet(state: CalendarState, editor: Editor, close: () -> Unit) {
     }
 
     LaunchedEffect(editor) {
-        if (editor.event == null) focus.requestFocus()
+        if (editor.readsTitle) focus.requestFocus()
     }
     LaunchedEffect(editor.title.text) { editor.readTitle(today) }
 
@@ -108,12 +114,14 @@ fun EditorSheet(state: CalendarState, editor: Editor, close: () -> Unit) {
             title,
             close,
             footer = {
-                QuietButton(stringResource(R.string.common_cancel), Modifier.weight(1f), onClick = close)
+                val leave = if (skip == null) R.string.common_cancel else R.string.imports_skip
+                QuietButton(stringResource(leave), Modifier.weight(1f), onClick = skip ?: close)
                 val label = if (editor.event == null) R.string.editor_add else R.string.common_save
                 PrimaryButton(stringResource(label), Modifier.weight(1f), submission.isBusy, ::submit)
             },
         ) {
-            if (editor.event == null) SentenceField(editor, focus)
+            notes.forEach { Soft(it) }
+            if (editor.readsTitle) SentenceField(editor, focus)
             else Field(editor.title, stringResource(R.string.editor_title), Modifier.focusRequester(focus))
             Calendars(editor)
             Times(editor)

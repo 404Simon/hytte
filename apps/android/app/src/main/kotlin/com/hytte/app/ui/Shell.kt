@@ -110,6 +110,7 @@ private fun Frame(pages: Pages) = Box(Modifier.fillMaxSize()) {
             null -> {}
         }
     }
+    OpenImports(state)
     val views = CalendarView.entries.map { view ->
         val isSelected = pages.current == null && view == state.view
         NavigationItem(view.icon, stringResource(view.label), isSelected) {

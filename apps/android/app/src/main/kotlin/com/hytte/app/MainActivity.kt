@@ -36,13 +36,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val Intent.isFromRecents get() = flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
 class MainActivity : AppCompatActivity() {
     private val links = Links()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) follow(intent)
+        if (savedInstanceState == null && !intent.isFromRecents) follow(intent)
         var opened by mutableStateOf<Opened?>(null)
         splash.setKeepOnScreenCondition { opened == null }
         splash.setOnExitAnimationListener { it.remove() }
@@ -61,8 +63,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun follow(intent: Intent) {
-        val link = intent.dataString ?: return
-        lifecycleScope.launch { links.current = withContext(Dispatchers.Default) { destinationOf(link) } }
+        lifecycleScope.launch {
+            val import = importFrom(intent)
+            val link = intent.dataString
+            when {
+                import != null -> links.imported = import
+                link != null -> links.current = withContext(Dispatchers.Default) { destinationOf(link) }
+            }
+        }
     }
 
     @Composable
