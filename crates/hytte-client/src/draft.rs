@@ -1,5 +1,6 @@
 use hytte_api::{Audience, CalendarId, CallKind};
-use hytte_core::{InvalidSpan, Moment, Repeat, Shape, Span, When, Zone};
+use hytte_core::{InvalidSpan, Moment, Repeat, SeenOccurrence, Shape, Span, When, Zone};
+use hytte_ics::ImportedEvent;
 use jiff::ToSpan;
 use jiff::civil::{Date, DateTime, time};
 
@@ -57,11 +58,7 @@ impl Draft {
         } = occurrence;
         let event = &source.event;
         let extras = event.extras(None);
-        let (start, end) = if seen.all_day {
-            (seen.first_day.at(9, 0, 0, 0), seen.last_day.at(10, 0, 0, 0))
-        } else {
-            (seen.start, seen.end)
-        };
+        let (start, end) = times(seen);
         Self {
             title: wording.title.clone(),
             calendar: source.calendar.id,
@@ -80,6 +77,20 @@ impl Draft {
                 let mut calls = extras.calls.iter();
                 extras.call_requested || calls.any(|call| call.kind == CallKind::Video)
             }),
+        }
+    }
+
+    #[must_use]
+    pub fn imported(event: &ImportedEvent, calendar: CalendarId, zone: &Zone) -> Self {
+        let seen = event.seen_from(zone);
+        let (start, end) = times(&seen);
+        Self {
+            title: event.details.title.clone(),
+            end,
+            repeat: event.schedule.repeat().cloned(),
+            location: event.details.location.clone(),
+            description: event.details.description.clone(),
+            ..Self::new(start, seen.all_day, calendar)
         }
     }
 
@@ -123,6 +134,14 @@ impl Draft {
             }
         };
         shape.try_into()
+    }
+}
+
+const fn times(seen: &SeenOccurrence) -> (DateTime, DateTime) {
+    if seen.all_day {
+        (seen.first_day.at(9, 0, 0, 0), seen.last_day.at(10, 0, 0, 0))
+    } else {
+        (seen.start, seen.end)
     }
 }
 

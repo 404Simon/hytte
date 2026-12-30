@@ -396,6 +396,13 @@
     "at": "um",
     "clock": "uhr"
   },
+  "imports": {
+    "open": "Kalenderdateien importieren",
+    "position": "Termin {position} von {count}",
+    "skip": "Überspringen",
+    "empty": "Hier ist kein Termin, den Hytte lesen kann.",
+    "incomplete": "Hytte konnte nicht alles übernehmen. Vergleiche die Termine mit dem Original."
+  },
   "inbox": {
     "title": "Neuigkeiten",
     "empty": "Nichts Neues. Geh raus.",

@@ -1,3 +1,4 @@
+mod import;
 mod reader;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -6,6 +7,8 @@ use calcard::icalendar::{ICalendar, ICalendarProperty};
 use hytte_core::{Date, Schedule, Shape, Span, Zone};
 
 use self::reader::Reader;
+
+pub use self::import::{Import, ImportedEvent};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Calendar {

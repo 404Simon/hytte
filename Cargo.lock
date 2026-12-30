@@ -1587,6 +1587,7 @@ dependencies = [
  "futures-util",
  "hytte-api",
  "hytte-core",
+ "hytte-ics",
  "jiff",
  "reqwest",
  "rusqlite",

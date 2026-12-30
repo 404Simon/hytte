@@ -396,6 +396,13 @@
     "at": "at",
     "clock": "o’clock"
   },
+  "imports": {
+    "open": "Import calendar files",
+    "position": "Event {position} of {count}",
+    "skip": "Skip",
+    "empty": "There is no event in here that Hytte can read.",
+    "incomplete": "Hytte could not import everything. Compare the dates with the original."
+  },
   "inbox": {
     "title": "Inbox",
     "empty": "Nothing new. Go outside.",
