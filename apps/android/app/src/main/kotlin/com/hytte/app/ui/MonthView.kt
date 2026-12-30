@@ -1,6 +1,6 @@
 package com.hytte.app.ui
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -46,39 +49,35 @@ import com.hytte.app.client.Tile
 import java.time.LocalDate
 
 private const val DOTS = 4
+private const val GLIDE_MILLIS = 200
 private val PhoneRow = 50.dp
 private val DayShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun MonthView(state: CalendarState, wide: Boolean, bottom: Dp) {
-    if (wide) {
-        Row(Modifier.fillMaxSize()) {
-            Month(state, Modifier.weight(1.12f).fillMaxHeight().padding(bottom = 8.dp), fillsHeight = true)
-            NextDays(state.day, bottom, Modifier.weight(1f)) { state.opened = it }
-        }
-    } else {
-        Column(Modifier.fillMaxSize()) {
-            Month(state, Modifier.fillMaxWidth(), fillsHeight = false)
-            NextDays(state.day, bottom, Modifier.weight(1f)) { state.opened = it }
-        }
-    }
-}
-
-@Composable
-private fun Month(state: CalendarState, modifier: Modifier, fillsHeight: Boolean) {
     val today = LocalNow.current.toLocalDate()
     val paging = remember { MonthPaging(today) }
-    val pager = rememberDayPager(state, paging) { firstIn(paging.firstOn(it), today) }
-    val height by animateDpAsState(PhoneRow * weeksOfMonth(state.day), label = "month")
-    Column(modifier) {
-        WeekdayRow(today, startOfMonth(state.day) == startOfMonth(today))
-        HorizontalPager(
-            pager,
-            if (fillsHeight) Modifier.weight(1f) else Modifier.height(height),
-            beyondViewportPageCount = 1,
-            verticalAlignment = Alignment.Top,
-        ) { page ->
-            MonthGrid(paging.firstOn(page), state, fillsHeight)
+    val pager = rememberDayPager(state, paging)
+    DisposableEffect(state, pager) {
+        state.monthSwipe = MonthSwipe(pager, paging)
+        onDispose { state.monthSwipe = null }
+    }
+    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+        val month = paging.firstOn(page)
+        val day by remember(page) { derivedStateOf { state.dayOn(page, paging) } }
+        val show = { shown: LocalDate -> state.day = shown }
+        val open = { id: OccurrenceId -> state.opened = id }
+        if (wide) {
+            Row {
+                val left = Modifier.weight(1.12f).fillMaxHeight().padding(bottom = 8.dp)
+                Month(month, day, left, fillsHeight = true, show)
+                NextDays(day, bottom, Modifier.weight(1f), open)
+            }
+        } else {
+            Column {
+                Month(month, day, Modifier.fillMaxWidth(), fillsHeight = false, show)
+                NextDays(day, bottom, Modifier.weight(1f), open)
+            }
         }
     }
 }
@@ -101,22 +100,31 @@ fun WeekdayRow(today: LocalDate, showsToday: Boolean) = Row(
 }
 
 @Composable
-private fun MonthGrid(month: LocalDate, state: CalendarState, fillsHeight: Boolean) {
+private fun Month(
+    month: LocalDate,
+    shownDay: LocalDate,
+    modifier: Modifier,
+    fillsHeight: Boolean,
+    show: (LocalDate) -> Unit,
+) {
     val copy = LocalCopy.current
+    val today = LocalNow.current.toLocalDate()
     val first = startOfWeek(month)
     val weeks = weeksOfMonth(month)
     val tiles by produceState(emptyList(), copy) { value = copy.tiles(first, weeks * WEEK) }
-    Column(Modifier.padding(horizontal = 8.dp)) {
+    Column(modifier) {
+        WeekdayRow(today, month == startOfMonth(today))
         repeat(weeks) { week ->
-            Row(if (fillsHeight) Modifier.weight(1f) else Modifier.height(PhoneRow)) {
+            val height = if (fillsHeight) Modifier.weight(1f) else Modifier.height(PhoneRow)
+            Row(height.padding(horizontal = 8.dp)) {
                 daysFrom(first.plusWeeks(week.toLong()), WEEK).forEach { day ->
                     DayCell(
                         day,
                         remember(tiles) { tiles.filter { isIn(it, day) }.take(DOTS) },
                         isInMonth = startOfMonth(day) == month,
-                        isShown = day == state.day,
+                        isShown = day == shownDay,
                         Modifier.weight(1f).fillMaxHeight(),
-                    ) { state.day = day }
+                    ) { show(day) }
                 }
             }
         }
@@ -162,21 +170,28 @@ private fun DayCell(
 @Composable
 private fun NextDays(day: LocalDate, bottom: Dp, modifier: Modifier, open: (OccurrenceId) -> Unit) {
     val copy = LocalCopy.current
-    val days by produceState(emptyList(), copy, day) {
+    val list = rememberLazyListState()
+    val days by produceState(emptyList<DayTiles>(), copy, day) {
         val busy = groupByDay(copy.tiles(day, WEEK), day)
+        if (value.firstOrNull()?.day != day) list.requestScrollToItem(0)
         value = if (busy.firstOrNull()?.day == day) busy else listOf(DayTiles(day, emptyList())) + busy
     }
     LazyColumn(
         modifier.fillMaxSize(),
+        list,
         contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, bottom),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        items(days, { it.day.toEpochDay() }) { DaySection(it, open) }
+        items(days, { it.day.toEpochDay() }) {
+            val glide = Modifier.animateItem(tween(GLIDE_MILLIS), tween(GLIDE_MILLIS), tween(GLIDE_MILLIS / 2))
+            DaySection(it, glide, open)
+        }
     }
 }
 
 @Composable
-private fun DaySection(day: DayTiles, open: (OccurrenceId) -> Unit) = Column(
+private fun DaySection(day: DayTiles, modifier: Modifier, open: (OccurrenceId) -> Unit) = Column(
+    modifier,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     val number = SpanStyle(LocalPalette.current.faint)

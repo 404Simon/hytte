@@ -1,6 +1,8 @@
 package com.hytte.app
 
 import com.hytte.app.client.Tile
+import com.hytte.app.ui.CalendarState
+import com.hytte.app.ui.CalendarView
 import com.hytte.app.ui.MonthPaging
 import com.hytte.app.ui.WeekPaging
 import com.hytte.app.ui.firstIn
@@ -48,6 +50,20 @@ class DaysTest {
 
         val months = MonthPaging(TODAY)
         assertEquals(LocalDate.of(2026, 2, 1), months.firstOn(months.pageOf(LocalDate.of(2026, 2, 28))))
+    }
+
+    @Test
+    fun `a month left by a swipe keeps its chosen day`() {
+        val months = MonthPaging(TODAY)
+        val state = CalendarState(CalendarView.MONTH, TODAY, null)
+        val march = months.pageOf(TODAY)
+        val chosen = LocalDate.of(2026, 3, 20)
+
+        state.day = chosen
+        state.day = state.dayOn(march + 1, months)
+
+        assertEquals(LocalDate.of(2026, 4, 1), state.day)
+        assertEquals(chosen, state.dayOn(march, months))
     }
 }
 

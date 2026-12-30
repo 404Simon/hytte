@@ -71,7 +71,7 @@ fun WeekView(state: CalendarState, wide: Boolean, daysInWeek: Int, bottom: Dp, c
     val copy = LocalCopy.current
     val today = LocalNow.current.toLocalDate()
     val paging = remember(daysInWeek) { WeekPaging(if (daysInWeek == WEEK) startOfWeek(today) else today, daysInWeek) }
-    val pager = rememberDayPager(state, paging, paging::firstOn)
+    val pager = rememberDayPager(state, paging)
     val morning = with(LocalDensity.current) { (Hour * MORNING).roundToPx() }
     val scroll = rememberScrollState(morning)
     val hours = if (wide) 52.dp else 42.dp

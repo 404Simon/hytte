@@ -25,8 +25,18 @@ enum class CalendarView(@StringRes val label: Int, val icon: ImageVector) {
 
 @Stable
 class CalendarState(view: CalendarView, day: LocalDate, opened: OccurrenceId?) {
+    private var shownDay by mutableStateOf(day)
+    private var previousDay by mutableStateOf(day)
+
     var view by mutableStateOf(view)
-    var day by mutableStateOf(day)
+    var day: LocalDate
+        get() = shownDay
+        set(day) {
+            if (day == shownDay) return
+            previousDay = shownDay
+            shownDay = day
+        }
+    var monthSwipe by mutableStateOf<MonthSwipe?>(null)
     var opened by mutableStateOf(opened)
     var dialog by mutableStateOf<EventDialog?>(null)
 
@@ -34,6 +44,9 @@ class CalendarState(view: CalendarView, day: LocalDate, opened: OccurrenceId?) {
         day = if (view == CalendarView.WEEK) day.plusDays(direction * daysInWeek)
         else firstIn(day.plusMonths(direction), today)
     }
+
+    fun dayOn(page: Int, paging: Paging) =
+        listOf(shownDay, previousDay).find { paging.pageOf(it) == page } ?: paging.dayOn(page)
 
     companion object {
         val Saver = listSaver<CalendarState, String?>(
