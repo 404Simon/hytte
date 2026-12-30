@@ -251,6 +251,16 @@ fn tells_busy_events_from_free_ones() {
 }
 
 #[test]
+fn reads_events_without_an_id() {
+    let first = "BEGIN:VEVENT\nDTSTART:20260105T090000Z\nSUMMARY:Dentist\nEND:VEVENT\n";
+    let second = first.replace("0105", "0106");
+    let calendar = parse(&format!("{first}{second}"));
+    assert_eq!(calendar.events.len(), 2);
+    assert_eq!(calendar.unreadable, 0);
+    assert_eq!(parse(&format!("{second}{first}")), calendar);
+}
+
+#[test]
 fn leaves_out_cancelled_events() {
     let calendar = parse(&WEEKLY.replace("SUMMARY:Lecture", "STATUS:CANCELLED"));
     assert_eq!(calendar.events, []);
