@@ -13,6 +13,12 @@ const FORWARDED_FOR: &str = "x-forwarded-for";
 
 fn client(proxies: &Networks, peer: IpAddr, headers: &HeaderMap) -> IpAddr {
     if !proxies.contains(peer) {
+        if is_local(peer) && headers.contains_key(FORWARDED_FOR) {
+            tracing::warn!(
+                "{peer} looks like a reverse proxy but is not in HYTTE_TRUSTED_PROXIES, \
+                 so everyone behind it shares one login limit"
+            );
+        }
         return peer;
     }
     headers
@@ -24,6 +30,13 @@ fn client(proxies: &Networks, peer: IpAddr, headers: &HeaderMap) -> IpAddr {
         .map(|ip: IpAddr| ip.to_canonical())
         .find(|ip| !proxies.contains(*ip))
         .unwrap_or(peer)
+}
+
+const fn is_local(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => ip.is_private() || ip.is_loopback(),
+        IpAddr::V6(ip) => ip.is_unique_local() || ip.is_loopback(),
+    }
 }
 
 pub struct ClientNetwork(pub IpNet);

@@ -38,6 +38,12 @@ You need an x86_64 server with Docker and Compose, and a reverse proxy that serv
 
 The server reads the admin login only while the database has no users. Changing `.env` later does not change the password.
 
+Hytte limits logins per client address, which it reads from the `X-Forwarded-For` header of your proxy. It trusts proxies in `172.16.0.0/12`, where Docker creates its first networks. If `docker compose logs hytte` warns that your proxy is not trusted, add its network to `.env` and run `docker compose up -d`:
+
+```sh
+HYTTE_TRUSTED_PROXIES=192.168.16.0/20
+```
+
 ## Pangolin
 
 Create a public resource for your domain with the target `http://hytte:4800`, and turn off its platform SSO. Hytte has its own login, and people you invite have no Pangolin account.
