@@ -21,7 +21,7 @@ export function useFileDrop() {
 
   const onDrag = useEffectEvent((event: DragEvent) => {
     const { dataTransfer } = event;
-    if (!dataTransfer?.types.includes("Files")) return;
+    if (dataTransfer?.types.includes("Files") !== true) return;
     event.preventDefault();
     const editing = useEditor.getState().task !== null;
     dataTransfer.dropEffect = editing ? "none" : "copy";
