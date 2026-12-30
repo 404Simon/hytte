@@ -1,7 +1,10 @@
 package com.hytte.app.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -17,6 +20,7 @@ import java.time.LocalDateTime
 
 sealed interface EventDialog {
     class Edit(val editor: Editor) : EventDialog
+    class Import(val editors: List<Editor>, val isComplete: Boolean) : EventDialog
     class Delete(val event: EventView) : EventDialog
     class Remind(val event: EventView) : EventDialog
 }
@@ -26,6 +30,7 @@ fun EventDialogs(state: CalendarState) {
     val close = { state.dialog = null }
     when (val dialog = state.dialog) {
         is EventDialog.Edit -> EditorSheet(state, dialog.editor, close)
+        is EventDialog.Import -> ImportSheet(state, dialog, close)
         is EventDialog.Delete -> DeleteSheet(state, dialog.event, close)
         is EventDialog.Remind -> ReminderSheet(state, dialog.event, close)
         null -> {}
@@ -59,6 +64,44 @@ fun rememberEdit(state: CalendarState): (EventView) -> Unit {
             state.dialog = EventDialog.Edit(it)
         }
     }
+}
+
+@Composable
+fun OpenImports(state: CalendarState) {
+    val links = LocalLinks.current
+    val notices = LocalNotices.current
+    val overview = LocalCopy.current.overview
+    val noCalendar = stringResource(R.string.editor_noCalendar)
+    val empty = stringResource(R.string.imports_empty)
+    val isReady = overview.projects.isNotEmpty() && state.dialog == null
+    LaunchedEffect(links.imported, isReady) {
+        val imported = links.imported?.takeIf { isReady } ?: return@LaunchedEffect
+        links.imported = null
+        val editors: Hytte.() -> List<Editor>? = {
+            importedDrafts(imported)?.map { draft ->
+                Editor(null, draft, targets(null, overview.language), knownGuests(), null)
+            }
+        }
+        notices.attempt(editors) {
+            when {
+                it == null -> notices.show(noCalendar)
+                it.isEmpty() -> notices.show(empty)
+                else -> state.dialog = EventDialog.Import(it, imported.isComplete())
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportSheet(state: CalendarState, dialog: EventDialog.Import, close: () -> Unit) {
+    var index by remember(dialog) { mutableIntStateOf(0) }
+    val count = dialog.editors.size
+    val notes = listOfNotNull(
+        stringResource(R.string.imports_position, "${index + 1}", "$count").takeIf { count > 1 },
+        stringResource(R.string.imports_incomplete).takeUnless { dialog.isComplete },
+    )
+    val skip = { index += 1 }.takeIf { index < count - 1 }
+    key(dialog, index) { EditorSheet(state, dialog.editors[index], close, skip, notes) }
 }
 
 @Composable

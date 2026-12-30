@@ -59,6 +59,7 @@ class Editor(
     val guest = TextFieldState()
     val count = TextFieldState("${(initial.repeat?.end as? RepeatEnd.Count)?.count ?: USUAL_COUNT}")
 
+    val readsTitle get() = titles != null
     val project get() = targets.find { project -> project.calendars.any { it.id == draft.calendar } }
     val calendar get() = project?.calendars?.find { it.id == draft.calendar }
     val invitesByEmail get() = project?.isPersonal == true && calendar?.access != null

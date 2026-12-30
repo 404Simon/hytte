@@ -9,6 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.hytte.app.Copy
 import com.hytte.app.client.Destination
 import com.hytte.app.client.Hytte
+import com.hytte.app.client.Import
 
 val LocalHytte = staticCompositionLocalOf<Hytte> { error("No Hytte") }
 val LocalCopy = compositionLocalOf<Copy> { error("No Copy") }
@@ -18,6 +19,7 @@ val LocalNotices = staticCompositionLocalOf<Notices> { error("No Notices") }
 @Stable
 class Links {
     var current by mutableStateOf<Destination?>(null)
+    var imported by mutableStateOf<Import?>(null)
 }
 
 val LocalLinks = staticCompositionLocalOf<Links> { error("There are no links") }

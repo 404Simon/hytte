@@ -198,7 +198,7 @@ tasks.withType<CargoTask>().configureEach {
     workspace = repository
     sources.from(
         listOf("Cargo.lock", "Cargo.toml", "rust-toolchain.toml").map(repository::file),
-        listOf("android", "api", "client", "core", "texts").map { repository.dir("crates/hytte-$it") },
+        listOf("android", "api", "client", "core", "ics", "texts").map { repository.dir("crates/hytte-$it") },
         repository.dir("locales"),
     )
 }

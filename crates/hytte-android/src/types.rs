@@ -10,8 +10,8 @@ use hytte_client::types::{
     User, UserId,
 };
 use hytte_client::{
-    AnswerFilter, Deleted, Destination, Draft, Filters, Headers, KnownPerson, OccurrenceId,
-    Repetition, Scope, ServerAddress, Theme,
+    AnswerFilter, Deleted, Destination, Draft, EventRequest, Filters, Headers, KnownPerson,
+    OccurrenceId, Repetition, Scope, ServerAddress, Theme,
 };
 use hytte_texts::Person;
 use jiff::civil::{Date, DateTime};
@@ -219,6 +219,17 @@ pub struct Draft {
     pub audience: Audience,
     pub guests: Vec<String>,
     pub video_call: bool,
+}
+
+#[uniffi::remote(Record)]
+pub struct EventRequest {
+    pub title: String,
+    pub location: String,
+    pub description: String,
+    pub all_day: bool,
+    pub start_millis: Option<i64>,
+    pub end_millis: Option<i64>,
+    pub rule: Option<String>,
 }
 
 #[uniffi::remote(Enum)]
