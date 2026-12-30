@@ -330,6 +330,28 @@ fn invites_arrive_by_email() {
 }
 
 #[test]
+fn a_member_emails_twenty_invites_a_day() {
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = Inbox::open();
+    let server = Server::start_with_mail(dir.path(), &inbox.smtp_url);
+    let band = Band::on(server, dir);
+    band.let_owners_invite_new_people(true);
+    let invite = |token: &str, index: u32| {
+        band.invite(token, &format!("guest{index}@example.org"))
+            .status()
+    };
+    for index in 0..20 {
+        assert_eq!(invite(&band.bob, index), StatusCode::CREATED);
+        inbox.next();
+    }
+
+    assert_eq!(invite(&band.bob, 0), StatusCode::CONFLICT);
+    assert_eq!(invite(&band.bob, 20), StatusCode::TOO_MANY_REQUESTS);
+    assert!(inbox.is_empty());
+    assert_eq!(invite(&band.admin, 20), StatusCode::CREATED);
+}
+
+#[test]
 fn an_owner_who_loses_the_project_loses_their_invites() {
     for (method, change) in [
         (Method::PATCH, json!({ "role": "editor" })),
