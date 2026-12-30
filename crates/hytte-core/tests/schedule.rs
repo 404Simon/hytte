@@ -281,6 +281,25 @@ fn invalid_repetitions_are_rejected() {
 }
 
 #[test]
+fn a_series_beyond_the_supported_years_never_ends() {
+    let until = |date| weekly("2026-12-01", &json!({ "kind": "until", "date": date }));
+
+    assert_eq!(until("2401-01-01"), weekly("2026-12-01", &never()));
+    assert_ne!(until("2400-12-31"), weekly("2026-12-01", &never()));
+}
+
+#[test]
+fn nothing_repeats_beyond_the_supported_years() {
+    let daily = schedule(all_day("2026-12-01", "FREQ=DAILY", &never()));
+
+    assert!(daily.repeats_on(date("2400-12-31")));
+    for day in ["2401-01-01", "9999-12-31"] {
+        assert!(!daily.repeats_on(date(day)));
+        assert_eq!(daily.occurrence_on(date(day), &BTreeMap::new()), None);
+    }
+}
+
+#[test]
 fn a_schedule_is_over_after_its_last_occurrence() {
     let twice = json!({ "kind": "count", "count": 2 });
     let endless = weekly("2026-12-01", &never());

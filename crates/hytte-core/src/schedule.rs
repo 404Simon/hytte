@@ -1,4 +1,5 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::num::NonZeroU32;
 
 use jiff::ToSpan;
@@ -64,9 +65,10 @@ pub struct Wanted {
 
 impl Schedule {
     pub fn new(span: Span, repeat: Option<Repeat>) -> Result<Self, InvalidSchedule> {
+        let repeat = repeat.map(Repeat::within_supported_years);
         if let Some(repeat) = &repeat {
             let start = span.first_day();
-            if repeat.dates(start)?.next() != Some(start) {
+            if repeat.dates_from(start, start)?.next() != Some(start) {
                 return Err(InvalidSchedule::StartNotInRepeat);
             }
         }
@@ -74,8 +76,9 @@ impl Schedule {
     }
 
     pub fn from_first_match(span: &Span, repeat: Repeat) -> Result<Self, InvalidSchedule> {
+        let start = span.first_day();
         let first = repeat
-            .dates(span.first_day())?
+            .dates_from(start, start)?
             .next()
             .ok_or(InvalidSchedule::StartNotInRepeat)?;
         Self::new(span.starting_on(first), Some(repeat))
@@ -99,7 +102,7 @@ impl Schedule {
     #[must_use]
     pub fn is_over(&self, today: Date) -> bool {
         let length = self.span.last_day() - self.span.first_day();
-        !self.dates().any(|date| date + length >= today)
+        self.dates_from(today - length).next().is_none()
     }
 
     #[must_use]
@@ -108,24 +111,51 @@ impl Schedule {
     }
 
     #[must_use]
+    pub fn repeats_on_any(&self, dates: BTreeSet<Date>) -> BTreeSet<Date> {
+        let Some(repeat) = &self.repeat else {
+            return BTreeSet::new();
+        };
+        if matches!(repeat.end, RepeatEnd::Count { .. }) {
+            return self.dates().filter(|date| dates.contains(date)).collect();
+        }
+        let mut repeated = BTreeSet::new();
+        let mut next = None;
+        for date in dates {
+            if next < Some(date) {
+                next = self.dates_from(date).next();
+            }
+            if next.is_none() {
+                break;
+            }
+            if next == Some(date) {
+                repeated.insert(date);
+            }
+        }
+        repeated
+    }
+
+    #[must_use]
     pub fn occurrence_on(
         &self,
         date: Date,
         exceptions: &BTreeMap<Date, Exception>,
     ) -> Option<Occurrence> {
+        if !self.includes(date) {
+            return None;
+        }
         let span = match exceptions.get(&date) {
             Some(Exception::Cancelled) => return None,
             Some(Exception::Moved(span)) => span.clone(),
             None => self.span.starting_on(date),
         };
-        self.includes(date).then_some(Occurrence { date, span })
+        Some(Occurrence { date, span })
     }
 
     #[must_use]
     pub fn next_occurrence(&self, today: Date) -> Occurrence {
         let date = self
-            .dates()
-            .find(|date| *date >= today)
+            .dates_from(today)
+            .next()
             .or_else(|| self.dates().last())
             .unwrap_or_else(|| self.span.first_day());
         Occurrence {
@@ -143,8 +173,7 @@ impl Schedule {
         let earliest = self.earliest(range.from());
         let latest = range.to() + ZONE_MARGIN_DAYS.days();
         let regular = self
-            .dates()
-            .skip_while(|date| *date < earliest)
+            .dates_from(earliest)
             .take_while(|date| *date <= latest)
             .filter(|date| !exceptions.contains_key(date))
             .map(|date| Occurrence {
@@ -190,8 +219,7 @@ impl Schedule {
             .filter(|seen| early_enough(seen) && late_enough(seen))
             .collect();
         let earliest = self.earliest(from.unwrap_or_else(|| now.date()));
-        let near = self.dates().skip_while(move |date| *date < earliest);
-        regular(Box::new(near))
+        regular(self.dates_from(earliest))
             .find(is_next)
             .into_iter()
             .chain(moved.iter().filter(|seen| is_next(seen)).cloned())
@@ -206,18 +234,19 @@ impl Schedule {
     #[must_use]
     pub fn split(&self, date: Date) -> Option<(Self, Self)> {
         let repeat = self.repeat.as_ref()?;
-        let before = self.dates().take_while(|other| *other < date).count();
-        if self.dates().nth(before) != Some(date) {
+        if date <= self.span.first_day() || !self.includes(date) {
             return None;
         }
-        let passed = NonZeroU32::new(before.try_into().ok()?)?;
         let (first_end, second_end) = match repeat.end {
-            RepeatEnd::Count { count } => (
-                RepeatEnd::Count { count: passed },
-                RepeatEnd::Count {
-                    count: NonZeroU32::new(count.get() - passed.get())?,
-                },
-            ),
+            RepeatEnd::Count { count } => {
+                let passed = self.dates().take_while(|other| *other < date).count();
+                let passed = NonZeroU32::new(passed.try_into().ok()?)?;
+                let left = NonZeroU32::new(count.get() - passed.get())?;
+                (
+                    RepeatEnd::Count { count: passed },
+                    RepeatEnd::Count { count: left },
+                )
+            }
             end @ (RepeatEnd::Never | RepeatEnd::Until { .. }) => (
                 RepeatEnd::Until {
                     date: date.yesterday().ok()?,
@@ -249,16 +278,20 @@ impl Schedule {
     }
 
     fn includes(&self, date: Date) -> bool {
-        self.dates().find(|other| *other >= date) == Some(date)
+        self.dates_from(date).next() == Some(date)
     }
 
     fn dates(&self) -> Box<dyn Iterator<Item = Date>> {
+        self.dates_from(self.span.first_day())
+    }
+
+    fn dates_from(&self, from: Date) -> Box<dyn Iterator<Item = Date>> {
         let start = self.span.first_day();
         match &self.repeat {
-            None => Box::new(std::iter::once(start)),
+            None => Box::new(iter::once(start).filter(move |date| *date >= from)),
             Some(repeat) => Box::new(
                 repeat
-                    .dates(start)
+                    .dates_from(start, from)
                     .expect("a schedule only holds rules that fit its start"),
             ),
         }

@@ -2,12 +2,23 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 
 use chrono::{Datelike, TimeZone};
-use jiff::civil::Date;
+use jiff::Span;
+use jiff::civil::{Date, date};
 use rrule::{Frequency, RRule, RRuleSet, Tz, Unvalidated};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 #[cfg(feature = "typescript")]
 use wasm_bindgen::prelude::*;
+
+use crate::YEARS;
+use crate::span::days_between;
+
+const LAST_DAY: Date = date(*YEARS.end(), 12, 31);
+const MAX_COUNTED_PERIODS: i32 = 10_000;
+const LAST_YEAR_OF_RULES: i16 = 10_000;
+const YEARS_AHEAD: i16 = LAST_YEAR_OF_RULES - *YEARS.end();
+const YEARS_UNTIL_WEEKDAYS_REPEAT: i16 = 400;
+const _: () = assert!(YEARS_AHEAD % YEARS_UNTIL_WEEKDAYS_REPEAT == 0);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Repeat {
@@ -61,25 +72,75 @@ pub enum InvalidRule {
 }
 
 impl Repeat {
-    pub(crate) fn dates(
+    pub(crate) fn within_supported_years(self) -> Self {
+        let end = if matches!(self.end, RepeatEnd::Until { date } if date > LAST_DAY) {
+            RepeatEnd::Never
+        } else {
+            self.end
+        };
+        Self { end, ..self }
+    }
+
+    pub(crate) fn dates_from(
         &self,
         start: Date,
+        from: Date,
     ) -> Result<impl Iterator<Item = Date> + use<>, rrule::RRuleError> {
-        let (count, until) = match self.end {
-            RepeatEnd::Never => (None, Date::MAX),
-            RepeatEnd::Count { count } => (Some(count), Date::MAX),
-            RepeatEnd::Until { date } => (None, date),
+        let mut rule = self.rule.0.clone();
+        let pattern = self.rule.pattern();
+        let nearby = pattern.skip(start, from.min(LAST_DAY));
+        let (first, last) = match self.end {
+            RepeatEnd::Never => (nearby, LAST_DAY),
+            RepeatEnd::Until { date } => (nearby, date),
+            RepeatEnd::Count { count } => {
+                rule = rule.count(count.get());
+                let periods = MAX_COUNTED_PERIODS * i32::from(pattern.interval);
+                (start, pattern.unit.after(start, periods).min(LAST_DAY))
+            }
         };
-        let rule = match count {
-            Some(count) => self.rule.0.clone().count(count.get()),
-            None => self.rule.0.clone(),
-        };
-        let start = to_utc_midnight(start);
-        let dates = RRuleSet::new(start).rrule(rule.validate(start)?).limit();
+        let rule = rule.validate(to_rule_time(start))?;
+        let dates = RRuleSet::new(to_rule_time(first)).rrule(rule).limit();
         Ok(dates
             .into_iter()
-            .map_while(|date| from_utc_midnight(&date))
-            .take_while(move |date| *date <= until))
+            .map_while(|date| from_rule_time(&date))
+            .take_while(move |date| *date <= last)
+            .skip_while(move |date| *date < from))
+    }
+}
+
+impl Pattern {
+    fn skip(self, start: Date, to: Date) -> Date {
+        let years = i32::from(to.year()) - i32::from(start.year());
+        let passed = match self.unit {
+            Unit::Day => days_between(start, to),
+            Unit::Week => days_between(start, to) / 7,
+            Unit::Month => 12 * years + i32::from(to.month()) - i32::from(start.month()),
+            Unit::Year => years,
+        };
+        let interval = i32::from(self.interval);
+        let complete = passed.checked_div(interval).unwrap_or(0) - 1;
+        if complete < 1 {
+            return start;
+        }
+        let skipped = complete * interval;
+        let first = match self.unit {
+            Unit::Day | Unit::Week => start,
+            Unit::Month => start.first_of_month(),
+            Unit::Year => start.first_of_year(),
+        };
+        self.unit.after(first, skipped)
+    }
+}
+
+impl Unit {
+    fn after(self, date: Date, periods: i32) -> Date {
+        let span = match self {
+            Self::Day => Span::new().try_days(periods),
+            Self::Week => Span::new().try_weeks(periods),
+            Self::Month => Span::new().try_months(periods),
+            Self::Year => Span::new().try_years(periods),
+        };
+        span.map_or(Date::MAX, |span| date.saturating_add(span))
     }
 }
 
@@ -142,17 +203,17 @@ impl From<Rule> for String {
     }
 }
 
-fn to_utc_midnight(date: Date) -> chrono::DateTime<Tz> {
+fn to_rule_time(date: Date) -> chrono::DateTime<Tz> {
     let [month, day] = [date.month(), date.day()].map(|part| u32::from(part.unsigned_abs()));
     Tz::UTC
-        .with_ymd_and_hms(i32::from(date.year()), month, day, 0, 0, 0)
+        .with_ymd_and_hms(i32::from(YEARS_AHEAD + date.year()), month, day, 0, 0, 0)
         .single()
         .expect("every date has one midnight in UTC")
 }
 
-fn from_utc_midnight(date: &chrono::DateTime<Tz>) -> Option<Date> {
+fn from_rule_time(date: &chrono::DateTime<Tz>) -> Option<Date> {
     Date::new(
-        date.year().try_into().ok()?,
+        (date.year() - i32::from(YEARS_AHEAD)).try_into().ok()?,
         date.month().try_into().ok()?,
         date.day().try_into().ok()?,
     )
