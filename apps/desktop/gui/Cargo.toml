@@ -15,7 +15,7 @@ hytte-texts = { path = "../../../crates/hytte-texts" }
 icondata_core = "0.1"
 icondata_lu = "0.1"
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system"] }
-rune = { git = "https://github.com/anomalyco/rune", rev = "d04aa428d1ea50281e3973116af439692e8b488f" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "d04aa428d1ea50281e3973116af439692e8b488f", features = ["native-file-dialog"] }
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "sync", "time"] }
 url = "2.5.9"
 
