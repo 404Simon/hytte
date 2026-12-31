@@ -28,6 +28,14 @@ impl Hytte {
         self.change_preferences(|preferences| preferences.show(ids, are_shown))
     }
 
+    pub fn toggle_only_calendar(&self, id: CalendarId, was_shown: bool) -> Result<()> {
+        let copy = self.client.state().copy;
+        self.change_preferences(|preferences| {
+            preferences.show([id], was_shown);
+            preferences.toggle_only(&copy, id);
+        })
+    }
+
     pub fn toggle_folded(&self, project: ProjectId) -> Result<()> {
         self.change_preferences(|preferences| preferences.toggle_folded(project))
     }
