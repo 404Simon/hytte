@@ -52,9 +52,12 @@ const members = createRoute({
   beforeLoad: ({ context: { user } }) => {
     if (user === null) throw redirect({ to: "/login" });
   },
-  loader: async ({ context: { user } }) => {
-    const synced = useCopy.getState().ownerId === user?.id;
-    await Promise.all([loadRepetitions(), !synced && sync()]);
+  loader: {
+    staleReloadMode: "blocking",
+    handler: async ({ context: { user } }) => {
+      const synced = useCopy.getState().ownerId === user?.id;
+      await Promise.all([loadRepetitions(), !synced && sync()]);
+    },
   },
   component: Shell,
 });

@@ -31,3 +31,26 @@ test("another person on the same browser starts empty", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "December" })).toBeVisible();
   await expect(page.getByText("Secret plans")).toBeHidden();
 });
+
+test.describe("without a service worker", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("another person on the same browser waits for their own events", async ({ page }) => {
+    await openBand(page);
+    await openSettings(page);
+    await page.getByRole("button", { name: "Log out" }).click();
+    const loading = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<void>();
+    await page.route("**/changes?*", async (route) => {
+      loading.resolve();
+      await answer.promise;
+      await route.continue();
+    });
+    await logIn(page, await createPerson("Sofia"));
+    await loading.promise;
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(page.getByRole("heading", { level: 1, name: "December" })).toBeHidden();
+    answer.resolve();
+    await expect(page.getByRole("heading", { level: 1, name: "December" })).toBeVisible();
+  });
+});
