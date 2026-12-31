@@ -39,6 +39,7 @@ pub enum LoadError {
 impl From<LoadError> for ApiError {
     fn from(error: LoadError) -> Self {
         match error {
+            LoadError::Download(DownloadError::TooLarge) => Self::CalendarTooLarge,
             LoadError::Download(error) => {
                 tracing::warn!("load a calendar address: {error}");
                 Self::AddressUnreachable

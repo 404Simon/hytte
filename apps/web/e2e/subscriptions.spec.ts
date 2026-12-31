@@ -38,6 +38,9 @@ test("a subscribed calendar shows its events and cannot be edited", async ({ pag
   await dialog.getByLabel("Address").fill("http://10.0.0.1/timetable.ics");
   await dialog.getByRole("button", { name: "Subscribe" }).click();
   await expect(dialog).toContainText("Hytte cannot load this address.");
+  await dialog.getByLabel("Address").fill(`${feed.address}/large.ics`);
+  await dialog.getByRole("button", { name: "Subscribe" }).click();
+  await expect(dialog).toContainText("This calendar is larger than 5 MB.");
   await dialog.getByLabel("Address").fill(`${feed.address}/timetable.ics`);
   await dialog.getByRole("button", { name: "Subscribe" }).click();
   await expect(dialog).toBeHidden();

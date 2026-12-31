@@ -28,7 +28,7 @@ export function SubscribeDialog({ open, onClose }: { open: boolean; onClose: () 
     <Dialog open={open} onClose={onClose} title={texts.create}>
       <Form
         submit={subscribe}
-        messages={{ 422: texts.notACalendar, 502: texts.unreachable }}
+        messages={{ 413: texts.tooLarge, 422: texts.notACalendar, 502: texts.unreachable }}
         label={texts.subscribe}
       >
         <Field

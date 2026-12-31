@@ -309,6 +309,7 @@
     "created": "{calendar} is now in your personal project",
     "notACalendar": "There is no calendar at this address.",
     "unreachable": "Hytte cannot load this address. Check that it is complete.",
+    "tooLarge": "This calendar is larger than 5 MB. Hytte cannot load it.",
     "loaded": "Loaded {day}, {time}",
     "failed": "Cannot be loaded. Last loaded {day}, {time}",
     "projects": "Where to show it",

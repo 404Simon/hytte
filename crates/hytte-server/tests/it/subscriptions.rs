@@ -277,7 +277,7 @@ fn bad_addresses_are_refused() {
     feed.answer_with("200 OK", &"x".repeat(6 * 1024 * 1024));
     assert_eq!(
         band.subscribe(&band.owner, &feed.address()),
-        StatusCode::BAD_GATEWAY
+        StatusCode::PAYLOAD_TOO_LARGE
     );
     assert_eq!(band.subscriptions(&band.owner), Vec::<Value>::new());
 }

@@ -14,9 +14,14 @@ const LECTURE = [
   "",
 ].join("\r\n");
 
+const ANSWERS = new Map<string | undefined, string>([
+  ["/timetable.ics", LECTURE],
+  ["/large.ics", "x".repeat(6 * 1024 * 1024)],
+]);
+
 export async function openFeed() {
   const server = createServer(({ url }, response) => {
-    response.end(url === "/timetable.ics" ? LECTURE : "<title>Log in</title>");
+    response.end(ANSWERS.get(url) ?? "<title>Log in</title>");
   });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
