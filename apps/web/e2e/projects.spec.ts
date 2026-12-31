@@ -60,7 +60,7 @@ test("deleted events come back from the trash", async ({ page }) => {
   await expect(trash).toContainText("The trash is empty.");
   await api.DELETE("/events/{id}", { params: { path: { id: rehearsal } } });
   const item = trash.getByRole("listitem").filter({ hasText: "Rehearsal" });
-  await expect(item).toContainText("1 December 2026");
+  await expect(item).toContainText("1 December 2037");
   await item.getByRole("button", { name: "Restore" }).click();
   await expect(trash).toContainText("The trash is empty.");
   await page.goto("/?view=agenda");

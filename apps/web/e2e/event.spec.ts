@@ -109,7 +109,7 @@ test("an answer given elsewhere appears", async ({ page }) => {
   const guest = sheet.getByRole("listitem").filter({ hasText: "Oskar" });
   await expect(guest).toContainText("No answer yet");
   await oskar.api.PUT("/events/{id}/occurrences/{date}/answer", {
-    params: { path: { id: rehearsal, date: asDay("2026-12-29") } },
+    params: { path: { id: rehearsal, date: asDay("2037-12-29") } },
     body: { answer: "no" },
   });
   await expect(guest).toContainText("Not coming");
@@ -138,7 +138,7 @@ test("long words and links fit into the details and the form of an event", async
     title: word,
     location: link,
     description: `${word}${word} ${link}`,
-    schedule: { span: timed("2026-12-26", "15:00", "16:30") },
+    schedule: { span: timed("2037-12-26", "15:00", "16:30") },
   });
   await page.goto("/?view=agenda");
   await eventOn(page, "Saturday 26 December", word).click();

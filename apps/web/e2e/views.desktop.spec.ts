@@ -20,16 +20,16 @@ test("the keyboard moves between views and weeks", async ({ page }) => {
   await page.keyboard.press("a");
   await expect(page.getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("m");
-  await expect(title).toHaveText("December 2026");
+  await expect(title).toHaveText("December 2037");
 });
 
 test("the logo leads back to the start page", async ({ page }) => {
   await openBand(page);
-  await page.goto("/?view=week&day=2027-03-01");
+  await page.goto("/?view=week&day=2038-03-01");
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("link", { name: "hytte" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("December 2026");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("December 2037");
 });
 
 test("the small month marks the week on screen", async ({ page }) => {
@@ -55,11 +55,11 @@ test("two fingers on a trackpad move one step per swipe", async ({ page }) => {
     }, steps);
   const swipeWithMomentum = [4, 15, 30, 42, 38, 30, 20, 12, 7, 4, 3, 2];
   await wheel(swipeWithMomentum);
-  await expect(title).toHaveText("January 2027");
+  await expect(title).toHaveText("January 2038");
   await wheel(swipeWithMomentum);
-  await expect(title).toHaveText("February 2027");
+  await expect(title).toHaveText("February 2038");
   await wheel(swipeWithMomentum.map((step) => -step));
-  await expect(title).toHaveText("January 2027");
+  await expect(title).toHaveText("January 2038");
 });
 
 test("the days of a week stand exactly below their headings", async ({ page }) => {

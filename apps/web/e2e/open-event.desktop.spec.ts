@@ -19,7 +19,7 @@ async function openRecording(page: Page) {
 for (const view of ["month", "week", "agenda"]) {
   test(`other events fade in the ${view} while one is open`, async ({ page }) => {
     await openBand(page);
-    await page.goto(`/?view=${view}&day=2026-12-28`);
+    await page.goto(`/?view=${view}&day=2037-12-28`);
     const main = page.getByRole("main");
     const recording = main.getByRole("link", { name: "Recording" }).first();
     const rehearsal = main.getByRole("link", { name: "Rehearsal" }).last();
@@ -35,7 +35,7 @@ for (const view of ["month", "week", "agenda"]) {
 
 test("nothing fades when the open event is in another week", async ({ page }) => {
   await openBand(page);
-  await page.goto("/?view=week&day=2026-12-28");
+  await page.goto("/?view=week&day=2037-12-28");
   const main = page.getByRole("main");
   const sheet = await openRecording(page);
   await page.getByRole("button", { name: "Forward" }).click();
@@ -52,7 +52,7 @@ test("an open event comes out from behind the other events of its day", async ({
   const { createEvent } = await openBand(page);
   const titles = ["Load in", "Soundcheck", "Doors", "Support", "Concert", "Encore", "Load out"];
   for (const [index, title] of titles.entries()) {
-    const span = timed("2026-12-16", `${12 + index}:00`, `${12 + index}:30`);
+    const span = timed("2037-12-16", `${12 + index}:00`, `${12 + index}:30`);
     await createEvent({ title, schedule: { span } });
   }
   const main = page.getByRole("main");
@@ -74,7 +74,7 @@ test("an open event comes out from behind the other events of its day", async ({
 test("the other dates of an open series stay visible", async ({ page }) => {
   const { createEvent } = await openBand(page);
   for (const [index, title] of ["Load in", "Soundcheck", "Doors", "Support"].entries()) {
-    const span = timed("2026-12-22", `${12 + index}:00`, `${12 + index}:30`);
+    const span = timed("2037-12-22", `${12 + index}:00`, `${12 + index}:30`);
     await createEvent({ title, schedule: { span } });
   }
   const main = page.getByRole("main");
@@ -101,9 +101,9 @@ test("an event stays open and shows its other dates in other weeks and views", a
   const { createEvent } = await openBand(page);
   await createEvent({
     title: "Concert",
-    schedule: { span: timed("2027-01-05", "10:00", "12:00") },
+    schedule: { span: timed("2038-01-05", "10:00", "12:00") },
   });
-  await page.goto("/?view=week&day=2026-12-28");
+  await page.goto("/?view=week&day=2037-12-28");
   const main = page.getByRole("main");
   const sheet = page.getByRole("dialog", { name: "Rehearsal" });
   const rehearsal = main.getByRole("link", { name: "Rehearsal" });
@@ -116,7 +116,7 @@ test("an event stays open and shows its other dates in other weeks and views", a
   await page.getByRole("link", { name: "Month" }).click();
   await expect(sheet).toContainText("Tuesday 29 December");
   await page.getByRole("button", { name: "Forward" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("February 2027");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("February 2038");
   await expect(rehearsal).not.toHaveCount(0);
   await page.getByRole("button", { name: "Today" }).click();
   await expect(sheet).toBeVisible();

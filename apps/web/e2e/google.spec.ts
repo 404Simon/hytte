@@ -138,7 +138,7 @@ test("a Google calendar can be edited from a shared project", async ({ page, bro
   await expect(access).toHaveValue("edit");
 
   const theirs = await (await browser.newContext()).newPage();
-  await theirs.clock.setFixedTime("2026-12-26T12:00:00Z");
+  await theirs.clock.setFixedTime("2037-12-26T12:00:00Z");
   await theirs.goto("/login");
   await logIn(theirs, mira);
   await expect(theirs.getByRole("heading", { level: 1 })).toContainText("December");

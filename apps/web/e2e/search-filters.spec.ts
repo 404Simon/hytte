@@ -18,7 +18,7 @@ test("calendars narrow the results until the filters are cleared", async ({ page
   await createEvent({
     title: "Concert",
     calendarId: stage.id,
-    schedule: { span: { kind: "allDay", start: asDay("2027-01-09"), end: asDay("2027-01-10") } },
+    schedule: { span: { kind: "allDay", start: asDay("2038-01-09"), end: asDay("2038-01-10") } },
   });
   const { dialog, results } = await openFilters(page);
   await dialog.getByRole("checkbox", { name: "Stage" }).click();
@@ -38,12 +38,12 @@ test("calendars narrow the results until the filters are cleared", async ({ page
 test("a series shows its first date in the chosen days", async ({ page }) => {
   await openBand(page);
   const { dialog, results } = await openFilters(page);
-  await dialog.getByLabel("From").fill("2026-12-07");
-  await dialog.getByLabel("To", { exact: true }).fill("2026-12-20");
+  await dialog.getByLabel("From").fill("2037-12-07");
+  await dialog.getByLabel("To", { exact: true }).fill("2037-12-20");
   await expect(results).toHaveCount(1);
   await expect(results).toContainText("Tue 8 Dec");
-  await dialog.getByLabel("From").fill("2026-12-28");
-  await dialog.getByLabel("To", { exact: true }).fill("2026-12-28");
+  await dialog.getByLabel("From").fill("2037-12-28");
+  await dialog.getByLabel("To", { exact: true }).fill("2037-12-28");
   await expect(results).toHaveCount(1);
   await expect(results).toContainText("Recording");
 });
@@ -68,10 +68,10 @@ test("people and answers narrow the results", async ({ page }) => {
   await createEvent({
     title: "Solo practice",
     audience: { kind: "chosen", members: [nina.id] },
-    schedule: { span: { kind: "allDay", start: asDay("2026-12-27"), end: asDay("2026-12-28") } },
+    schedule: { span: { kind: "allDay", start: asDay("2037-12-27"), end: asDay("2037-12-28") } },
   });
   await api.PUT("/events/{id}/occurrences/{date}/answer", {
-    params: { path: { id: rehearsal, date: asDay("2027-01-05") } },
+    params: { path: { id: rehearsal, date: asDay("2038-01-05") } },
     body: { answer: "no" },
   });
   const { dialog, results } = await openFilters(page);
@@ -84,7 +84,7 @@ test("people and answers narrow the results", async ({ page }) => {
   const answer = dialog.getByLabel("My answer");
   await answer.selectOption("Not coming");
   await expect(results).toHaveCount(1);
-  await expect(results).toContainText("5 Jan 2027");
+  await expect(results).toContainText("5 Jan 2038");
   await answer.selectOption("No answer yet");
   await expect(results).toContainText(["Solo practice", "Recording", "Tue 29 Dec"]);
 });

@@ -25,7 +25,7 @@ async function openInvitation(page: Page) {
       id,
       calendarId: band.calendar.id,
       title: "Picnic",
-      schedule: picnicOn("2026-12-29"),
+      schedule: picnicOn("2037-12-29"),
       audience: { kind: "chosen", members: [band.nina.id] },
     },
   });
@@ -49,7 +49,7 @@ test("an invited person answers a series and hears about changes", async ({ page
   await invites.getByRole("button", { name: "I’m in" }).click();
   await expect(invites).toContainText("No open invites");
 
-  await oskar.PATCH("/events/{id}", { params, body: { schedule: picnicOn("2026-12-30") } });
+  await oskar.PATCH("/events/{id}", { params, body: { schedule: picnicOn("2037-12-30") } });
   await expect(news).toContainText("Oskar moved Picnic");
   await expect(news).toContainText("Tuesday 29 December, 13:00 → Wednesday 30 December, 13:00");
   await expect(news.getByRole("img", { name: "New" })).toBeVisible();
@@ -65,7 +65,7 @@ test("a cancelled date and a new place are news", async ({ page }) => {
   await page.goto("/settings");
 
   await oskar.PATCH("/events/{id}", { params, body: { location: "Lake" } });
-  const date = asDay("2027-01-05");
+  const date = asDay("2038-01-05");
   await oskar.DELETE("/events/{id}/occurrences/{date}", {
     params: { path: { ...params.path, date } },
   });

@@ -3,19 +3,19 @@ import type { Page } from "@playwright/test";
 import { eventOn, openAgenda } from "./band";
 import { expect, test } from "./test";
 
-const DENTIST = ["UID:dentist", "SUMMARY:Dentist fri 15:00", "DTSTART:20270112T083000Z"];
+const DENTIST = ["UID:dentist", "SUMMARY:Dentist fri 15:00", "DTSTART:20380112T083000Z"];
 const TRIP = [
   "UID:trip",
   "SUMMARY:Trip",
-  "DTSTART;VALUE=DATE:20261229",
-  "DTEND;VALUE=DATE:20261231",
+  "DTSTART;VALUE=DATE:20371229",
+  "DTEND;VALUE=DATE:20371231",
 ];
 const COURSE = [
   "UID:course",
   "SUMMARY:Course",
-  "DTSTART:20270113T170000Z",
+  "DTSTART:20380113T170000Z",
   "RRULE:FREQ=WEEKLY;COUNT=5",
-  "EXDATE:20270120T170000Z",
+  "EXDATE:20380120T170000Z",
 ];
 
 function calendarFile(...events: string[][]) {
@@ -48,12 +48,12 @@ test("the events of a file are added one by one", async ({ page }) => {
   await expect(editor).toContainText("Event 1 of 3");
   await expect(editor).toContainText("Hytte could not import everything.");
   await expect(editor.getByLabel("Title")).toHaveValue("Trip");
-  await expect(editor.getByLabel("Ends")).toHaveValue("2026-12-30");
+  await expect(editor.getByLabel("Ends")).toHaveValue("2037-12-30");
   await editor.getByRole("button", { name: "Skip" }).click();
 
   await expect(editor).toContainText("Event 2 of 3");
   await expect(editor.getByLabel("Title")).toHaveValue("Dentist fri 15:00");
-  await expect(editor.getByLabel("Starts")).toHaveValue("2027-01-12T09:30");
+  await expect(editor.getByLabel("Starts")).toHaveValue("2038-01-12T09:30");
   await editor.getByLabel("Title").fill("Dentist");
   await editor.getByRole("button", { name: "Add event" }).click();
 
