@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT content, zone FROM ics_files WHERE subscription_id = ?",
+  "query": "SELECT content, zone FROM ics_files JOIN subscriptions ON id = subscription_id\n         WHERE id = ? AND user_id = ?",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,12 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
       false
     ]
   },
-  "hash": "e7238b0324a980d2787d8103e412d2c941fdb34eff7805f3fbd772ca0f648317"
+  "hash": "24514d0ee94d9f259c15e7d5204fd05a25c8d6b6b36fdf163c02fd8c2247f908"
 }

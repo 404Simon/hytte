@@ -7,7 +7,7 @@ use futures_util::{StreamExt, stream};
 use hytte_core::Zone;
 use hytte_ics::{Event, NotACalendar};
 use serde::Deserialize;
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::SqlitePool;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -21,7 +21,7 @@ use crate::calendars::{Access, Color, SubscriptionId};
 use crate::changes::Live;
 use crate::db::begin_write;
 use crate::error::ApiError;
-use crate::users::Name;
+use crate::users::{Name, UserId};
 use crate::web_client::WebClient;
 
 const AT_ONCE: usize = 8;
@@ -98,12 +98,15 @@ async fn subscribe(
 }
 
 pub async fn events(
-    db: &mut SqliteConnection,
+    db: &SqlitePool,
     id: SubscriptionId,
+    user_id: UserId,
 ) -> Result<Option<Vec<SourceEvent>>, LoadError> {
     let file = sqlx::query!(
-        "SELECT content, zone FROM ics_files WHERE subscription_id = ?",
-        id
+        "SELECT content, zone FROM ics_files JOIN subscriptions ON id = subscription_id
+         WHERE id = ? AND user_id = ?",
+        id,
+        user_id
     )
     .fetch_optional(db)
     .await
