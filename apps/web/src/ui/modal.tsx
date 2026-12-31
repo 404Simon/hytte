@@ -3,6 +3,11 @@ import { type CSSProperties, type ReactNode, useRef } from "react";
 
 const FIRST = "[data-initial-focus]";
 
+function initialFocusOf(popup: HTMLElement | null) {
+  if (popup?.contains(document.activeElement) === true) return false;
+  return popup?.querySelector<HTMLElement>(FIRST) ?? popup;
+}
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -34,7 +39,7 @@ export function Modal({ open, onClose, dock, className, style, children }: Props
         <Base.Popup
           ref={popup}
           data-docked={docked || undefined}
-          initialFocus={() => popup.current?.querySelector<HTMLElement>(FIRST) ?? popup.current}
+          initialFocus={() => initialFocusOf(popup.current)}
           style={style}
           className={`overflow-auto outline-none ${className}`}
         >
