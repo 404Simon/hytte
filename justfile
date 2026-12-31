@@ -7,7 +7,7 @@ default:
 dev: dev-server dev-web
 
 [private]
-dev-server $HYTTE_DATA_DIR="dev-data" $HYTTE_ADMIN_EMAIL="dev@example.org" $HYTTE_ADMIN_PASSWORD="development":
+dev-server $HYTTE_DATA_DIR="dev-data" $HYTTE_ADMIN_EMAIL="dev@example.org" $HYTTE_ADMIN_PASSWORD="development" $HYTTE_METRICS_BIND="127.0.0.1:4801":
     cargo run --package hytte-server
 
 [private]
@@ -21,6 +21,10 @@ prepare-web:
     pnpm install --frozen-lockfile
     pnpm generate
     pnpm wasm
+
+monitoring:
+    docker compose --file docker/monitoring/compose.yml up --detach --wait
+    @echo "Grafana: http://localhost:3002"
 
 prepare-queries:
     mkdir -p target

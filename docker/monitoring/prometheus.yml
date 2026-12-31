@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: hytte
+    static_configs:
+      - targets: [127.0.0.1:4801]
+        labels: { instance: local }
+      - targets: [127.0.0.1:4802]
+        labels: { instance: demo }
