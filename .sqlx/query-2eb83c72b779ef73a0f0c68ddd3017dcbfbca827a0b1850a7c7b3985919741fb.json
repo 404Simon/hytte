@@ -1,0 +1,90 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: EventId\", title AS \"title: Title\",\n                  location AS \"location: Location\",\n                  schedule AS \"schedule: types::Json<Schedule>\",\n                  exceptions AS \"exceptions!: types::Json<Vec<EventException>>\",\n                  reminders AS \"reminders!: types::Json<Reminders>\",\n                  is_chosen AS \"is_chosen!: bool\", locked AS \"locked!: bool\"\n           FROM (\n             SELECT live_events.*, chosen.reminders IS NOT NULL AS is_chosen,\n                    coalesce(chosen.reminders, iif(\n                      schedule ->> '$.span.kind' = 'allDay',\n                      preferences -> '$.reminders.allDay', preferences -> '$.reminders.timed'\n                    )) AS reminders\n             FROM live_events\n             JOIN project_members AS member USING (project_id)\n             LEFT JOIN event_reminders AS chosen\n               ON chosen.event_id = id AND chosen.user_id = member.user_id\n             LEFT JOIN calendar_preferences AS preference\n               ON preference.calendar_id = live_events.calendar_id\n                 AND preference.user_id = member.user_id\n             WHERE member.user_id = ? AND first_day <= ? AND (last_day IS NULL OR last_day >= ?)\n           )\n           JOIN exceptions_by_event ON event_id = id\n           WHERE reminders <> '[]'",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: EventId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title: Title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "location: Location",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "location"
+          }
+        }
+      },
+      {
+        "name": "schedule: types::Json<Schedule>",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "schedule"
+          }
+        }
+      },
+      {
+        "name": "exceptions!: types::Json<Vec<EventException>>",
+        "ordinal": 4,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "reminders!: types::Json<Reminders>",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "is_chosen!: bool",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "locked!: bool",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2eb83c72b779ef73a0f0c68ddd3017dcbfbca827a0b1850a7c7b3985919741fb"
+}

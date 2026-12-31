@@ -85,10 +85,7 @@ fn a_subscription_appears_in_the_personal_project() {
         band.titles(&personal, &band.owner),
         ["Epiphany", "Statistics"]
     );
-    let occurrences: Vec<Value> = band.get(
-        "/occurrences?from=2026-01-01&to=2026-02-01&zone=Europe/Berlin",
-        &band.owner,
-    );
+    let occurrences = band.occurrences(&band.owner, "2026-01-01", "2026-02-01");
     let shown: Vec<_> = occurrences
         .iter()
         .filter(|occurrence| occurrence["title"] != "Epiphany")
@@ -96,7 +93,7 @@ fn a_subscription_appears_in_the_personal_project() {
             (
                 occurrence["title"].as_str().unwrap(),
                 occurrence["location"].as_str().unwrap(),
-                occurrence["span"]["start"]["local"].as_str().unwrap(),
+                occurrence["start"].as_str().unwrap(),
             )
         })
         .collect();
@@ -104,8 +101,8 @@ fn a_subscription_appears_in_the_personal_project() {
         shown,
         [
             ("Statistics", "Room 204", "2026-01-05T09:00:00"),
-            ("Statistics", "Room 204", "2026-01-26T09:00:00"),
             ("Statistics exam", "Great hall", "2026-01-19T14:00:00"),
+            ("Statistics", "Room 204", "2026-01-26T09:00:00"),
         ]
     );
 }

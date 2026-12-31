@@ -1,4 +1,4 @@
-use hytte_core::{Date, Range, Schedule, Span, Zone};
+use hytte_core::{Date, Exception, Range, Schedule, Span, Zone};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use sqlx::{SqlitePool, types};
@@ -8,9 +8,7 @@ use super::EventId;
 use super::answers::has_declined;
 use super::audience::{date_key, is_for};
 use super::exceptions::EventException;
-use super::occurrences::Event;
 use super::text::{Location, Text, Title};
-use crate::calendars::CalendarId;
 use crate::reminders::Reminders;
 use crate::users::UserId;
 
@@ -41,8 +39,8 @@ pub async fn due_reminders(
     )?;
     let [from, to] = [range.from().to_string(), range.to().to_string()];
     let events = sqlx::query!(
-        r#"SELECT id AS "id: EventId", calendar_id AS "calendar_id: CalendarId",
-                  title AS "title: Title", location AS "location: Location",
+        r#"SELECT id AS "id: EventId", title AS "title: Title",
+                  location AS "location: Location",
                   schedule AS "schedule: types::Json<Schedule>",
                   exceptions AS "exceptions!: types::Json<Vec<EventException>>",
                   reminders AS "reminders!: types::Json<Reminders>",
@@ -74,32 +72,34 @@ pub async fn due_reminders(
     let candidates = spawn_blocking(move || {
         let mut candidates = Vec::new();
         for row in events {
-            let event = Event {
-                id: row.id,
-                calendar_id: row.calendar_id,
-                title: row.title,
-                description: Text::default(),
-                location: row.location,
-                schedule: row.schedule,
-                exceptions: row.exceptions,
-            };
-            for occurrence in event.occurrences(&range) {
+            let exceptions = row
+                .exceptions
+                .iter()
+                .filter_map(|exception| Some((exception.date, kind_of(exception)?)))
+                .collect();
+            for occurrence in row.schedule.occurrences(&range, &exceptions) {
                 let start = occurrence.span.starts_at(&zone);
                 if !row.reminders.fall_between(start, after, until) {
                     continue;
                 }
+                let date = occurrence.date;
+                let mut exceptions = row.exceptions.iter();
+                let changes = exceptions
+                    .find(|exception| exception.date == date)
+                    .map(|exception| &exception.changes);
+                let title = changes.and_then(|changes| changes.title.as_ref());
+                let location = changes.and_then(|changes| changes.location.as_ref());
                 let reminder = DueReminder {
                     event_id: row.id,
-                    date: occurrence
-                        .date
-                        .unwrap_or_else(|| occurrence.span.first_day()),
-                    title: Text::shortened(occurrence.title.as_str()),
-                    location: Text::shortened(occurrence.location.as_str()),
+                    date,
+                    title: Text::shortened(title.unwrap_or(&row.title).as_str()),
+                    location: Text::shortened(location.unwrap_or(&row.location).as_str()),
                     span: occurrence.span,
                     start,
                     locked: row.locked,
                 };
-                candidates.push((reminder, date_key(occurrence.date), row.is_chosen));
+                let key = date_key(row.schedule.repeats().then_some(date));
+                candidates.push((reminder, key, row.is_chosen));
             }
         }
         candidates
@@ -114,4 +114,12 @@ pub async fn due_reminders(
         }
     }
     Ok(due)
+}
+
+fn kind_of(exception: &EventException) -> Option<Exception> {
+    if exception.cancelled {
+        Some(Exception::Cancelled)
+    } else {
+        exception.changes.span.clone().map(Exception::Moved)
+    }
 }

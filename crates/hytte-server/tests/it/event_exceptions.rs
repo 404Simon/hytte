@@ -78,7 +78,8 @@ fn one_occurrence_changes_without_the_others() {
         .unwrap();
     assert_eq!(second["title"], "Recording");
     assert_eq!(second["location"], "Cellar");
-    assert_eq!(second["span"], late);
+    assert_eq!(second["start"], "2026-12-09T20:00:00");
+    assert_eq!(second["end"], "2026-12-09T22:00:00");
     let others = december
         .iter()
         .filter(|occurrence| occurrence["title"] == "Practice");

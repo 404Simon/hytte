@@ -1,4 +1,8 @@
-use reqwest::blocking::Response;
+use std::sync::Arc;
+
+use hytte_client::core::Range;
+use hytte_client::types::{Project as Details, ProjectChanges};
+use hytte_client::{DevicePreferences, LocalCopy, Occurrence, Project};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -57,17 +61,58 @@ impl Band {
     }
 
     pub fn occurrences(&self, token: &str, from: &str, to: &str) -> Vec<Value> {
-        self.query(token, from, to, BERLIN).json().unwrap()
-    }
-
-    fn query(&self, token: &str, from: &str, to: &str, zone: &str) -> Response {
-        let path = format!("/occurrences?from={from}&to={to}&zone={zone}");
-        self.send(Method::GET, &path, token, &Value::Null)
+        let zone = BERLIN.parse().unwrap();
+        let range = Range::new(from.parse().unwrap(), to.parse().unwrap(), zone).unwrap();
+        let projects: Vec<Details> = self.get("/projects", token);
+        let projects = projects.into_iter().map(|details| {
+            let path = format!("/projects/{}/changes", *details.id);
+            let changes: ProjectChanges = self.get(&path, token);
+            Arc::new(Project {
+                details,
+                calendars: changes.calendars.into_iter().map(Arc::new).collect(),
+                events: changes
+                    .events
+                    .into_iter()
+                    .map(|event| Arc::new(event.into()))
+                    .collect(),
+            })
+        });
+        let copy = LocalCopy {
+            projects: projects.collect(),
+            ..LocalCopy::default()
+        };
+        copy.occurrences(
+            &DevicePreferences::default(),
+            &range,
+            &BERLIN.parse().unwrap(),
+        )
+        .iter()
+        .map(described)
+        .collect()
     }
 
     pub fn december(&self) -> Vec<Value> {
         self.occurrences(&self.owner, "2026-12-01", "2027-01-01")
     }
+}
+
+fn described(
+    Occurrence {
+        source,
+        seen,
+        wording,
+    }: &Occurrence,
+) -> Value {
+    json!({
+        "eventId": source.event.data.id,
+        "calendarId": source.calendar.id,
+        "date": seen.date,
+        "title": wording.title,
+        "description": wording.description,
+        "location": wording.location,
+        "start": seen.start,
+        "end": seen.end
+    })
 }
 
 #[test]
@@ -93,11 +138,12 @@ fn owners_and_editors_manage_events() {
             [json!({
                 "eventId": event.id,
                 "calendarId": calendar,
-                "date": null,
+                "date": "2026-12-05",
                 "title": "Gig",
                 "description": "Bring the drums",
                 "location": "Club",
-                "span": timed("2026-12-05", "19:00", "21:00")
+                "start": "2026-12-05T19:00:00",
+                "end": "2026-12-05T21:00:00"
             })]
         );
 
@@ -109,7 +155,7 @@ fn owners_and_editors_manage_events() {
         let occurrence = &band.december()[0];
         assert_eq!(occurrence["title"], "Big gig");
         assert_eq!(occurrence["description"], "Bring the drums");
-        assert_eq!(occurrence["span"], timed("2026-12-06", "19:00", "21:00"));
+        assert_eq!(occurrence["start"], "2026-12-06T19:00:00");
 
         let removed = band.send(Method::DELETE, &event.path, token, &Value::Null);
         assert_eq!(removed.status(), StatusCode::NO_CONTENT);
@@ -179,21 +225,6 @@ fn events_move_only_to_calendars_the_person_can_edit() {
 }
 
 #[test]
-fn a_range_contains_the_days_of_the_viewers_time_zone() {
-    let band = Band::new();
-    let calendar = band.calendar(&band.path, "Gigs");
-    band.event(&calendar, "Gig", &once("2026-12-05"));
-    let seen = |from, to, zone| {
-        let occurrences: Vec<Value> = band.query(&band.owner, from, to, zone).json().unwrap();
-        occurrences.len()
-    };
-
-    assert_eq!(seen("2026-12-05", "2026-12-06", BERLIN), 1);
-    assert_eq!(seen("2026-12-06", "2026-12-07", BERLIN), 0);
-    assert_eq!(seen("2026-12-06", "2026-12-07", "Asia/Tokyo"), 1);
-}
-
-#[test]
 fn invalid_requests_are_refused() {
     let band = Band::new();
     let calendar = band.calendar(&band.path, "Gigs");
@@ -210,13 +241,5 @@ fn invalid_requests_are_refused() {
             band.create_event(&band.owner, &body),
             StatusCode::UNPROCESSABLE_ENTITY
         );
-    }
-    for (from, to, zone) in [
-        ("2026-12-02", "2026-12-01", BERLIN),
-        ("2026-01-01", "2028-01-01", BERLIN),
-        ("2026-12-01", "2026-12-02", "Europe/Atlantis"),
-    ] {
-        let response = band.query(&band.owner, from, to, zone);
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 }
