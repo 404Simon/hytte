@@ -13,6 +13,7 @@ mod inbox;
 mod invites;
 mod language;
 mod mail;
+mod monitoring;
 mod networks;
 mod news;
 mod projects;
@@ -34,12 +35,15 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use tokio::net::TcpListener;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::app::AppState;
 use crate::auth::limit::Limiter;
 use crate::changes::Live;
 use crate::config::Config;
 use crate::mail::Mailer;
+use crate::monitoring::CountLogs;
 use crate::push::Push;
 use crate::secrets::Secrets;
 use crate::subscriptions::Google;
@@ -52,9 +56,16 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let config = Config::from_env()?;
-    tracing_subscriber::fmt().with_env_filter(config.log).init();
+    tracing_subscriber::registry()
+        .with(config.log)
+        .with(tracing_subscriber::fmt::layer())
+        .with(CountLogs)
+        .init();
     let shutdown = shutdown::signal()?;
     let db = db::open(&config.data_dir).await?;
+    if let Some(address) = config.metrics_bind {
+        monitoring::serve(address, db.clone(), config.data_dir.clone()).await?;
+    }
     users::ensure_admin(&db, config.first_admin).await?;
     tokio::spawn(trash::purge_hourly(db.clone()));
     let listener = TcpListener::bind(config.bind)

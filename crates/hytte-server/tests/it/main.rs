@@ -21,6 +21,7 @@ mod inbox;
 mod invite_email;
 mod invites;
 mod login_limit;
+mod monitoring;
 mod origin;
 mod password_reset;
 mod preferences;

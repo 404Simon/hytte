@@ -18,6 +18,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::resource::Resource;
+use crate::monitoring;
 use crate::secrets::Secrets;
 use crate::users::Email;
 
@@ -310,7 +311,7 @@ impl Google {
             ("conferenceDataVersion", "1"),
             ("supportsAttachments", "true"),
         ]);
-        self.request(account_id, method, url, body).await
+        monitoring::request("google", self.request(account_id, method, url, body)).await
     }
 
     pub async fn move_event(
@@ -323,7 +324,8 @@ impl Google {
         let mut url = self.url(&["calendars", calendar_id, "events", event_id, "move"]);
         url.query_pairs_mut()
             .extend_pairs([("destination", destination), ("sendUpdates", "all")]);
-        self.request(account_id, Method::POST, url, None).await?;
+        let moved = self.request(account_id, Method::POST, url, None);
+        monitoring::request("google", moved).await?;
         Ok(())
     }
 
@@ -368,7 +370,8 @@ impl Google {
             url.query_pairs_mut()
                 .extend_pairs(query)
                 .extend_pairs(next.iter().map(|token: &String| ("pageToken", token)));
-            let body = self.request(account_id, Method::GET, url, None).await?;
+            let body = self.request(account_id, Method::GET, url, None);
+            let body = monitoring::request("google", body).await?;
             let mut page: Page<T> =
                 serde_json::from_slice(&body).context("read an answer from Google")?;
             items.append(&mut page.items);

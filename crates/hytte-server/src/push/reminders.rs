@@ -10,6 +10,7 @@ use super::message::Recipient;
 use super::{Delivery, Push};
 use crate::events::{DueReminder, due_reminders};
 use crate::language::Language;
+use crate::monitoring;
 use crate::users::UserId;
 
 const MINUTE: u64 = 60;
@@ -19,9 +20,7 @@ const AT_ONCE: usize = 8;
 
 pub async fn send_every_minute(db: SqlitePool, push: Push) {
     loop {
-        if let Err(error) = send_due(&db, &push).await {
-            tracing::error!("send reminders: {error:#}");
-        }
+        monitoring::task("reminders", send_due(&db, &push)).await;
         let now = Timestamp::now().as_second().unsigned_abs();
         tokio::time::sleep(Duration::from_secs(MINUTE - now % MINUTE)).await;
     }
@@ -105,10 +104,8 @@ impl Device {
         let until_start = Duration::try_from(reminder.start.duration_since(now));
         let keep = until_start.unwrap_or_default().max(KEEP_AT_LEAST);
         let endpoint = self.endpoint.parse()?;
-        match push
-            .send(&endpoint, &self.recipient, &content, keep)
-            .await?
-        {
+        let sent = push.send(&endpoint, &self.recipient, &content, keep);
+        match monitoring::request("push", sent).await? {
             Delivery::Accepted => {}
             Delivery::DeviceGone => {
                 sqlx::query!("DELETE FROM push_devices WHERE endpoint = ?", self.endpoint)

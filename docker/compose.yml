@@ -13,6 +13,7 @@ services:
       HYTTE_SMTP_URL:
       HYTTE_MAIL_FROM:
       HYTTE_TRUSTED_PROXIES:
+      HYTTE_METRICS_BIND:
     volumes:
       - ./data:/data
     networks:

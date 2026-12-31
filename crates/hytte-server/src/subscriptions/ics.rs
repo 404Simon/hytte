@@ -21,6 +21,7 @@ use crate::calendars::{Access, Color, SubscriptionId};
 use crate::changes::Live;
 use crate::db::begin_write;
 use crate::error::ApiError;
+use crate::monitoring;
 use crate::users::{Name, UserId};
 use crate::web_client::WebClient;
 
@@ -77,7 +78,7 @@ async fn subscribe(
 ) -> Result<StatusCode, ApiError> {
     let address = details.address;
     let zone = String::from(details.zone);
-    let content = download(&web_client, &address)
+    let content = monitoring::request("ics", download(&web_client, &address))
         .await
         .map_err(LoadError::from)?;
     let calendar = parse(content.clone(), &zone).await?;
@@ -128,9 +129,7 @@ pub async fn refresh_hourly(db: SqlitePool, live: Live, web_client: WebClient) {
     let mut hours = tokio::time::interval(Duration::from_hours(1));
     loop {
         hours.tick().await;
-        if let Err(error) = refresh_all(&db, &live, &web_client).await {
-            tracing::error!("refresh subscriptions: {error:#}");
-        }
+        monitoring::task("ics_refresh", refresh_all(&db, &live, &web_client)).await;
     }
 }
 
@@ -167,7 +166,7 @@ async fn refresh(
     web_client: &WebClient,
     Due { id, address, zone }: &Due,
 ) -> Result<(), LoadError> {
-    let content = download(web_client, address).await?;
+    let content = monitoring::request("ics", download(web_client, address)).await?;
     let calendar = parse(content.clone(), zone).await?;
     store(db, live, *id, content, &calendar).await?;
     Ok(())

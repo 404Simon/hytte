@@ -2,6 +2,7 @@ use std::ops::ControlFlow;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
 use axum::response::Sse;
 use axum::response::sse::{Event, KeepAlive};
 use futures_util::{Stream, stream};
@@ -19,6 +20,7 @@ use crate::calendars::{self, Calendar};
 use crate::changes::{Live, Signal};
 use crate::error::ApiError;
 use crate::events::{self, SyncedEvent};
+use crate::monitoring::LiveConnection;
 use crate::projects::{ProjectId, ProjectRole, is_member, require_role};
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -98,11 +100,13 @@ async fn listen(
     session: Session,
     State(db): State<SqlitePool>,
     State(live): State<Live>,
+    headers: HeaderMap,
 ) -> Sse<impl Stream<Item = Result<Event, axum::Error>>> {
     let listener = Listener {
         session,
         db,
         signals: live.subscribe(),
+        _connection: LiveConnection::open(&headers),
     };
     let events = stream::unfold(listener, async |mut listener| {
         let update = listener.next().await?;
@@ -116,6 +120,7 @@ struct Listener {
     session: Session,
     db: SqlitePool,
     signals: broadcast::Receiver<Signal>,
+    _connection: LiveConnection,
 }
 
 impl Listener {
