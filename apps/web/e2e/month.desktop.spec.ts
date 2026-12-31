@@ -4,8 +4,9 @@ import { expect, test } from "./test";
 test("the month shows repeated and long events", async ({ page }) => {
   await openBand(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("December 2037");
-  await expect(page.getByText("Rehearsal", { exact: true })).toHaveCount(5);
-  await expect(page.getByText("Recording")).toHaveCount(1);
+  const main = page.getByRole("main");
+  await expect(main.getByText("Rehearsal", { exact: true })).toHaveCount(5);
+  await expect(main.getByText("Recording")).toHaveCount(1);
 });
 
 test("a full day lists all its events in a dialog", async ({ page }) => {
@@ -39,18 +40,21 @@ test("moving through the months", async ({ page }) => {
 test("a hidden calendar stays hidden", async ({ page }) => {
   await openBand(page);
   const calendar = page.getByRole("checkbox", { name: "Rehearsals" });
+  const recordings = page.getByRole("link", { name: "Recording" });
   await calendar.click();
   await expect(calendar).not.toBeChecked();
-  await expect(page.getByText("Recording")).toBeHidden();
+  await expect(recordings).toHaveCount(0);
   await page.reload();
   await expect(calendar).not.toBeChecked();
-  await expect(page.getByText("Recording")).toBeHidden();
+  await expect(recordings).toHaveCount(0);
   await calendar.click();
-  await expect(page.getByText("Recording")).toBeVisible();
+  await expect(recordings).toHaveCount(2);
 });
 
 test("the area of a day ends where the next one starts", async ({ page }) => {
   await openBand(page);
+  await page.getByRole("button", { name: "Up next" }).click();
+  await expect(page.getByRole("complementary", { name: "Up next" })).toBeHidden();
   const areaOf = (name: string) =>
     page.getByRole("main").getByRole("button", { name }).boundingBox();
   const tuesday = await areaOf("Tuesday 1 December");

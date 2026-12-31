@@ -20,7 +20,7 @@ export function CreateButton({ className, label = false }: Props) {
       className={`bg-accent text-on-accent transition ease-out hover:brightness-105 active:scale-95 ${className}`}
     >
       <Plus size={22} />
-      {label && editor.create}
+      {label && <span>{editor.create}</span>}
     </button>
   );
 }

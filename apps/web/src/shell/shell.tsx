@@ -8,9 +8,10 @@ import { InvitePrompt } from "../pages/invite-prompt";
 import { renewDevice } from "../reminder/device";
 import { Search } from "../search/search";
 import { useSearchShortcut } from "../search/use-search";
+import { useKeys } from "../ui/use-keys";
 import { useTexts } from "../texts";
 import { Toaster } from "../ui/toast";
-import { Rail } from "./rail";
+import { togglePanel } from "./panels";
 import { Sidebar } from "./sidebar";
 import { Stage } from "./stage";
 import { Tabs } from "./tabs";
@@ -19,14 +20,14 @@ export function Shell() {
   useLiveUpdates();
   useSearchShortcut();
   useFileDrop();
+  useKeys({ s: () => togglePanel("sidebar") });
   useEffect(() => void renewDevice(), []);
   const { online } = useConnection();
   const { connection } = useTexts();
   return (
-    <div className="relative h-full overflow-clip [--rail:76px] [--sidebar:min(80vw,20rem)] [--slide:var(--sidebar)] fold:[--slide:calc(var(--sidebar)-var(--rail))] desktop:grid desktop:grid-cols-[264px_1fr] desktop:grid-rows-1">
+    <div className="relative h-full overflow-clip [--sidebar:min(80vw,20rem)] fold:flex">
       <Sidebar />
       <Stage>
-        <Rail />
         <div className="relative min-w-0 overflow-auto bg-panel fold:rounded-3xl">
           <Outlet />
           {!online && (

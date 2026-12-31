@@ -11,7 +11,7 @@ test("the keyboard moves between views and weeks", async ({ page }) => {
   );
   await page.keyboard.press("ArrowRight");
   await expect(title).toHaveText("Week 53 January");
-  await expect(page.getByText("Recording")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Recording")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await expect(title).toHaveText("Week 51 December");
@@ -35,7 +35,7 @@ test("the logo leads back to the start page", async ({ page }) => {
 test("the small month marks the week on screen", async ({ page }) => {
   await openBand(page);
   const marked = page
-    .getByRole("complementary")
+    .getByRole("complementary", { name: "Projects and calendars" })
     .getByRole("button", { name: "December", pressed: true });
   await expect(marked).toHaveCount(0);
   await page.keyboard.press("w");

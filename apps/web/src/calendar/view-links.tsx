@@ -28,7 +28,7 @@ export function ViewLinks({ className, icons = false, labels = false }: Props) {
         className={className}
       >
         {icons && <Icon size={22} />}
-        {labels && calendar.views[name]}
+        {labels && <span>{calendar.views[name]}</span>}
       </Link>
     );
   });

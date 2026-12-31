@@ -5,7 +5,7 @@ import { expect, test } from "./test";
 
 async function openSidebar(page: Page) {
   const band = await openAgenda(page);
-  const sidebar = page.getByRole("complementary");
+  const sidebar = page.getByRole("complementary", { name: "Projects and calendars" });
   const button = page.getByRole("button", { name: "Projects and calendars" });
   await expect(sidebar).toBeHidden();
   await button.click();

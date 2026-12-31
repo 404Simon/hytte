@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { useToday } from "../time/clock";
 import { addDays, addMonths, type Day, isSameMonth, startOfMonth, startOfWeek } from "../time/days";
+import { useLayout } from "../shell/panels";
 import { PHONE, useMedia } from "../ui/use-media";
 
 export const VIEWS = ["month", "week", "agenda"] as const;
@@ -21,7 +22,8 @@ export function useCalendar() {
   const phone = useMedia(PHONE);
   const search: Place = useSearch({ strict: false });
   const navigate = useNavigate();
-  const daysInWeek = phone ? 3 : 7;
+  const isNarrow = useLayout((layout) => layout.isNarrow);
+  const daysInWeek = isNarrow ? 3 : 7;
   const complete = ({ view = phone ? "agenda" : "month", day = today }: Place): Position => ({
     view,
     day,

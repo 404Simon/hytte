@@ -8,14 +8,22 @@ import { InboxLink } from "../inbox/inbox-link";
 import { SearchButton } from "../search/search-button";
 import { useTexts } from "../texts";
 import { Logo } from "../ui/logo";
+import { PHONE, useMedia } from "../ui/use-media";
+import { IncompleteMark } from "./incomplete-mark";
+import { PanelButton } from "./panel-button";
+import { usePanel } from "./panels";
 import { ProjectNav } from "./project-nav";
 import { useSidebar } from "./use-sidebar";
 
 const ITEM =
-  "flex items-center gap-3 rounded-xl p-2.5 max-desktop:py-3 font-semibold text-soft hover:bg-hover aria-[current=page]:bg-hover aria-[current=page]:text-ink";
+  "flex h-10 w-full items-center gap-3 overflow-hidden rounded-xl px-[9px] font-semibold whitespace-nowrap text-soft hover:bg-hover aria-[current=page]:bg-hover aria-[current=page]:text-ink pointer-coarse:h-11 *:shrink-0";
+const FADING =
+  "transition-[opacity,visibility] duration-200 group-data-collapsed/sidebar:invisible group-data-collapsed/sidebar:opacity-0 fold:w-57 shrink-0";
 
 export function Sidebar() {
-  const { settings } = useTexts();
+  const { settings, sidebar } = useTexts();
+  const phone = useMedia(PHONE);
+  const docked = usePanel("sidebar");
   const { open, close } = useSidebar();
   const aside = useRef<HTMLElement>(null);
 
@@ -36,24 +44,39 @@ export function Sidebar() {
     <aside
       ref={aside}
       tabIndex={-1}
+      aria-label={sidebar.title}
+      data-collapsed={(!phone && !docked) || undefined}
       className={clsx(
-        "flex min-h-0 flex-col gap-6 px-4 py-4 outline-none max-desktop:absolute max-desktop:inset-y-0 max-desktop:left-0 max-desktop:w-(--sidebar) max-desktop:pt-[max(1rem,env(safe-area-inset-top))] max-desktop:pb-[max(1rem,env(safe-area-inset-bottom))]",
-        !open &&
-          "max-desktop:invisible max-desktop:transition-[visibility] max-desktop:duration-400",
+        "group/sidebar flex min-h-0 flex-col gap-5 overflow-clip px-4.5 py-4 outline-none fold:w-66 fold:shrink-0 fold:transition-[width] fold:duration-300 fold:ease-out fold:data-collapsed:w-19 max-fold:absolute max-fold:inset-y-0 max-fold:left-0 max-fold:w-(--sidebar) max-fold:pt-[max(1rem,env(safe-area-inset-top))] max-fold:pb-[max(1rem,env(safe-area-inset-bottom))]",
+        !open && "max-fold:invisible max-fold:transition-[visibility] max-fold:duration-400",
       )}
     >
-      <div className="flex items-center justify-between">
-        <Link to="/" className="transition ease-out hover:brightness-110 active:scale-97">
-          <Logo />
-        </Link>
-        <SearchButton className="grid max-desktop:hidden size-10 place-items-center rounded-full text-soft hover:bg-hover" />
+      <div className="grid gap-3">
+        <div className="flex h-10 items-center gap-2.5">
+          <PanelButton
+            panel="sidebar"
+            label={sidebar.title}
+            className="relative shrink-0 text-soft hover:bg-hover hover:text-ink max-fold:hidden"
+          >
+            <IncompleteMark />
+          </PanelButton>
+          <Link
+            to="/"
+            className={`${FADING} ease-out hover:brightness-110 active:scale-97 fold:w-auto`}
+          >
+            <Logo />
+          </Link>
+        </div>
+        <SearchButton label className={`${ITEM} max-fold:hidden`} />
       </div>
-      <div className="max-desktop:hidden">
+      <div className={`${FADING} max-fold:hidden`}>
         <MiniMonth />
       </div>
-      <ProjectNav />
+      <div className={`${FADING} flex min-h-0 flex-1 flex-col`}>
+        <ProjectNav />
+      </div>
       <div>
-        <InboxLink label className={`${ITEM} max-desktop:hidden`} />
+        <InboxLink label className={`${ITEM} max-fold:hidden`} />
         <Link to="/settings" className={ITEM}>
           <UserRound size={22} />
           {settings.title}

@@ -11,17 +11,14 @@ export function Stage({ children }: { children: ReactNode }) {
   return (
     <div
       data-open={open || undefined}
-      style={{ translate: open ? `max(0px, var(--slide) + ${distance}px)` : undefined }}
+      style={{ translate: open ? `max(0px, var(--sidebar) + ${distance}px)` : undefined }}
       className={clsx(
-        "group/stage relative h-full max-fold:overflow-clip max-fold:bg-side max-desktop:duration-400 max-desktop:ease-out",
-        !dragging && "max-desktop:transition-[translate,border-radius,box-shadow]",
-        open && "pointer-events-none max-fold:rounded-4xl max-fold:shadow-2xl",
+        "relative h-full min-w-0 flex-1 max-fold:overflow-clip max-fold:bg-side max-fold:duration-400 max-fold:ease-out",
+        !dragging && "max-fold:transition-[translate,border-radius,box-shadow]",
+        open && "pointer-events-none rounded-4xl shadow-2xl",
       )}
     >
-      <div
-        inert={open}
-        className="grid h-full fold:grid-cols-[var(--rail)_1fr] fold:py-2 fold:pr-2 desktop:grid-cols-1 desktop:grid-rows-1"
-      >
+      <div inert={open} className="grid h-full grid-rows-1 fold:py-2 fold:pr-2">
         {children}
       </div>
       {open && (
@@ -29,7 +26,7 @@ export function Stage({ children }: { children: ReactNode }) {
           type="button"
           aria-label={sidebar.close}
           onClick={close}
-          className="pointer-events-auto absolute inset-0 z-6 touch-none fold:left-(--rail)"
+          className="pointer-events-auto absolute inset-0 z-6 touch-none"
           {...handlers}
         />
       )}
