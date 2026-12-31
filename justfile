@@ -58,17 +58,17 @@ check-portable:
 check-android:
     ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 
+[private]
 [working-directory: "apps/web"]
-check-web: prepare-web
-    pnpm typecheck
-    pnpm lint
+build-web: prepare-web
     pnpm build
 
 [working-directory: "apps/web"]
-e2e: check-web
-    cargo build --package hytte-server --package fake-google --locked
-    pnpm e2e --project instance
+check-web: build-web
+    pnpm typecheck
+    pnpm lint
 
 [working-directory: "apps/web"]
-e2e-webkit:
-    pnpm e2e --project webkit
+e2e *tests="--project instance": build-web
+    cargo build --package hytte-server --package fake-google --locked
+    pnpm e2e {{ tests }}
