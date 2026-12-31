@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,7 +74,7 @@ fun WeekView(state: CalendarState, wide: Boolean, daysInWeek: Int, bottom: Dp, c
     val morning = with(LocalDensity.current) { (Hour * MORNING).roundToPx() }
     val scroll = rememberScrollState(morning)
     val hours = if (wide) 52.dp else 42.dp
-    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+    DayPager(pager) { page ->
         val first = paging.firstOn(page)
         val week by produceState<Week?>(null, copy, first) { value = copy.week(first, daysInWeek) }
         Column(Modifier.padding(end = if (wide) 14.dp else 8.dp)) {

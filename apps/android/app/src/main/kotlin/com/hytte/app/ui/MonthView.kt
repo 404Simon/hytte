@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,7 +61,7 @@ fun MonthView(state: CalendarState, wide: Boolean, bottom: Dp) {
         state.monthSwipe = MonthSwipe(pager, paging)
         onDispose { state.monthSwipe = null }
     }
-    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+    DayPager(pager) { page ->
         val month = paging.firstOn(page)
         val day by remember(page) { derivedStateOf { state.dayOn(page, paging) } }
         val show = { shown: LocalDate -> state.day = shown }
