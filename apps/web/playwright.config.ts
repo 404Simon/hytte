@@ -8,6 +8,7 @@ const GOOGLE_PORT = "4813";
 const DATA_DIR = "../../target/e2e";
 const COMPACT = "*.compact.spec.ts";
 const DESKTOP = "*.desktop.spec.ts";
+const PHONE = "*.phone.spec.ts";
 const INSTANCE = "*.instance.spec.ts";
 const DESKTOP_SIZE = { width: 1440, height: 1000 };
 const CI = process.env["CI"] !== undefined;
@@ -26,7 +27,7 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testIgnore: [COMPACT, INSTANCE],
+      testIgnore: [COMPACT, PHONE, INSTANCE],
       use: {
         viewport: DESKTOP_SIZE,
         launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
@@ -34,7 +35,7 @@ export default defineConfig({
     },
     {
       name: "fold",
-      testIgnore: [DESKTOP, INSTANCE],
+      testIgnore: [DESKTOP, PHONE, INSTANCE],
       use: { viewport: { width: 852, height: 883 }, hasTouch: true },
     },
     {
@@ -50,7 +51,7 @@ export default defineConfig({
     },
     {
       name: "webkit",
-      testIgnore: [COMPACT, INSTANCE],
+      testIgnore: [COMPACT, PHONE, INSTANCE],
       use: {
         ...devices["Desktop Safari"],
         baseURL: `https://localhost:${HTTPS_PORT}`,

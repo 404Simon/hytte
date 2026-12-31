@@ -7,7 +7,7 @@ import { expect, test } from "./test";
 async function openSidebar(page: Page) {
   const band = await openBand(page);
   await band.addCalendar("Concerts");
-  const sidebar = page.getByRole("complementary");
+  const sidebar = page.getByRole("complementary", { name: "Projects and calendars" });
   const project = sidebar.getByRole("region", { name: "Band" });
   const calendars = project.getByRole("listitem");
   await expect(calendars).toHaveText(["Concerts", "Rehearsals"]);
@@ -129,7 +129,9 @@ test("new events go to a calendar that is not hidden", async ({ page }) => {
       hiddenCalendars: [calendar.id],
     },
   });
-  await expect(page.getByRole("complementary").getByRole("listitem")).toHaveText(["Concerts"]);
+  await expect(
+    page.getByRole("complementary", { name: "Projects and calendars" }).getByRole("listitem"),
+  ).toHaveText(["Concerts"]);
   await page.keyboard.press("n");
   const editor = page.getByRole("dialog", { name: "New event" });
   await expect(editor.getByRole("radio", { name: "Concerts" })).toBeChecked();

@@ -9,9 +9,9 @@ test("the week shows events at their time", async ({ page }) => {
   await expect(today).toContainText("Soundcheck");
   await expect(today).toContainText("15:00");
   await page.getByRole("button", { name: "Forward" }).click();
-  await expect(page.getByText("Recording")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Recording")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Recording")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Recording")).toBeVisible();
 });
 
 test("the agenda lists the days with events", async ({ page }) => {

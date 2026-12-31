@@ -139,6 +139,7 @@
     "allDay": "Ganztägig",
     "until": "bis {day}",
     "nothing": "Nichts geplant",
+    "next": "Als Nächstes",
     "more": "{count} weitere",
     "back": "Zurück",
     "forward": "Weiter",

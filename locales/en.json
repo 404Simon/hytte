@@ -139,6 +139,7 @@
     "allDay": "All day",
     "until": "until {day}",
     "nothing": "Nothing planned",
+    "next": "Up next",
     "more": "{count} more",
     "back": "Back",
     "forward": "Forward",

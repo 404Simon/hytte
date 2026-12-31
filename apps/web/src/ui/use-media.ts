@@ -1,7 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 export const PHONE = "(width < 37.5rem)";
-export const DESKTOP = "(width >= 62.5rem)";
 export const WIDE = "(width >= 85rem)";
 
 export function useMedia(query: string): boolean {
