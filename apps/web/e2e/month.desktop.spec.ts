@@ -3,7 +3,7 @@ import { expect, test } from "./test";
 
 test("the month shows repeated and long events", async ({ page }) => {
   await openBand(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("December 2026");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("December 2037");
   await expect(page.getByText("Rehearsal", { exact: true })).toHaveCount(5);
   await expect(page.getByText("Recording")).toHaveCount(1);
 });
@@ -25,15 +25,15 @@ test("moving through the months", async ({ page }) => {
   await openBand(page);
   const month = page.getByRole("heading", { level: 1 });
   await page.getByRole("button", { name: "Forward" }).click();
-  await expect(month).toHaveText("January 2027");
+  await expect(month).toHaveText("January 2038");
   await page.reload();
-  await expect(month).toHaveText("January 2027");
+  await expect(month).toHaveText("January 2038");
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(month).toHaveText("December 2026");
+  await expect(month).toHaveText("December 2037");
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(month).toHaveText("November 2026");
+  await expect(month).toHaveText("November 2037");
   await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(month).toHaveText("December 2026");
+  await expect(month).toHaveText("December 2037");
 });
 
 test("a hidden calendar stays hidden", async ({ page }) => {
@@ -63,7 +63,7 @@ test("long titles and links fit into the dialog of a day", async ({ page }) => {
   await createEvent({
     title: "Introduction to bioinformatics for translational medicine",
     location: `https://example.org/${"meeting".repeat(20)}`,
-    schedule: { span: timed("2026-12-26", "09:00", "10:00") },
+    schedule: { span: timed("2037-12-26", "09:00", "10:00") },
   });
   await createToday("Donaudampfschifffahrtsgesellschaftskapitänsversammlung");
   await createToday("Dinner");

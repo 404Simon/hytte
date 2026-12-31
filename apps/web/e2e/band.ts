@@ -35,7 +35,7 @@ export async function openBand(page: Page) {
   ) => api.POST("/events", { body: { id: newEventId(), calendarId: calendar.id, ...event } });
 
   const createToday = (title: string) =>
-    createEvent({ title, schedule: { span: timed("2026-12-26", "15:00", "16:30") } });
+    createEvent({ title, schedule: { span: timed("2037-12-26", "15:00", "16:30") } });
 
   const rehearsal = newEventId();
   await createEvent({
@@ -43,13 +43,13 @@ export async function openBand(page: Page) {
     title: "Rehearsal",
     location: "Studio 4",
     schedule: {
-      span: timed("2026-12-01", "19:00", "21:30"),
+      span: timed("2037-12-01", "19:00", "21:30"),
       repeat: { rule: "FREQ=WEEKLY", end: { kind: "never" } },
     },
   });
-  await createEvent({ title: "Recording", schedule: { span: allDay("2026-12-28", "2027-01-02") } });
+  await createEvent({ title: "Recording", schedule: { span: allDay("2037-12-28", "2038-01-02") } });
 
-  await page.clock.setFixedTime("2026-12-26T12:00:00Z");
+  await page.clock.setFixedTime("2037-12-26T12:00:00Z");
   await page.goto("/login");
   await logIn(page, nina);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("December");
