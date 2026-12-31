@@ -1087,7 +1087,7 @@ dependencies = [
 
 [[package]]
 name = "fake-google"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1597,7 +1597,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-android"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "futures-util",
  "hytte-client",
@@ -1613,7 +1613,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-api"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "hytte-core",
  "json-serde",
@@ -1628,7 +1628,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-cli"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1647,7 +1647,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-client"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "futures-util",
  "hytte-api",
@@ -1666,7 +1666,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-core"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "jiff",
@@ -1684,7 +1684,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-desktop-core"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -1701,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-ics"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "calcard",
  "hytte-core",
@@ -1713,7 +1713,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-server"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1758,7 +1758,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-texts"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "hytte-client",
  "jiff",
@@ -1767,7 +1767,7 @@ dependencies = [
 
 [[package]]
 name = "hytte-wasm"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "hytte-core",
  "hytte-ics",
