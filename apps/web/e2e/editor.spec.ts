@@ -20,7 +20,9 @@ async function openEditor(page: Page) {
 async function edit(page: Page, day: string, name: string) {
   await eventOn(page, day, name).click();
   await page.getByRole("dialog", { name }).getByRole("button", { name: "Edit" }).click();
-  return page.getByRole("dialog", { name: "Edit event" });
+  const editor = page.getByRole("dialog", { name: "Edit event" });
+  await expect(editor).toBeFocused();
+  return editor;
 }
 
 async function close(page: Page, name: string) {

@@ -43,6 +43,7 @@ async function editLecture(page: Page) {
   const event = page.getByRole("dialog", { name: "Statistics" });
   await event.getByRole("button", { name: "Edit" }).click();
   const editor = page.getByRole("dialog", { name: "Edit event" });
+  await expect(editor).toBeFocused();
   return { google, event, editor };
 }
 
