@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.5.0](https://github.com/404Simon/hytte/compare/v1.4.0...v1.5.0) (2026-12-31)
+
+
+### Features
+
+* add a Grafana dashboard and test stack ([13dee76](https://github.com/404Simon/hytte/commit/13dee761fab0410dd6341c007733be6f0589c2da))
+* **android:** show one calendar with a double tap ([b0557f2](https://github.com/404Simon/hytte/commit/b0557f29ba3b826b2ea48757bb9d8d2356918516))
+* count events that Hytte cannot read ([4341bad](https://github.com/404Simon/hytte/commit/4341badda2a024b412f2f4fef5975a8c8e8ec5d8))
+* **desktop:** install released builds with Nix ([877a2f4](https://github.com/404Simon/hytte/commit/877a2f45f32055c6d99dfc397539dd5d1e3aeb0c))
+* **desktop:** toggle the sidebar and agenda ([7a57fb1](https://github.com/404Simon/hytte/commit/7a57fb1cb4e7cd2e6fbff5d522a99e9b0fb37122))
+* **server:** export Prometheus metrics ([d4dcc1f](https://github.com/404Simon/hytte/commit/d4dcc1f0b97bfda126dbb9e75712c44e2d7f798f))
+* **web:** toggle the sidebar and agenda ([9e0bbb9](https://github.com/404Simon/hytte/commit/9e0bbb913b507ea71db152436d5e9f6208053333))
+
+
+### Bug Fixes
+
+* **android:** keep normal swipes from snapping back ([7ae238b](https://github.com/404Simon/hytte/commit/7ae238b1f85cc7a989f251c1f7e1ac100df37b1a))
+* **desktop:** open the file dialog for imports ([4b73fae](https://github.com/404Simon/hytte/commit/4b73fae39f24f74792963edc7d7ea0153e72384f))
+* say when a calendar is too large ([747de48](https://github.com/404Simon/hytte/commit/747de48fd4e4cd3fe5336ea820de2f2ca91e28ec))
+* say when the server disk is full ([96609eb](https://github.com/404Simon/hytte/commit/96609eb8285f55bfb95567bef2fc3de8361804ef))
+* **web:** keep the focus when a dialog opens slowly ([e6b96f3](https://github.com/404Simon/hytte/commit/e6b96f3cbd894f16b771a1584920155093dccade))
+* **web:** load a new person's events first ([4241e2c](https://github.com/404Simon/hytte/commit/4241e2cf74f0e4eac92ad6063b3bc59b7e06d446))
+
+
+### Performance Improvements
+
+* **core:** stop counting after the last date ([f6dd196](https://github.com/404Simon/hytte/commit/f6dd196ed8ecb7640604cfc346a4e8260d2de801))
+* **server:** read a calendar before locking ([177dedb](https://github.com/404Simon/hytte/commit/177dedb3d426c9c3dfaa52909f05fc0a5995f869))
+
 ## [1.4.0](https://github.com/404Simon/hytte/compare/v1.3.0...v1.4.0) (2026-12-30)
 
 
