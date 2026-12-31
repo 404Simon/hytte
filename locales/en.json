@@ -86,6 +86,7 @@
     "gateway": "The proxy in front of the server refused access. Check the HTTP headers.",
     "noServer": "No Hytte server answers at this address.",
     "tooManyAttempts": "Too many attempts. Try again in {minutes} min.",
+    "diskFull": "The server has no space left. Nothing was saved. An admin has to free some space.",
     "unexpected": "Something went wrong. Please try again."
   },
   "projects": {

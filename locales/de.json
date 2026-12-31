@@ -86,6 +86,7 @@
     "gateway": "Der Proxy vor dem Server hat den Zugriff verweigert. Prüfe die HTTP-Header.",
     "noServer": "Unter dieser Adresse antwortet kein Hytte-Server.",
     "tooManyAttempts": "Zu viele Versuche. Versuche es in {minutes} Min. noch einmal.",
+    "diskFull": "Auf dem Server ist kein Platz mehr. Es wurde nichts gespeichert. Ein Admin muss Platz schaffen.",
     "unexpected": "Das hat nicht geklappt. Bitte versuche es noch einmal."
   },
   "projects": {
