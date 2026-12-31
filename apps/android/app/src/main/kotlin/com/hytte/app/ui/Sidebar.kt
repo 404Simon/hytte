@@ -1,5 +1,6 @@
 package com.hytte.app.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +55,8 @@ private val RowShape = RoundedCornerShape(12.dp)
 private val MarkShape = RoundedCornerShape(7.dp)
 
 private val ProjectView.listedCalendars get() = calendars.filter { it.isListed }
+
+private class Tap(val at: Long, val wasShown: Boolean)
 
 @Composable
 private fun listedProjects() = LocalCopy.current.overview.projects.filter { it.isListed }
@@ -116,7 +120,12 @@ private fun ProjectGroup(project: ProjectView, edges: ScrollEdges, handle: Modif
             edges,
             place = { id, position -> placeCalendar(project.id, id, position.toUShort()) },
         ) { calendar, handle ->
-            CalendarRow(calendar, handle) { notices.attempt({ showCalendars(listOf(calendar.id), it) }) }
+            CalendarRow(
+                calendar,
+                handle,
+                show = { notices.attempt({ showCalendars(listOf(calendar.id), it) }) },
+                toggleOnly = { wasShown -> notices.attempt({ toggleOnlyCalendar(calendar.id, wasShown) }) },
+            )
         }
     }
 }
@@ -128,12 +137,24 @@ private fun RowToggle(icon: ImageVector, label: String, isOn: Boolean, change: (
 ) { Icon(icon, label, Modifier.size(18.dp), LocalPalette.current.faint) }
 
 @Composable
-private fun CalendarRow(calendar: CalendarView, handle: Modifier, show: (Boolean) -> Unit) {
+fun CalendarRow(
+    calendar: CalendarView,
+    handle: Modifier,
+    show: (Boolean) -> Unit,
+    toggleOnly: (wasShown: Boolean) -> Unit,
+) {
+    val doubleTapMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var firstTap by remember { mutableStateOf<Tap?>(null) }
     val palette = LocalPalette.current
     val tones = remember(palette, calendar.color) { tones(palette, calendar.color) }
     Row(
         Modifier.fillMaxWidth().height(RowHeight).clip(RowShape)
-            .toggleable(calendar.isShown, role = Role.Checkbox, onValueChange = show).then(handle)
+            .toggleable(calendar.isShown, role = Role.Checkbox) { isShown ->
+                val now = SystemClock.uptimeMillis()
+                val first = firstTap?.takeIf { now - it.at < doubleTapMillis }
+                firstTap = if (first == null) Tap(now, wasShown = !isShown) else null
+                if (first == null) show(isShown) else toggleOnly(first.wasShown)
+            }.then(handle)
             .padding(horizontal = 14.dp),
         Arrangement.spacedBy(14.dp),
         Alignment.CenterVertically,
