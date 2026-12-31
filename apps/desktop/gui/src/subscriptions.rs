@@ -17,6 +17,7 @@ use crate::state::{Dialog, State};
 use crate::theme::{self, Palette, Tones, poster};
 use crate::widgets::{DIALOG_WIDTH, Look, button, dialog, enabled, pressable, select};
 
+const PAYLOAD_TOO_LARGE: u16 = 413;
 const UNPROCESSABLE: u16 = 422;
 const BAD_GATEWAY: u16 = 502;
 
@@ -147,6 +148,7 @@ fn create(s: &mut State, _: &mut Tx) {
     s.perform(
         Area::Dialog,
         &[
+            (PAYLOAD_TOO_LARGE, texts.too_large),
             (UNPROCESSABLE, texts.not_a_calendar),
             (BAD_GATEWAY, texts.unreachable),
         ],

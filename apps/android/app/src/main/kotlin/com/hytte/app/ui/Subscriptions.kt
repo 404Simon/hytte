@@ -19,6 +19,7 @@ import com.hytte.app.client.SubscriptionId
 import com.hytte.app.client.SubscriptionView
 import com.hytte.app.client.usualColor
 import java.net.HttpURLConnection.HTTP_BAD_GATEWAY
+import java.net.HttpURLConnection.HTTP_ENTITY_TOO_LARGE
 
 private const val UNPROCESSABLE = 422
 
@@ -53,6 +54,7 @@ private fun NewSubscriptionSheet(close: () -> Unit, refresh: () -> Unit) {
     val notices = LocalNotices.current
     val created = stringResource(R.string.subscriptions_created, "${name.text}")
     val messages = mapOf(
+        HTTP_ENTITY_TOO_LARGE to stringResource(R.string.subscriptions_tooLarge),
         UNPROCESSABLE to stringResource(R.string.subscriptions_notACalendar),
         HTTP_BAD_GATEWAY to stringResource(R.string.subscriptions_unreachable),
     )

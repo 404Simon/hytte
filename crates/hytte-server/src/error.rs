@@ -18,6 +18,7 @@ pub enum ApiError {
     MailFailed(anyhow::Error),
     AddressUnreachable,
     NotACalendar,
+    CalendarTooLarge,
     GoogleDisabled,
     GoogleFailed(anyhow::Error),
     Internal(anyhow::Error),
@@ -60,6 +61,7 @@ impl IntoResponse for ApiError {
             Self::NotAMember | Self::NotACalendar => {
                 StatusCode::UNPROCESSABLE_ENTITY.into_response()
             }
+            Self::CalendarTooLarge => StatusCode::PAYLOAD_TOO_LARGE.into_response(),
             Self::AddressUnreachable => StatusCode::BAD_GATEWAY.into_response(),
             Self::TooManyRequests { retry_after } => {
                 let seconds = retry_after.as_secs() + 1;
