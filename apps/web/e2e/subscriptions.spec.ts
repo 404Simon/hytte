@@ -55,6 +55,13 @@ test("a subscribed calendar shows its events and cannot be edited", async ({ pag
   await expect(event.getByRole("button", { name: "Delete" })).toBeHidden();
 });
 
+test("a subscription says how many events are missing", async ({ page }) => {
+  using feed = await openFeed();
+  await openBand(page);
+  await expect(await subscribe(page, `${feed.address}/partial.ics`)).toBeHidden();
+  await expect(subscription(page)).toContainText("Events that Hytte cannot read: 1");
+});
+
 test("a project sees only busy times until the owner shows the details", async ({ page }) => {
   using feed = await openFeed();
   const { addMember } = await openBand(page);

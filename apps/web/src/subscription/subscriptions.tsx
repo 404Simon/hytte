@@ -47,6 +47,11 @@ export function Subscriptions() {
               <span className="block text-sm font-semibold text-(--slab-soft)">
                 {statusOf(subscription)}
               </span>
+              {subscription.unreadable > 0 && (
+                <span className="block text-sm font-semibold text-(--slab-soft)">
+                  {fill(texts.unreadable, { count: String(subscription.unreadable) })}
+                </span>
+              )}
             </button>
           </li>
         ))}

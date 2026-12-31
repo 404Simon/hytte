@@ -3,7 +3,7 @@ mod extras;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use self::extras::write_extras;
-use super::super::source::SourceEvent;
+use super::super::source::{SourceCalendar, SourceEvent};
 use crate::events::{Answer, Changes, ImportedEvent};
 use hytte_core::{Date, InvalidSpan, Moment, Repeat, RepeatEnd, Schedule, Shape, Span, Zone};
 use hytte_ics::{Details, Exception, read_recurrence};
@@ -128,7 +128,7 @@ enum Unreadable {
     Recurrence,
 }
 
-pub fn events(resources: Vec<Resource>, zone: &Zone) -> Vec<SourceEvent> {
+pub fn calendar(resources: Vec<Resource>, zone: &Zone) -> SourceCalendar {
     let mut changed: BTreeMap<String, Vec<Resource>> = BTreeMap::new();
     let mut events = Vec::new();
     for resource in resources {
@@ -149,17 +149,24 @@ pub fn events(resources: Vec<Resource>, zone: &Zone) -> Vec<SourceEvent> {
         .flatten()
         .filter(|event| !event.is_cancelled())
         .map(|event| (event, Vec::new()));
-    series
-        .into_iter()
-        .chain(single)
-        .filter(|(event, _)| event.event_type != "workingLocation")
-        .filter_map(|(event, changed)| {
-            let id = event.id.clone();
-            read(event, &changed, zone)
-                .inspect_err(|error| tracing::warn!("read the Google event {id}: {error}"))
-                .ok()
-        })
-        .collect()
+    let mut calendar = SourceCalendar {
+        events: Vec::new(),
+        unreadable: 0,
+    };
+    for (event, changed) in series.into_iter().chain(single) {
+        if event.event_type == "workingLocation" {
+            continue;
+        }
+        let id = event.id.clone();
+        match read(event, &changed, zone) {
+            Ok(event) => calendar.events.push(event),
+            Err(error) => {
+                tracing::warn!("read the Google event {id}: {error}");
+                calendar.unreadable += 1;
+            }
+        }
+    }
+    calendar
 }
 
 fn read(event: Resource, changed: &[Resource], zone: &Zone) -> Result<SourceEvent, Unreadable> {

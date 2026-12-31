@@ -3,7 +3,6 @@ use hytte_client::types::{
     SubscriptionDetails, SubscriptionId,
 };
 use hytte_texts::{Texts, fill};
-use jiff::Timestamp;
 use rune::{El, Tx, col, row, text};
 
 use crate::action::Area;
@@ -52,22 +51,10 @@ pub fn list(s: &State, p: &Palette, subscriptions: &[Subscription]) -> El {
 }
 
 fn subscription_row(s: &State, p: &Palette, subscription: &Subscription) -> El {
-    let texts = &s.phrases.texts.subscriptions;
     let Subscription {
-        id,
-        name,
-        color,
-        failed,
-        loaded_at,
-        ..
+        id, name, color, ..
     } = subscription;
-    let loaded = s
-        .zone
-        .local(Timestamp::from_second(*loaded_at).unwrap_or_default());
-    let status = if *failed { texts.failed } else { texts.loaded };
-    let day = s.phrases.dates.short_day(loaded.date());
-    let time = s.phrases.dates.time(loaded);
-    let status = fill(status, &[("day", &day), ("time", &time)]);
+    let status = s.phrases.subscription_status(subscription, &s.zone);
     let tones = Tones::of(p, color);
     let (id, name, color) = (*id, name.clone(), color.clone());
     pressable(

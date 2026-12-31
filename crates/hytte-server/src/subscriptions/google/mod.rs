@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use self::client::{AccountId, GoogleError, ListedCalendar};
 pub use self::client::{Endpoints, Google};
-pub use self::sync::{events_of as events, sync};
+pub use self::sync::{calendar, sync};
 use super::{create, show_in_personal_project};
 use crate::app::AppState;
 use crate::auth::session::{AdminSession, Session};
@@ -360,13 +360,13 @@ async fn subscribe(
     for resource in &loaded.events {
         sync::store(&mut tx, id, resource).await?;
     }
-    let events = events(&mut tx, id).await?;
+    let calendar = calendar(&mut tx, id).await?;
     let access = if loaded.editable {
         Access::Edit
     } else {
         Access::Details
     };
-    let changes = show_in_personal_project(&mut tx, id, &session.user, access, &events).await?;
+    let changes = show_in_personal_project(&mut tx, id, &session.user, access, &calendar).await?;
     remind_by_default(&mut tx, id, session.user.id, listed.reminders()?).await?;
     live.commit(tx, &changes).await?;
     Ok(Json(AddedCalendar { id }))

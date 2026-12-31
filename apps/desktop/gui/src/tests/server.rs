@@ -386,7 +386,7 @@ fn administered(route: (&str, &str), body: &Value) -> (u16, Value) {
 fn subscription(id: &str, name: &str, source: &Value) -> Value {
     json!({
         "id": id, "name": name, "color": "#33b679", "source": source, "links": [],
-        "failed": false, "loadedAt": 1_767_000_000,
+        "failed": false, "loadedAt": 1_767_000_000, "unreadable": 0,
     })
 }
 

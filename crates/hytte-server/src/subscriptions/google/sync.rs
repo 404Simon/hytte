@@ -20,7 +20,7 @@ use crate::changes::{Change, Live, Signal};
 use crate::db::begin_write;
 use crate::events::{Answer, Extras, ImportedEvent, Unsent, arrived, reject, sent, unsent_events};
 use crate::projects::ProjectId;
-use crate::subscriptions::source::{SourceEvent, fill_all};
+use crate::subscriptions::source::{SourceCalendar, fill_all};
 use crate::users::UserId;
 
 const EVERY: Duration = Duration::from_mins(1);
@@ -181,8 +181,8 @@ impl Synced {
         let mut tx = begin_write(db).await?;
         let mut changes = Vec::new();
         for subscription_id in touched {
-            let events = events_of(&mut tx, subscription_id).await?;
-            changes.extend(fill_all(&mut tx, subscription_id, &events).await?);
+            let calendar = calendar(&mut tx, subscription_id).await?;
+            changes.extend(fill_all(&mut tx, subscription_id, &calendar).await?);
         }
         live.commit(tx, &changes).await?;
         Ok(())
@@ -429,8 +429,8 @@ impl Synced {
             for resource in &changes.events {
                 self.store(&mut tx, resource).await?;
             }
-            let events = events_of(&mut tx, self.subscription_id).await?;
-            updates.extend(fill_all(&mut tx, self.subscription_id, &events).await?);
+            let calendar = calendar(&mut tx, self.subscription_id).await?;
+            updates.extend(fill_all(&mut tx, self.subscription_id, &calendar).await?);
         }
         live.commit(tx, &updates).await?;
         Ok(())
@@ -549,10 +549,10 @@ async fn forget(
     Ok(())
 }
 
-pub async fn events_of(
+pub async fn calendar(
     db: &mut SqliteConnection,
     subscription_id: SubscriptionId,
-) -> anyhow::Result<Vec<SourceEvent>> {
+) -> anyhow::Result<SourceCalendar> {
     let zone = sqlx::query_scalar!(
         "SELECT zone FROM google_calendars WHERE subscription_id = ?",
         subscription_id
@@ -570,7 +570,7 @@ pub async fn events_of(
     .into_iter()
     .map(|types::Json(resource)| resource)
     .collect();
-    Ok(resource::events(resources, &zone))
+    Ok(resource::calendar(resources, &zone))
 }
 
 async fn stop_editing(

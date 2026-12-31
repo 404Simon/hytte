@@ -312,6 +312,7 @@
     "tooLarge": "Dieser Kalender ist größer als 5 MB. Hytte kann ihn nicht laden.",
     "loaded": "Geladen am {day}, {time}",
     "failed": "Kann nicht geladen werden. Zuletzt geladen am {day}, {time}",
+    "unreadable": "Termine, die Hytte nicht lesen kann: {count}",
     "projects": "Wo er zu sehen ist",
     "access": {
       "none": "Verborgen",

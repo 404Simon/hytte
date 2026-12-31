@@ -5,8 +5,7 @@ use hytte_client::types::{
     Access, Address, CalendarDetails, Color, CreateSubscription, Language, LinkDetails, ProjectId,
     Source, Subscription, SubscriptionDetails, SubscriptionId,
 };
-use hytte_texts::{Phrases, fill};
-use jiff::Timestamp;
+use hytte_texts::Phrases;
 
 use crate::failure::{Failure, Result};
 use crate::hytte::Hytte;
@@ -78,22 +77,13 @@ impl Hytte {
 }
 
 fn subscription_view(subscription: Subscription, phrases: Phrases) -> SubscriptionView {
-    let texts = &phrases.texts.subscriptions;
-    let loaded = Timestamp::from_second(subscription.loaded_at).unwrap_or_default();
-    let loaded = own_zone().local(loaded);
-    let day = phrases.dates.short_day(loaded.date());
-    let time = phrases.dates.time(loaded);
-    let status = if subscription.failed {
-        texts.failed
-    } else {
-        texts.loaded
-    };
+    let status = phrases.subscription_status(&subscription, &own_zone());
     let links = subscription.links.into_iter();
     SubscriptionView {
         id: subscription.id,
         name: subscription.name.0,
         color: subscription.color,
-        status: fill(status, &[("day", &day), ("time", &time)]),
+        status,
         is_editable: matches!(subscription.source, Source::Google { editable: true, .. }),
         links: links.map(|link| (link.project_id, link.access)).collect(),
     }

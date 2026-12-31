@@ -12,6 +12,11 @@ use crate::events::{
 use crate::projects::ProjectId;
 use crate::users::UserId;
 
+pub struct SourceCalendar {
+    pub events: Vec<SourceEvent>,
+    pub unreadable: usize,
+}
+
 pub struct SourceEvent {
     pub source: String,
     pub details: Details,
@@ -112,8 +117,16 @@ pub async fn fill(
 pub async fn fill_all(
     db: &mut SqliteConnection,
     id: SubscriptionId,
-    events: &[SourceEvent],
+    SourceCalendar { events, unreadable }: &SourceCalendar,
 ) -> anyhow::Result<Vec<Change>> {
+    let unreadable = i64::try_from(*unreadable)?;
+    sqlx::query!(
+        "UPDATE subscriptions SET unreadable = ? WHERE id = ?",
+        unreadable,
+        id
+    )
+    .execute(&mut *db)
+    .await?;
     let calendar_ids = sqlx::query_scalar!(
         r#"SELECT id AS "id: CalendarId" FROM calendars WHERE subscription_id = ?"#,
         id

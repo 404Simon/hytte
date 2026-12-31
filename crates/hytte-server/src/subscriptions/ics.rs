@@ -13,7 +13,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::download::{Address, DownloadError, download};
-use super::source::{SourceEvent, fill_all};
+use super::source::{SourceCalendar, SourceEvent, fill_all};
 use super::{create, show_in_personal_project};
 use crate::app::AppState;
 use crate::auth::session::Session;
@@ -80,7 +80,7 @@ async fn subscribe(
     let content = download(&web_client, &address)
         .await
         .map_err(LoadError::from)?;
-    let events = parse(content.clone(), &zone).await?;
+    let calendar = parse(content.clone(), &zone).await?;
     let mut tx = begin_write(&db).await?;
     let id = create(&mut tx, &session.user, &details.name, &details.color).await?;
     sqlx::query!(
@@ -93,16 +93,16 @@ async fn subscribe(
     .execute(&mut *tx)
     .await?;
     let changes =
-        show_in_personal_project(&mut tx, id, &session.user, Access::Details, &events).await?;
+        show_in_personal_project(&mut tx, id, &session.user, Access::Details, &calendar).await?;
     live.commit(tx, &changes).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-pub async fn events(
+pub async fn calendar(
     db: &SqlitePool,
     id: SubscriptionId,
     user_id: UserId,
-) -> Result<Option<Vec<SourceEvent>>, LoadError> {
+) -> Result<Option<SourceCalendar>, LoadError> {
     let file = sqlx::query!(
         "SELECT content, zone FROM ics_files JOIN subscriptions ON id = subscription_id
          WHERE id = ? AND user_id = ?",
@@ -168,23 +168,20 @@ async fn refresh(
     Due { id, address, zone }: &Due,
 ) -> Result<(), LoadError> {
     let content = download(web_client, address).await?;
-    let events = parse(content.clone(), zone).await?;
-    store(db, live, *id, content, &events).await?;
+    let calendar = parse(content.clone(), zone).await?;
+    store(db, live, *id, content, &calendar).await?;
     Ok(())
 }
 
-async fn parse(content: String, zone: &str) -> Result<Vec<SourceEvent>, LoadError> {
+async fn parse(content: String, zone: &str) -> Result<SourceCalendar, LoadError> {
     let zone: Zone = zone.parse().map_err(anyhow::Error::from)?;
     let calendar = tokio::task::spawn_blocking(move || hytte_ics::Calendar::parse(&content, &zone))
         .await
         .map_err(anyhow::Error::from)??;
-    if calendar.unreadable > 0 {
-        tracing::warn!(
-            "a subscription has {} unreadable events",
-            calendar.unreadable
-        );
-    }
-    Ok(calendar.events.into_iter().map(SourceEvent::from).collect())
+    Ok(SourceCalendar {
+        events: calendar.events.into_iter().map(SourceEvent::from).collect(),
+        unreadable: calendar.unreadable,
+    })
 }
 
 async fn store(
@@ -192,7 +189,7 @@ async fn store(
     live: &Live,
     id: SubscriptionId,
     content: String,
-    events: &[SourceEvent],
+    calendar: &SourceCalendar,
 ) -> anyhow::Result<()> {
     let mut tx = begin_write(db).await?;
     sqlx::query!(
@@ -208,7 +205,7 @@ async fn store(
     )
     .execute(&mut *tx)
     .await?;
-    let changes = fill_all(&mut tx, id, events).await?;
+    let changes = fill_all(&mut tx, id, calendar).await?;
     live.commit(tx, &changes).await?;
     Ok(())
 }

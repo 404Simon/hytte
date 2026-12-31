@@ -16,7 +16,7 @@ use uuid::Uuid;
 use self::download::Address;
 pub use self::google::{Endpoints, Google, sync as sync_google};
 pub use self::ics::refresh_hourly;
-use self::source::{Link, SourceEvent, fill};
+use self::source::{Link, SourceCalendar, fill, fill_all};
 use crate::app::AppState;
 use crate::auth::session::Session;
 use crate::calendars::{Access, CalendarId, Color, SubscriptionId};
@@ -45,6 +45,7 @@ struct Subscription {
     source: types::Json<Source>,
     loaded_at: i64,
     failed: bool,
+    unreadable: i64,
     #[schema(value_type = Vec<LinkedProject>)]
     links: types::Json<Vec<LinkedProject>>,
 }
@@ -83,7 +84,7 @@ async fn list(
     let subscriptions = sqlx::query_as!(
         Subscription,
         r#"SELECT id AS "id: SubscriptionId", name AS "name: Name", color AS "color: Color",
-                  loaded_at, failed AS "failed: bool",
+                  loaded_at, failed AS "failed: bool", unreadable,
                   coalesce(
                     (
                       SELECT json_object('kind', 'address', 'address', address)
@@ -189,7 +190,7 @@ async fn link(
     Path((id, project_id)): Path<(SubscriptionId, ProjectId)>,
     Json(LinkDetails { access }): Json<LinkDetails>,
 ) -> Result<StatusCode, ApiError> {
-    let file_events = ics::events(&db, id, session.user.id).await?;
+    let file = ics::calendar(&db, id, session.user.id).await?;
     let mut tx = begin_write(&db).await?;
     require_subscription(&mut tx, id, session.user.id).await?;
     require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
@@ -197,11 +198,11 @@ async fn link(
         return Err(ApiError::Forbidden);
     }
     let link = save_link(&mut tx, id, project_id, access).await?;
-    let events = match file_events {
-        Some(events) => events,
-        None => google::events(&mut tx, id).await?,
+    let calendar = match file {
+        Some(calendar) => calendar,
+        None => google::calendar(&mut tx, id).await?,
     };
-    let mut changes = fill(&mut tx, &link, &events).await?;
+    let mut changes = fill(&mut tx, &link, &calendar.events).await?;
     changes.push(Change::updated(project_id, link.calendar_id));
     live.commit(tx, &changes).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -297,7 +298,7 @@ async fn show_in_personal_project(
     id: SubscriptionId,
     user: &User,
     access: Access,
-    events: &[SourceEvent],
+    calendar: &SourceCalendar,
 ) -> anyhow::Result<Vec<Change>> {
     let project_id = sqlx::query_scalar!(
         r#"SELECT id AS "id: ProjectId" FROM projects WHERE personal_of = ?"#,
@@ -306,7 +307,7 @@ async fn show_in_personal_project(
     .fetch_one(&mut *db)
     .await?;
     let link = save_link(db, id, project_id, access).await?;
-    let mut changes = fill(db, &link, events).await?;
+    let mut changes = fill_all(db, id, calendar).await?;
     changes.push(Change::updated(project_id, link.calendar_id));
     Ok(changes)
 }
