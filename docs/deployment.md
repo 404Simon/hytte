@@ -97,6 +97,16 @@ sudo dnf install hytte
 
 ### Nix
 
+Add the flake to your inputs:
+
+```nix
+inputs.hytte.url = "github:404Simon/hytte";
+```
+
+Then import `hytte.nixosModules.default` in NixOS or `hytte.homeModules.default` in Home Manager. The module installs both programs and starts the background service when you log in. `nix flake update hytte` gets the newest release.
+
+Without either:
+
 ```sh
 nix profile install github:404Simon/hytte
 ```
