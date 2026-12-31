@@ -28,5 +28,6 @@ export function explain(failure: unknown, messages: Messages, texts: Texts): str
     const minutes = Math.max(1, Math.ceil(failure.retryAfterSeconds / 60));
     return fill(texts.errors.tooManyAttempts, { minutes: String(minutes) });
   }
+  if (failure.status === 507) return texts.errors.diskFull;
   return messages[failure.status] ?? texts.errors.unexpected;
 }

@@ -230,6 +230,7 @@ impl Phrases {
     #[must_use]
     pub fn error(&self, error: &Error, messages: &[(u16, &str)]) -> String {
         const TOO_MANY_REQUESTS: u16 = 429;
+        const INSUFFICIENT_STORAGE: u16 = 507;
 
         let texts = &self.texts.errors;
         match error {
@@ -247,6 +248,10 @@ impl Phrases {
                     &[("minutes", &minutes.to_string())],
                 )
             }
+            Error::Refused {
+                status: INSUFFICIENT_STORAGE,
+                ..
+            } => texts.disk_full.to_owned(),
             Error::Refused { status, .. } => messages
                 .iter()
                 .find(|(refused, _)| refused == status)

@@ -80,8 +80,50 @@ impl IntoResponse for ApiError {
             }
             Self::Internal(error) => {
                 tracing::error!("{error:#}");
-                StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                if is_disk_full(&error) {
+                    StatusCode::INSUFFICIENT_STORAGE.into_response()
+                } else {
+                    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                }
             }
         }
+    }
+}
+
+fn is_disk_full(error: &anyhow::Error) -> bool {
+    const SQLITE_FULL: &str = "13";
+
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<sqlx::Error>())
+        .filter_map(sqlx::Error::as_database_error)
+        .any(|error| error.code().as_deref() == Some(SQLITE_FULL))
+}
+
+#[cfg(test)]
+mod tests {
+    use anyhow::Context;
+    use sqlx::{Connection, SqliteConnection, raw_sql};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_full_disk_has_its_own_answer() {
+        let mut db = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        let limit = "CREATE TABLE notes (text BLOB); PRAGMA max_page_count = 2";
+        raw_sql(limit).execute(&mut db).await.unwrap();
+        let mut status_of = async |statement: &'static str| {
+            let error = raw_sql(statement).execute(&mut db).await.unwrap_err();
+            let error = Err::<(), _>(error).context("save").unwrap_err();
+            ApiError::from(error).into_response().status()
+        };
+        assert_eq!(
+            status_of("INSERT INTO notes VALUES (zeroblob(100000))").await,
+            StatusCode::INSUFFICIENT_STORAGE
+        );
+        assert_eq!(
+            status_of("INSERT INTO missing VALUES (1)").await,
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
     }
 }
