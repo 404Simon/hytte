@@ -189,6 +189,7 @@ async fn link(
     Path((id, project_id)): Path<(SubscriptionId, ProjectId)>,
     Json(LinkDetails { access }): Json<LinkDetails>,
 ) -> Result<StatusCode, ApiError> {
+    let file_events = ics::events(&db, id, session.user.id).await?;
     let mut tx = begin_write(&db).await?;
     require_subscription(&mut tx, id, session.user.id).await?;
     require_role(&mut *tx, project_id, &session.user, ProjectRole::Editor).await?;
@@ -196,7 +197,7 @@ async fn link(
         return Err(ApiError::Forbidden);
     }
     let link = save_link(&mut tx, id, project_id, access).await?;
-    let events = match ics::events(&mut tx, id).await? {
+    let events = match file_events {
         Some(events) => events,
         None => google::events(&mut tx, id).await?,
     };
