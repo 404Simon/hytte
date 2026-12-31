@@ -72,6 +72,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
 }
 
@@ -240,5 +242,10 @@ dependencies {
     implementation(libs.lucide)
     implementation("org.rustls:rustls-platform-verifier:$certificatesVersion")
 
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
