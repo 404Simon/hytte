@@ -13,6 +13,7 @@ use crate::users::FirstAdmin;
 
 pub struct Config {
     pub bind: SocketAddr,
+    pub metrics_bind: Option<SocketAddr>,
     pub data_dir: PathBuf,
     pub web_dir: PathBuf,
     pub log: EnvFilter,
@@ -27,6 +28,7 @@ impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
         Ok(Self {
             bind: parse("HYTTE_BIND")?.unwrap_or_else(|| ([0, 0, 0, 0], 4800).into()),
+            metrics_bind: parse("HYTTE_METRICS_BIND")?,
             data_dir: parse("HYTTE_DATA_DIR")?.unwrap_or_else(|| "/data".into()),
             web_dir: parse("HYTTE_WEB_DIR")?.unwrap_or_else(|| "/usr/share/hytte".into()),
             log: parse("HYTTE_LOG")?.unwrap_or_else(|| EnvFilter::new("info")),

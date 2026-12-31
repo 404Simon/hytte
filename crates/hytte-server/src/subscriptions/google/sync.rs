@@ -19,6 +19,7 @@ use crate::calendars::{CalendarId, SubscriptionId};
 use crate::changes::{Change, Live, Signal};
 use crate::db::begin_write;
 use crate::events::{Answer, Extras, ImportedEvent, Unsent, arrived, reject, sent, unsent_events};
+use crate::monitoring;
 use crate::projects::ProjectId;
 use crate::subscriptions::source::{SourceCalendar, fill_all};
 use crate::users::UserId;
@@ -48,9 +49,7 @@ pub async fn sync(db: SqlitePool, live: Live, google: Google) {
                 Ok(Signal::Shutdown) | Err(RecvError::Closed) => return,
             },
         };
-        if let Err(error) = sync_all(&db, &live, &google, load_all).await {
-            tracing::error!("sync with Google: {error:#}");
-        }
+        monitoring::task("google_sync", sync_all(&db, &live, &google, load_all)).await;
     }
 }
 

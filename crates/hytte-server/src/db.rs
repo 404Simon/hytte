@@ -1,6 +1,8 @@
 use std::path::Path;
+use std::time::Instant;
 
 use anyhow::Context;
+use metrics::histogram;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
 use sqlx::{SqlitePool, SqliteTransaction};
 
@@ -23,5 +25,8 @@ pub async fn open(data_dir: &Path) -> anyhow::Result<SqlitePool> {
 }
 
 pub async fn begin_write(db: &SqlitePool) -> sqlx::Result<SqliteTransaction<'static>> {
-    db.begin_with("BEGIN IMMEDIATE").await
+    let start = Instant::now();
+    let transaction = db.begin_with("BEGIN IMMEDIATE").await;
+    histogram!("hytte_database_write_wait_seconds").record(start.elapsed());
+    transaction
 }

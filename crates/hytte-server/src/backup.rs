@@ -6,17 +6,16 @@ use jiff::{SignedDuration, Timestamp};
 use sqlx::SqlitePool;
 use tokio::fs::{self, File};
 
-use crate::{db, push, secrets};
+use crate::{db, monitoring, push, secrets};
 
+const DIR: &str = "backup";
 const DAY: i64 = 24 * 60 * 60;
 const ONE_O_CLOCK: i64 = 60 * 60;
 
 pub async fn run_nightly(db: SqlitePool, data_dir: PathBuf) {
     loop {
         tokio::time::sleep(until_night(Timestamp::now()).unsigned_abs()).await;
-        if let Err(error) = back_up(&db, &data_dir).await {
-            tracing::error!("back up the data: {error:#}");
-        }
+        monitoring::task("backup", back_up(&db, &data_dir)).await;
     }
 }
 
@@ -25,8 +24,12 @@ fn until_night(now: Timestamp) -> SignedDuration {
     SignedDuration::from_secs(DAY - since_last)
 }
 
+pub fn file(data_dir: &Path) -> PathBuf {
+    data_dir.join(DIR).join(db::FILE)
+}
+
 async fn back_up(db: &SqlitePool, data_dir: &Path) -> anyhow::Result<()> {
-    let dir = data_dir.join("backup");
+    let dir = data_dir.join(DIR);
     fs::create_dir_all(&dir).await?;
     for key in [secrets::KEY_FILE, push::KEY_FILE] {
         fs::copy(data_dir.join(key), dir.join(key))
@@ -43,7 +46,7 @@ async fn back_up(db: &SqlitePool, data_dir: &Path) -> anyhow::Result<()> {
         .execute(db)
         .await?;
     File::open(&unfinished).await?.sync_all().await?;
-    fs::rename(&unfinished, dir.join(db::FILE)).await?;
+    fs::rename(&unfinished, file(data_dir)).await?;
     Ok(())
 }
 

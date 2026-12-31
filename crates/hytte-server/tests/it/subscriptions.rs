@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use crate::band::{Band, eventually};
 use crate::feed::Feed;
 
-const LECTURE: &str = "BEGIN:VEVENT\r
+pub const LECTURE: &str = "BEGIN:VEVENT\r
 UID:lecture\r
 DTSTART;TZID=Europe/Berlin:20260105T090000\r
 DTEND;TZID=Europe/Berlin:20260105T103000\r
@@ -44,7 +44,7 @@ impl Band {
             .status()
     }
 
-    fn subscribed(&self, address: &str) -> String {
+    pub fn subscribed(&self, address: &str) -> String {
         assert_eq!(self.subscribe(&self.owner, address), StatusCode::NO_CONTENT);
         let subscriptions = self.subscriptions(&self.owner);
         format!(

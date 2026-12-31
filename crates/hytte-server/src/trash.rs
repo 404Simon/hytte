@@ -14,9 +14,9 @@ use crate::auth::{known_networks, reset};
 use crate::calendars::{CalendarId, Color};
 use crate::error::ApiError;
 use crate::events::{EventId, Title};
-use crate::news;
 use crate::projects::{ProjectId, ProjectRole, require_role};
 use crate::users::Name;
+use crate::{monitoring, news};
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(show))
@@ -110,18 +110,20 @@ pub async fn purge_hourly(db: SqlitePool) {
     let mut hours = tokio::time::interval(Duration::from_hours(1));
     loop {
         hours.tick().await;
-        for purged in [
-            purge(&db).await,
-            news::purge_read(&db).await,
-            session::delete_expired(&db).await,
-            reset::delete_expired(&db).await,
-            known_networks::delete_old(&db).await,
-        ] {
-            if let Err(error) = purged {
-                tracing::error!("delete old data: {error:#}");
-            }
-        }
+        monitoring::task("cleanup", delete_old(&db)).await;
     }
+}
+
+async fn delete_old(db: &SqlitePool) -> sqlx::Result<()> {
+    [
+        purge(db).await,
+        news::purge_read(db).await,
+        session::delete_expired(db).await,
+        reset::delete_expired(db).await,
+        known_networks::delete_old(db).await,
+    ]
+    .into_iter()
+    .collect()
 }
 
 async fn purge(db: &SqlitePool) -> sqlx::Result<()> {

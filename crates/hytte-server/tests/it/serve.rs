@@ -17,6 +17,7 @@ fn answers_health_checks_until_terminated() {
 fn refuses_to_start_with_invalid_settings() {
     for (name, value) in [
         ("HYTTE_BIND", "nowhere"),
+        ("HYTTE_METRICS_BIND", "nowhere"),
         ("HYTTE_LOG", "hytte=loud"),
         ("HYTTE_TRUSTED_PROXIES", "proxy"),
         ("HYTTE_SMTP_URL", "mail.example.org"),

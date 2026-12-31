@@ -22,6 +22,7 @@ use crate::auth::limit::Limiter;
 use crate::changes::Live;
 use crate::error::ApiError;
 use crate::mail::Mailer;
+use crate::monitoring::track_request;
 use crate::networks::Networks;
 use crate::push::{self, Push};
 use crate::subscriptions::Google;
@@ -56,6 +57,7 @@ pub fn router(state: AppState, web_dir: &Path) -> Router {
         .layer(map_response(web::secure))
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
+        .layer(from_fn(track_request))
         .with_state(state)
 }
 

@@ -7,6 +7,7 @@ use lettre::transport::smtp::{self, AsyncSmtpTransportBuilder};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 use crate::language::{EmailText, Language};
+use crate::monitoring;
 use crate::public_url::PublicUrl;
 use crate::users::{Email, Name};
 
@@ -121,7 +122,7 @@ impl Mailer {
             .subject(fill(&text.subject, values))
             .header(ContentType::TEXT_PLAIN)
             .body(fill(&text.body, values))?;
-        self.transport.send(message).await?;
+        monitoring::request("email", self.transport.send(message)).await?;
         Ok(())
     }
 }

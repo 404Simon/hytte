@@ -1,0 +1,119 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH sources AS (\n             SELECT subscriptions.id, failed, unreadable, expired\n             FROM subscriptions\n             LEFT JOIN google_calendars ON subscription_id = subscriptions.id\n             LEFT JOIN google_accounts ON google_accounts.id = account_id\n           ),\n           calendar_events AS (\n             SELECT sources.id AS source, expired\n             FROM live_events\n             JOIN calendars ON calendars.id = calendar_id\n             LEFT JOIN sources ON sources.id = subscription_id\n           ),\n           recent_users AS (\n             SELECT user_id, max(last_used_at) AS last_used_at FROM sessions GROUP BY user_id\n           )\n           SELECT\n             (SELECT count(*) FROM users) AS \"users!: i64\",\n             (SELECT count(*) FROM recent_users\n              WHERE last_used_at > unixepoch('now', '-7 days')) AS \"weekly_users!: i64\",\n             (SELECT count(*) FROM recent_users\n              WHERE last_used_at > unixepoch('now', '-30 days')) AS \"monthly_users!: i64\",\n             (SELECT count(*) FROM projects WHERE personal_of IS NULL) AS \"projects!: i64\",\n             (SELECT count(*) FROM push_devices) AS \"push_devices!: i64\",\n             (SELECT count(*) FROM calendar_events WHERE source IS NULL) AS \"own_events!: i64\",\n             (SELECT count(*) FROM calendar_events\n              WHERE source IS NOT NULL AND expired IS NULL) AS \"ics_events!: i64\",\n             (SELECT count(*) FROM calendar_events\n              WHERE expired IS NOT NULL) AS \"google_events!: i64\",\n             (SELECT count(*) FROM sources\n              WHERE expired IS NULL AND NOT failed) AS \"ics_synced!: i64\",\n             (SELECT count(*) FROM sources\n              WHERE expired IS NULL AND failed) AS \"ics_failed!: i64\",\n             (SELECT count(*) FROM sources\n              WHERE expired = 0 AND NOT failed) AS \"google_synced!: i64\",\n             (SELECT count(*) FROM sources\n              WHERE expired = 0 AND failed) AS \"google_failed!: i64\",\n             (SELECT count(*) FROM sources WHERE expired = 1) AS \"google_expired!: i64\",\n             (SELECT coalesce(sum(unreadable), 0) FROM sources) AS \"unreadable!: i64\",\n             (SELECT count(*) FROM unsent_removals)\n               + (SELECT count(*) FROM imported_events WHERE unsent > 0) AS \"unsent!: i64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "users!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "weekly_users!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "monthly_users!: i64",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "projects!: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "push_devices!: i64",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "own_events!: i64",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "ics_events!: i64",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "google_events!: i64",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "ics_synced!: i64",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "ics_failed!: i64",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "google_synced!: i64",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "google_failed!: i64",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "google_expired!: i64",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "unreadable!: i64",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "unsent!: i64",
+        "ordinal": 14,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1f89f34493ad3cd6b90935bd7ffc0984bf9a33c8580e3986242c2e892903fac1"
+}

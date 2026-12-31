@@ -16,18 +16,24 @@ pub const PASSWORD: &str = "correct horse";
 pub struct Server {
     process: Child,
     url: String,
+    metrics_url: String,
 }
 
 impl Server {
     pub fn start(command: &mut Command) -> Self {
         let mut process = command.spawn().unwrap();
-        let logs = BufReader::new(process.stdout.take().unwrap());
-        let url = logs
+        let mut logs = BufReader::new(process.stdout.take().unwrap())
             .lines()
-            .map_while(Result::ok)
-            .find_map(|line| Some(line.split_once("listening on ")?.1.to_owned()))
-            .expect("the server listens");
-        Self { process, url }
+            .map_while(Result::ok);
+        let mut address_after = |text: &str| {
+            logs.find_map(|line| Some(line.split_once(text)?.1.to_owned()))
+                .expect("the server listens")
+        };
+        Self {
+            metrics_url: address_after("metrics on "),
+            url: address_after("listening on "),
+            process,
+        }
     }
 
     pub fn start_with_mail(data_dir: &Path, smtp_url: &str) -> Self {
@@ -45,6 +51,11 @@ impl Server {
 
     pub fn address(&self) -> &str {
         &self.url
+    }
+
+    pub fn metrics(&self) -> String {
+        let response = Client::new().get(&self.metrics_url).send().unwrap();
+        response.error_for_status().unwrap().text().unwrap()
     }
 
     pub fn page(&self, path: &str) -> RequestBuilder {
@@ -172,6 +183,7 @@ pub fn command(data_dir: &Path) -> Command {
     command
         .env_clear()
         .env("HYTTE_BIND", "127.0.0.1:0")
+        .env("HYTTE_METRICS_BIND", "127.0.0.1:0")
         .env("HYTTE_DATA_DIR", data_dir)
         .env("HYTTE_CALENDAR_NETWORKS", "127.0.0.1/32")
         .stdout(Stdio::piped())
