@@ -78,6 +78,7 @@ android {
 }
 
 val fonts = configurations.create("fonts") { isTransitive = false }
+val robolectricAndroid = configurations.create("robolectricAndroid") { isTransitive = false }
 
 abstract class FontResources : DefaultTask() {
     @get:InputFiles
@@ -217,6 +218,17 @@ val nativeLibraries = tasks.register<NativeLibraries>("nativeLibraries") {
     minSdk = MIN_SDK
 }
 
+val robolectricImages = tasks.register<Sync>("robolectricImages") {
+    from(robolectricAndroid)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricImages)
+    systemProperty("robolectric.offline", true)
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+}
+
 androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(fontResources, FontResources::output)
     variant.sources.res?.addGeneratedSourceDirectory(textResources, TextResources::output)
@@ -227,6 +239,8 @@ androidComponents.onVariants { variant ->
 dependencies {
     fonts(variantOf(libs.font.figtree) { artifactType("ttf") })
     fonts(variantOf(libs.font.sofia) { artifactType("ttf") })
+
+    robolectricAndroid(libs.robolectric.android)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
