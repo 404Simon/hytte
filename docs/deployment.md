@@ -68,6 +68,26 @@ HYTTE_SMTP_URL='smtps://user:password@smtp.example.org'
 
 For a server with STARTTLS, use `smtp://user:password@smtp.example.org:587?tls=required`. Percent-encode special characters in the user and password, such as `%40` for `@`.
 
+## Monitoring
+
+Hytte can export Prometheus metrics on a separate port. It is off by default and has no login, so don't publish the port or point your proxy at it. To turn it on, run:
+
+```sh
+echo HYTTE_METRICS_BIND=0.0.0.0:4801 >> .env
+docker compose up -d
+```
+
+Put Prometheus in the same Docker network as Hytte and add:
+
+```yaml
+scrape_configs:
+  - job_name: hytte
+    static_configs:
+      - targets: [hytte:4801]
+```
+
+Then import [hytte.json](../docker/monitoring/dashboards/hytte.json) into Grafana.
+
 ## Google Calendar
 
 The admin page in Hytte lists the steps to create a Google client. After that, members connect their Google accounts in the settings.
