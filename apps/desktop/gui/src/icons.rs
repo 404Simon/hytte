@@ -43,6 +43,8 @@ icons! {
     Inbox => LuInbox,
     Link => LuExternalLink,
     Lock => LuLock,
+    PanelLeft => LuPanelLeft,
+    PanelRight => LuPanelRight,
     Person => LuUserRound,
     Phone => LuPhone,
     Place => LuMapPin,

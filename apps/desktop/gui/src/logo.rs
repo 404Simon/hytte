@@ -6,7 +6,7 @@ pub const CABIN: &str = "M120 96a16 16 0 0 1 16-16h48a16 16 0 0 1 16 16v103l40-3
 const DRAWING: f32 = 512.0;
 const MARK: f32 = 36.0;
 
-pub fn mark(p: &Palette) -> El {
+fn mark(p: &Palette) -> El {
     let drawing = Shape::new()
         .rounded_rect([0.0, 0.0, DRAWING, DRAWING], 116.0, p.accent)
         .fill_svg(CABIN, p.on_accent)

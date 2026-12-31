@@ -32,7 +32,7 @@ pub use hytte_core as core;
 pub use hytte_ics::Import;
 pub use occurrence::{Occurrence, OccurrenceId, Source, Wording};
 pub use people::KnownPerson;
-pub use preferences::{DevicePreferences, Theme};
+pub use preferences::{DevicePreferences, Panel, Theme};
 pub use reminders::{DueReminder, usual_reminders};
 pub use request::EventRequest;
 pub use search::{AnswerFilter, Filters, Found, Query, Repetition, Search};

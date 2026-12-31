@@ -5,9 +5,11 @@ mod header;
 mod lanes;
 mod month;
 mod tile;
+mod upcoming;
 mod week;
 
 pub use tile::{dated as dated_tile, key as tile_key};
+pub use upcoming::panel as agenda_panel;
 
 use hytte_client::Occurrence;
 use hytte_client::core::Date;
@@ -20,18 +22,18 @@ use crate::state::{State, View};
 use crate::theme::{self, Palette, Tones};
 use crate::widgets::{DIALOG_WIDTH, Look, button, dialog};
 
-pub fn view(scene: &Scene, width: f32, height: f32, wide: bool) -> El {
+pub fn view(scene: &Scene, width: f32, height: f32) -> El {
     let header_height = header::height(height);
     let rest = height - header_height;
     let content = match scene.state.view {
-        View::Month if wide => month::view(scene, width, rest),
-        View::Month => compact_month::view(scene, width, rest),
+        View::Month if scene.layout.is_narrow() => compact_month::view(scene, width, rest),
+        View::Month => month::view(scene, width, rest),
         View::Week => week::view(scene, width, rest),
         View::Agenda => agenda::view(scene, width, rest),
     };
     col()
         .size(width, height)
-        .child(header::view(scene, width, header_height, wide))
+        .child(header::view(scene, width, header_height))
         .child(content.key(format!("{:?}", scene.state.view)))
 }
 
@@ -49,10 +51,11 @@ pub fn day_dialog(scene: &Scene, day: Date, height: f32) -> El {
     )
     .on_press(move |s: &mut State, tx: &mut Tx| start_creating(s, day, None, tx));
     let events = s.occurrences.iter().filter(|event| is_on(day, event));
+    let events: Vec<_> = events.collect();
     let content = col()
         .w_full()
         .gap(8.0)
-        .children(events.map(|event| tile::view(scene, event)))
+        .child(tile::list(scene, day, &events))
         .child(create.mt(12.0));
     let title = s.phrases.dates.long_day(day);
     dialog(
@@ -83,6 +86,7 @@ fn tones(scene: &Scene, occurrence: &Occurrence) -> Tones {
         state: s,
         palette: p,
         docked,
+        ..
     } = scene;
     let tones = Tones::new(p, &occurrence.source.calendar);
     if is_related(s, occurrence) {

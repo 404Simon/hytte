@@ -5,7 +5,7 @@ use hytte_client::core::{Date, Range, Zone};
 use hytte_client::types::{AccountId, Member, ProjectId, ReceivedInvite, Sidebar};
 use hytte_client::{
     self as client, Deleted, DevicePreferences, Error, Import, LocalCopy, Occurrence, OccurrenceId,
-    Scope, Search, own_zone,
+    Panel, Scope, Search, own_zone,
 };
 use hytte_desktop_core::{Daemon, language_of};
 use hytte_texts::{Phrases, Texts, start_of_week};
@@ -13,6 +13,7 @@ use jiff::civil::DateTime;
 use jiff::{Timestamp, ToSpan};
 use rune::Tx;
 
+use crate::SIZE;
 use crate::action::{Action, Area};
 use crate::calendar_dialog::CalendarDialog;
 use crate::confirm::Confirm;
@@ -26,6 +27,7 @@ use crate::link::Link;
 use crate::login::Login;
 use crate::order::Item;
 use crate::pages::{OpenPage, Page};
+use crate::panels::Layout;
 use crate::popup::Popup;
 use crate::reminders::EventReminders;
 use crate::search::{Context, SearchPanel};
@@ -36,6 +38,8 @@ const TOAST_SECONDS: f64 = 6.0;
 const SECONDS_PER_MINUTE: i8 = 60;
 const SIDEBAR: &str = "sidebar";
 const AGENDA_DAYS: i32 = 90;
+const UPCOMING_DAYS: i32 = 14;
+const DAYS_IN_NARROW_WEEK: i32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -53,18 +57,6 @@ impl View {
             Self::Month => views.month,
             Self::Week => views.week,
             Self::Agenda => views.agenda,
-        }
-    }
-
-    fn range(self, day: Date) -> (Date, i32) {
-        match self {
-            Self::Month => {
-                let weeks = weeks_of_month(day);
-                let first = weeks.first().copied().unwrap_or(day);
-                (first, (weeks.len().try_into().unwrap_or(0) + 1) * WEEK)
-            }
-            Self::Week => (start_of_week(day), WEEK),
-            Self::Agenda => (day, AGENDA_DAYS),
         }
     }
 }
@@ -133,6 +125,7 @@ impl Dialog {
 
 pub struct State {
     link: Link,
+    width: f32,
     pub data: client::State,
     pub phrases: Phrases,
     pub zone: Zone,
@@ -140,6 +133,7 @@ pub struct State {
     pub view: View,
     pub day: Date,
     pub occurrences: Vec<Occurrence>,
+    pub upcoming: Vec<Occurrence>,
     open_id: Option<OccurrenceId>,
     pub opened: Option<Occurrence>,
     pub pages: Vec<OpenPage>,
@@ -162,6 +156,7 @@ impl State {
         let now = zone.local(Timestamp::now());
         let mut state = Self {
             link,
+            width: SIZE.0,
             phrases: Phrases::new(language_of(&data)),
             data,
             zone,
@@ -169,6 +164,7 @@ impl State {
             view: View::Month,
             day: now.date(),
             occurrences: Vec::new(),
+            upcoming: Vec::new(),
             open_id: None,
             opened: None,
             pages: Vec::new(),
@@ -242,9 +238,7 @@ impl State {
     }
 
     fn refresh(&mut self) {
-        if let Some(occurrences) = self.occurrences_in(self.view, self.day) {
-            self.occurrences = occurrences;
-        }
+        self.go(self.view, self.day);
         let copy = &self.data.copy;
         self.pages.retain(|open| match open.page {
             Page::Project(id) => copy.project(id).is_some(),
@@ -255,8 +249,51 @@ impl State {
             .and_then(|id| self.data.copy.occurrence(id, &self.zone));
     }
 
-    fn occurrences_in(&self, view: View, day: Date) -> Option<Vec<Occurrence>> {
-        let (first, days) = view.range(day);
+    pub fn resize(&mut self, width: f32) {
+        if self.width.to_bits() != width.to_bits() {
+            self.width = width;
+            self.refresh();
+        }
+    }
+
+    fn layout(&self) -> Layout {
+        Layout::new(self.width, &self.data.preferences.panels)
+    }
+
+    pub fn toggle_panel(&mut self, panel: Panel) {
+        let is_shown = self.layout().shows(panel);
+        self.change_preferences(|device| device.set_panel_open(panel, !is_shown));
+    }
+
+    pub fn week(&self, day: Date) -> (Date, i32) {
+        if self.layout().is_narrow() {
+            (day, DAYS_IN_NARROW_WEEK)
+        } else {
+            (start_of_week(day), WEEK)
+        }
+    }
+
+    fn range(&self, view: View, day: Date) -> (Date, i32) {
+        match view {
+            View::Month => {
+                let weeks = weeks_of_month(day);
+                let first = weeks.first().copied().unwrap_or(day);
+                (first, i32::try_from(weeks.len()).unwrap_or_default() * WEEK)
+            }
+            View::Week => self.week(day),
+            View::Agenda => (day, AGENDA_DAYS),
+        }
+    }
+
+    pub fn upcoming_from(&self) -> Date {
+        if self.view == View::Month && self.layout().is_narrow() {
+            self.day
+        } else {
+            self.today()
+        }
+    }
+
+    fn occurrences_in(&self, first: Date, days: i32) -> Option<Vec<Occurrence>> {
         let end = first.checked_add(days.days()).ok()?;
         let range = Range::new(first, end, self.zone.clone()).ok()?;
         let client::State {
@@ -266,10 +303,14 @@ impl State {
     }
 
     fn go(&mut self, view: View, day: Date) {
-        if let Some(occurrences) = self.occurrences_in(view, day) {
+        let (first, days) = self.range(view, day);
+        if let Some(occurrences) = self.occurrences_in(first, days) {
             self.view = view;
             self.day = day;
             self.occurrences = occurrences;
+        }
+        if let Some(upcoming) = self.occurrences_in(self.upcoming_from(), UPCOMING_DAYS) {
+            self.upcoming = upcoming;
         }
     }
 
@@ -285,7 +326,7 @@ impl State {
 
     pub fn step(&mut self, direction: i32) {
         let distance = match self.view {
-            View::Week => direction.weeks(),
+            View::Week => (direction * self.week(self.day).1).days(),
             View::Month | View::Agenda => direction.months(),
         };
         let Ok(day) = self.day.checked_add(distance) else {
@@ -541,9 +582,7 @@ impl State {
         {
             let shows_today = self.day == self.today();
             self.now = now;
-            if shows_today {
-                self.go(self.view, now.date());
-            }
+            self.go(self.view, if shows_today { now.date() } else { self.day });
             changed = true;
         }
         tx.wake_at(clock + f64::from(SECONDS_PER_MINUTE - now.second()));
