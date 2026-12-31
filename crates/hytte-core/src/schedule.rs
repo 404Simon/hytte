@@ -112,11 +112,15 @@ impl Schedule {
 
     #[must_use]
     pub fn repeats_on_any(&self, dates: BTreeSet<Date>) -> BTreeSet<Date> {
-        let Some(repeat) = &self.repeat else {
+        let (Some(repeat), Some(&last)) = (&self.repeat, dates.last()) else {
             return BTreeSet::new();
         };
         if matches!(repeat.end, RepeatEnd::Count { .. }) {
-            return self.dates().filter(|date| dates.contains(date)).collect();
+            return self
+                .dates()
+                .take_while(|date| *date <= last)
+                .filter(|date| dates.contains(date))
+                .collect();
         }
         let mut repeated = BTreeSet::new();
         let mut next = None;
