@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
 
+use hytte_client::core::Date;
 use hytte_client::types::{Email, LoginRequest};
 use hytte_client::{Client, Headers, own_zone};
 use hytte_desktop_core::Socket;
@@ -20,7 +21,8 @@ use server::{
     NEWS, Server, WORK,
 };
 
-const SIZES: [(f32, f32); 4] = [MIN_SIZE, (1100.0, 700.0), SIZE, (1920.0, 1080.0)];
+const NARROW: (f32, f32) = (1100.0, 700.0);
+const SIZES: [(f32, f32); 5] = [MIN_SIZE, (930.0, 700.0), NARROW, SIZE, (1920.0, 1080.0)];
 const FRAME: f64 = 1.0 / 60.0;
 const CONCERT: &str = "Concert in the lighthouse";
 
@@ -344,9 +346,10 @@ fn a_hidden_calendar_hides_its_events() {
 #[test]
 fn a_folded_project_hides_its_calendars() {
     let mut bench = Bench::new(SIZE, true);
-    assert!(bench.shows("Concerts"));
+    let concerts = format!("calendar-{CONCERTS}");
+    assert!(bench.is_open(&concerts));
     bench.click(&format!("fold-{CHOIR}"));
-    assert!(!bench.shows("Concerts"));
+    assert!(!bench.is_open(&concerts));
     assert!(bench.shows("Home"));
     assert!(
         bench
@@ -368,6 +371,76 @@ fn keys_move_through_the_calendar() {
     assert_eq!(bench.rt.state.day, today + 7.days());
     bench.write("t");
     assert_eq!(bench.rt.state.day, today);
+}
+
+#[test]
+fn panels_open_and_close_from_the_same_place() {
+    for size in SIZES {
+        let mut bench = Bench::new(size, true);
+        for panel in ["toggle-sidebar", "toggle-agenda"] {
+            let place = bench.place(panel);
+            for _ in 0..2 {
+                bench.click(panel);
+                assert_eq!(bench.place(panel), place);
+                bench.assert_accessible(size, panel);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_narrow_window_gives_the_space_to_the_panel_opened_last() {
+    let mut bench = Bench::new(MIN_SIZE, true);
+    let work = format!("calendar-{WORK}");
+    let agenda = bench.rt.state.phrases.texts.calendar.next;
+    assert!(bench.shows(agenda) && !bench.is_open(&work));
+    bench.write("s");
+    assert!(!bench.shows(agenda) && bench.is_open(&work));
+    bench.write("s");
+    assert!(bench.shows(agenda) && !bench.is_open(&work));
+    bench.write("d");
+    assert!(!bench.shows(agenda));
+}
+
+#[test]
+fn an_event_opens_in_place_of_the_agenda() {
+    let mut bench = Bench::new(NARROW, true);
+    let main = bench.place("main");
+    bench.open_concert();
+    assert_eq!(bench.place("main"), main);
+    assert!(!bench.is_open("sheet-backdrop") && !bench.is_open("toggle-agenda"));
+    bench.click("close-event");
+    assert!(bench.is_open("toggle-agenda"));
+    bench.write("d");
+    bench.open_concert();
+    assert!(bench.is_open("sheet-backdrop"));
+}
+
+#[test]
+fn the_agenda_shows_today_until_a_day_is_picked_in_a_narrow_month() {
+    let upcoming = |day: Date| format!("upcoming-{day}");
+    let mut wide = Bench::new(SIZE, true);
+    let today = wide.rt.state.today();
+    wide.press(Key::Right);
+    assert!(wide.is_open(&upcoming(today)));
+
+    let mut narrow = Bench::new(MIN_SIZE, true);
+    let picked = today.first_of_month() + 9.days();
+    narrow.click(&format!("day-{picked}"));
+    assert!(narrow.is_open(&upcoming(picked)));
+    narrow.click("today");
+    assert!(narrow.is_open(&upcoming(today)));
+}
+
+#[test]
+fn a_narrow_week_shows_and_steps_three_days() {
+    let mut bench = Bench::new(MIN_SIZE, true);
+    let today = bench.rt.state.today();
+    bench.write("w");
+    assert!(bench.is_open(&format!("create-{}", today + 2.days())));
+    assert!(!bench.is_open(&format!("create-{}", today + 3.days())));
+    bench.press(Key::Right);
+    assert_eq!(bench.rt.state.day, today + 3.days());
 }
 
 #[test]
@@ -711,6 +784,7 @@ fn search_finds_events_and_opens_them() {
 #[test]
 fn filters_narrow_the_search() {
     let mut bench = Bench::new(SIZE, true);
+    bench.write("d");
     bench.click("search");
     bench.click("filters");
     bench.click(&format!("only-{WORK}"));

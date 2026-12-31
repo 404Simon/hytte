@@ -12,6 +12,7 @@ pub struct DevicePreferences {
     pub folded_projects: BTreeSet<ProjectId>,
     pub theme: Theme,
     pub reminders: bool,
+    pub panels: Vec<Panel>,
 }
 
 impl Default for DevicePreferences {
@@ -21,6 +22,7 @@ impl Default for DevicePreferences {
             folded_projects: BTreeSet::new(),
             theme: Theme::System,
             reminders: true,
+            panels: vec![Panel::Sidebar, Panel::Agenda],
         }
     }
 }
@@ -32,6 +34,13 @@ pub enum Theme {
     System,
     Light,
     Dark,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Panel {
+    Sidebar,
+    Agenda,
 }
 
 impl DevicePreferences {
@@ -53,6 +62,13 @@ impl DevicePreferences {
     pub fn toggle_folded(&mut self, id: ProjectId) {
         if !self.folded_projects.remove(&id) {
             self.folded_projects.insert(id);
+        }
+    }
+
+    pub fn set_panel_open(&mut self, panel: Panel, is_open: bool) {
+        self.panels.retain(|other| *other != panel);
+        if is_open {
+            self.panels.push(panel);
         }
     }
 

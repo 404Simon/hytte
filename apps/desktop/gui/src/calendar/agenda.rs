@@ -74,11 +74,5 @@ fn agenda_day(scene: &Scene, day: Date, events: &[&Occurrence]) -> El {
                 .child(text(day.day().to_string()).font(poster(52.0)).color(ink))
                 .child(text(name).font(theme::SMALL_STRONG).color(ink)),
         )
-        .child(
-            col()
-                .grow(1.0)
-                .w(0.0)
-                .gap(8.0)
-                .children(events.iter().map(|event| tile::view(scene, event))),
-        )
+        .child(tile::list(scene, day, events).grow(1.0).w(0.0))
 }

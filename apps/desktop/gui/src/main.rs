@@ -26,6 +26,7 @@ mod month_grid;
 mod new_project;
 mod order;
 mod pages;
+mod panels;
 mod popup;
 mod reminders;
 mod search;

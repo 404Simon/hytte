@@ -1,110 +1,87 @@
 use std::sync::Arc;
 
-use hytte_client::Project;
 use hytte_client::types::{Calendar, ProjectId};
+use hytte_client::{Panel, Project};
 use hytte_texts::{fill, start_of_week};
-use rune::{Color, El, ScrollSpec, Tx, col, el, row, text};
+use rune::{Color, El, ScrollSpec, col, el, row, text};
 
-use crate::editor::start_creating;
 use crate::icons::Icon;
-use crate::logo::{logo, mark};
+use crate::logo::logo;
 use crate::month_grid::{self, month_grid};
 use crate::order::{self, Item};
 use crate::pages::Page;
+use crate::panels::{SIDEBAR, SLIDE};
 use crate::shell::Scene;
 use crate::state::{State, View};
-use crate::theme::{self, Palette, Tones};
+use crate::theme::{self, CONTROL, Palette, Tones};
 use crate::widgets::{badge, pressable, round_button};
 use crate::{new_project, search};
 
-const WIDE_FROM: f32 = 1000.0;
-const WIDE: f32 = 264.0;
-const RAIL: f32 = 76.0;
-const SIDE: f32 = 16.0;
-const RAIL_ITEM: f32 = 52.0;
+const SIDE: f32 = 18.0;
+const INNER: f32 = SIDEBAR - SIDE * 2.0;
 const SEARCH: &str = "search";
 const FOLD: f32 = 32.0;
 const BADGE_OFFSET: f32 = 12.0;
-const DAY: f32 = (WIDE - SIDE * 2.0) / 7.0;
+const DAY: f32 = INNER / 7.0;
 
-pub fn is_wide(window: f32) -> bool {
-    window >= WIDE_FROM
-}
-
-pub fn width(window: f32) -> f32 {
-    if is_wide(window) { WIDE } else { RAIL }
-}
-
-pub fn view(scene: &Scene, window: f32) -> El {
-    if is_wide(window) {
-        sidebar(scene)
-    } else {
-        rail(scene)
-    }
-}
-
-fn rail(scene: &Scene) -> El {
+pub fn view(scene: &Scene, height: f32) -> El {
     let Scene {
         state: s,
         palette: p,
+        layout,
         ..
     } = scene;
-    let label = s.phrases.texts.editor.create;
-    let create = pressable(el().key("create"), "button", label)
-        .help(label)
-        .size(RAIL_ITEM, RAIL_ITEM)
-        .center()
-        .radius(18.0)
-        .fill(p.accent)
-        .hover_fill(p.accent.mix(Color::WHITE, 0.08))
-        .press_scale(0.95)
-        .child(Icon::Plus.draw(22.0).color(p.on_accent))
-        .on_press(|s: &mut State, tx: &mut Tx| start_creating(s, s.day, None, tx));
-    let label = s.phrases.texts.search.title;
-    let search = pressable(el().key(SEARCH), "button", label)
-        .help(label)
-        .size(RAIL_ITEM, RAIL_ITEM)
-        .center()
-        .radius(18.0)
-        .hover_fill(p.hover)
+    let is_open = layout.has_sidebar;
+    let label = s.phrases.texts.sidebar.title;
+    let toggle = round_button(p, "toggle-sidebar", Icon::PanelLeft, label, p.side)
+        .help_keys(["S"])
+        .expanded(is_open)
+        .on_press(|s: &mut State| s.toggle_panel(Panel::Sidebar));
+    let search = s.phrases.texts.search.title;
+    let search = link(p, SEARCH, search, is_open)
+        .fill(p.side)
         .child(Icon::Search.draw(22.0).color(p.soft))
+        .children(is_open.then(|| link_text(search, p.soft)))
         .on_press(search::open);
-    let views = View::ALL.map(|view| {
-        let icon = match view {
-            View::Month => Icon::Calendar,
-            View::Week => Icon::Week,
-            View::Agenda => Icon::Agenda,
-        };
-        let label = view.label(s.phrases.texts);
-        let is_shown = s.view == view && s.pages.is_empty();
-        let (fill, ink) = if is_shown {
-            (p.hover, p.ink)
-        } else {
-            (p.side, p.soft)
-        };
-        pressable(el().key(format!("rail-{label}")), "tab", label)
-            .help(label)
-            .a11y_selected(is_shown)
-            .size(RAIL_ITEM, RAIL_ITEM)
-            .center()
-            .radius(18.0)
-            .fill(fill)
-            .hover_fill(p.hover)
-            .child(icon.draw(22.0).color(ink))
-            .on_press(move |s: &mut State| s.switch_to(view))
+    let content = is_open.then(|| {
+        col()
+            .key("sidebar-content")
+            .w(INNER)
+            .grow(1.0)
+            .min_h(0.0)
+            .gap(20.0)
+            .child(mini_month(s, p))
+            .child(projects(s, p))
     });
     col()
-        .w(RAIL)
-        .h_full()
-        .py(8.0)
-        .gap(8.0)
-        .items_center()
-        .child(home(s, mark(p)).mb(12.0))
-        .child(create)
-        .children(views)
-        .child(search)
-        .child(el().grow(1.0))
-        .children(Page::NAVIGATION.map(|page| rail_link(s, p, page)))
+        .key("sidebar")
+        .h(height)
+        .animated_width(layout.navigation(), SLIDE)
+        .clip_x()
+        .fill(p.side)
+        .px(SIDE)
+        .py(16.0)
+        .gap(20.0)
+        .child(
+            col()
+                .w_full()
+                .gap(12.0)
+                .child(
+                    row()
+                        .h(CONTROL)
+                        .gap(10.0)
+                        .items_center()
+                        .child(toggle)
+                        .children(is_open.then(|| home(s, logo(p)))),
+                )
+                .child(search),
+        )
+        .child(content.unwrap_or_else(|| el().grow(1.0)))
+        .child(
+            col()
+                .w_full()
+                .children(Page::NAVIGATION.map(|page| page_link(s, p, page, is_open))),
+        )
 }
 
 fn home(s: &State, logo: El) -> El {
@@ -114,34 +91,29 @@ fn home(s: &State, logo: El) -> El {
         .on_press(|s: &mut State| s.show(s.today()))
 }
 
-fn rail_link(s: &State, p: &Palette, page: Page) -> El {
-    let label = page.title(s);
-    let (fill, ink) = link_colors(s, p, page);
-    pressable(el().key(page.key()), "link", label)
-        .help(label)
-        .size(RAIL_ITEM, RAIL_ITEM)
-        .center()
-        .radius(18.0)
-        .fill(fill)
-        .hover_fill(p.hover)
-        .child(page_icon(s, p, page, ink))
-        .on_press(move |s: &mut State| s.go_to(page))
-}
-
-fn sidebar_link(s: &State, p: &Palette, page: Page) -> El {
-    let label = page.title(s);
-    let (fill, ink) = link_colors(s, p, page);
-    pressable(row().key(page.key()), "link", label)
+fn link(p: &Palette, key: &str, label: &str, is_open: bool) -> El {
+    let link = pressable(row().key(key), "link", label)
         .w_full()
         .h(theme::FIELD)
-        .px(10.0)
+        .px(9.0)
         .gap(12.0)
         .items_center()
         .radius(12.0)
+        .hover_fill(p.hover);
+    if is_open { link } else { link.help(label) }
+}
+
+fn link_text(label: &str, ink: Color) -> El {
+    text(label).font(theme::BODY_STRONG).color(ink)
+}
+
+fn page_link(s: &State, p: &Palette, page: Page, is_open: bool) -> El {
+    let label = page.title(s);
+    let (fill, ink) = link_colors(s, p, page);
+    link(p, page.key().as_ref(), label, is_open)
         .fill(fill)
-        .hover_fill(p.hover)
         .child(page_icon(s, p, page, ink))
-        .child(text(label).font(theme::BODY_STRONG).color(ink))
+        .children(is_open.then(|| link_text(label, ink)))
         .on_press(move |s: &mut State| s.go_to(page))
 }
 
@@ -164,50 +136,20 @@ fn page_icon(s: &State, p: &Palette, page: Page, ink: Color) -> El {
     el().child(icon.draw(22.0).color(ink)).children(badge)
 }
 
-fn sidebar(scene: &Scene) -> El {
-    let Scene {
-        state: s,
-        palette: p,
-        ..
-    } = scene;
-    let search = s.phrases.texts.search.title;
+fn projects(s: &State, p: &Palette) -> El {
     let projects = s.data.copy.listed_projects();
     let groups = projects.iter().map(|project| project_group(s, p, project));
     col()
-        .w(WIDE)
-        .h_full()
-        .px(SIDE)
-        .py(8.0)
-        .gap(24.0)
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .justify_between()
-                .child(home(s, logo(p)))
-                .child(
-                    round_button(p, SEARCH, Icon::Search, search, p.side).on_press(search::open),
-                ),
-        )
-        .child(mini_month(s, p))
-        .child(
-            col()
-                .key("projects")
-                .role("navigation")
-                .label(s.phrases.texts.projects.title)
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .gap(16.0)
-                .scroll(ScrollSpec::default())
-                .children(groups)
-                .child(new_project::button(s, p)),
-        )
-        .child(
-            col()
-                .w_full()
-                .children(Page::NAVIGATION.map(|page| sidebar_link(s, p, page))),
-        )
+        .key("projects")
+        .role("navigation")
+        .label(s.phrases.texts.projects.title)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .gap(16.0)
+        .scroll(ScrollSpec::default())
+        .children(groups)
+        .child(new_project::button(s, p))
 }
 
 fn mini_month(s: &State, p: &Palette) -> El {

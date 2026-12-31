@@ -1,12 +1,13 @@
 use hytte_client::Occurrence;
+use hytte_client::core::Date;
 use rune::tok::TextStyle;
-use rune::{Color, El, col, row, text};
+use rune::{Color, El, col, el, row, text};
 
-use super::tones;
+use super::{nothing, tones};
 use crate::icons::Icon;
 use crate::shell::Scene;
 use crate::state::State;
-use crate::theme::{self, SMALL_ICON, Tones, poster, tabular};
+use crate::theme::{self, Palette, SMALL_ICON, Tones, poster, tabular};
 use crate::widgets::pressable;
 
 pub fn key(occurrence: &Occurrence) -> String {
@@ -16,6 +17,39 @@ pub fn key(occurrence: &Occurrence) -> String {
 pub fn view(scene: &Scene, occurrence: &Occurrence) -> El {
     let id = occurrence.id();
     tile(scene, occurrence, times).on_press(move |s: &mut State| s.open(id))
+}
+
+pub fn list(scene: &Scene, day: Date, events: &[&Occurrence]) -> El {
+    let Scene {
+        state: s,
+        palette: p,
+        ..
+    } = scene;
+    let has_started = |event: &Occurrence| !event.seen.ribbon && event.seen.start <= s.now;
+    let started = events.iter().rposition(|event| has_started(event));
+    let last_started = started.filter(|_| day == s.today());
+    let tiles = events.iter().enumerate().flat_map(|(index, event)| {
+        let mark = (last_started == Some(index)).then(|| now_mark(p));
+        std::iter::once(view(scene, event)).chain(mark)
+    });
+    let nothing = events
+        .is_empty()
+        .then(|| nothing(p, s.phrases.texts.calendar.nothing));
+    col().w_full().gap(8.0).children(nothing).children(tiles)
+}
+
+fn now_mark(p: &Palette) -> El {
+    el().key("now")
+        .w_full()
+        .h(2.5)
+        .radius(1.25)
+        .fill(p.accent)
+        .child(
+            el().absolute(0.0, -4.25)
+                .size(11.0, 11.0)
+                .radius(5.5)
+                .fill(p.accent),
+        )
 }
 
 pub fn dated(scene: &Scene, occurrence: &Occurrence) -> El {

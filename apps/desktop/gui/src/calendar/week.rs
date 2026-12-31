@@ -1,13 +1,13 @@
 use hytte_client::Occurrence;
 use hytte_client::core::{Block, Date, SeenOccurrence, place_in_columns};
-use hytte_texts::{fill, start_of_week, week_of};
+use hytte_texts::fill;
 use jiff::ToSpan;
 use jiff::civil::{DateTime, Time};
 use rune::{El, PointerEvent, ScrollSpec, Tx, col, el, row, text};
 
 use super::lanes::lanes_of;
 use super::{chip, month, tones};
-use crate::days::WEEK;
+use crate::days::days;
 use crate::editor::start_creating;
 use crate::shell::Scene;
 use crate::state::State;
@@ -28,13 +28,14 @@ pub fn view(scene: &Scene, width: f32, height: f32) -> El {
         palette: p,
         ..
     } = scene;
-    let first = start_of_week(s.day);
-    let column = (width - HOURS - RIGHT) / 7.0;
-    let (all_day_height, all_day) = all_day(scene, first, column);
+    let (first, count) = s.week(s.day);
+    let columns = i16::try_from(count).map_or(1.0, f32::from);
+    let column = (width - HOURS - RIGHT) / columns;
+    let (all_day_height, all_day) = all_day(scene, first, count, column);
     let names = row()
         .h(DAY_NAMES)
         .pl(HOURS)
-        .children(week_of(first).map(|day| day_name(scene, day).w(column)));
+        .children(days(first, count).map(|day| day_name(scene, day).w(column)));
     let hours = (1_u8..24).map(|hour| {
         let time = first.at(i8::try_from(hour).unwrap_or_default(), 0, 0, 0);
         text(s.phrases.dates.time(time))
@@ -44,14 +45,14 @@ pub fn view(scene: &Scene, width: f32, height: f32) -> El {
             .w(HOURS - 8.0)
             .absolute(0.0, f32::from(hour) * HOUR - 8.0)
     });
-    let days = (0..WEEK).zip(week_of(first)).map(|(index, day)| {
+    let day_columns = (0..count).zip(days(first, count)).map(|(index, day)| {
         day_column(scene, day, column).absolute(HOURS + chip::at(index, column), 0.0)
     });
     let grid = el()
         .size(width - RIGHT, HOUR * 24.0)
         .on_any_press(|s: &mut State, _, at: PointerEvent, _| s.pressed_at = Some(at.y))
         .children(hours)
-        .children(days);
+        .children(day_columns);
     col()
         .size(width, height)
         .child(names)
@@ -94,14 +95,14 @@ fn day_name(scene: &Scene, day: Date) -> El {
         )
 }
 
-fn all_day(scene: &Scene, first: Date, column: f32) -> (f32, Option<El>) {
+fn all_day(scene: &Scene, first: Date, count: i32, column: f32) -> (f32, Option<El>) {
     let ribbons: Vec<&Occurrence> = scene
         .state
         .occurrences
         .iter()
         .filter(|occurrence| occurrence.seen.ribbon)
         .collect();
-    let places = lanes_of(&ribbons, first, WEEK);
+    let places = lanes_of(&ribbons, first, count);
     let Some(lanes) = places.iter().map(|place| place.lane + 1).max() else {
         return (0.0, None);
     };
@@ -109,18 +110,19 @@ fn all_day(scene: &Scene, first: Date, column: f32) -> (f32, Option<El>) {
     let shown = height.min(MOST_ALL_DAY);
     let chips = places.iter().filter_map(|place| {
         let occurrence = ribbons.get(place.index)?;
-        let chip = chip::view(scene, occurrence, place, first, WEEK, column);
+        let chip = chip::view(scene, occurrence, place, first, count, column);
         Some(
             el().absolute(0.0, month::lane_top(place.lane))
                 .h(0.0)
                 .child(chip),
         )
     });
-    let content = el().size(column * 7.0, height).children(chips);
+    let width = chip::at(count, column);
+    let content = el().size(width, height).children(chips);
     let lanes = col()
         .key("all-day")
         .ml(HOURS)
-        .size(column * 7.0, shown)
+        .size(width, shown)
         .scroll(ScrollSpec::default())
         .child(content);
     (shown, Some(lanes))

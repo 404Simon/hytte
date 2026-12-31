@@ -11,15 +11,14 @@ use crate::theme::{self, PANEL_RADIUS, Palette, Tones, poster};
 use crate::widgets::{Look, backdrop, button, icon_row, pressable, round_button, shadow};
 use crate::{answers, delete, reminders};
 
-pub const DOCKED: f32 = 368.0;
 const COVERING: f32 = 400.0;
 const MARGIN: f32 = 12.0;
 const COVERING_RADIUS: f32 = 20.0;
 const FADE: f32 = 480.0;
 const AVATAR: f32 = 32.0;
 
-pub fn view(scene: &Scene, opened: &Occurrence, height: f32) -> El {
-    sheet(scene, opened, DOCKED, height).clip_rounded(PANEL_RADIUS)
+pub fn view(scene: &Scene, opened: &Occurrence, width: f32, height: f32) -> El {
+    sheet(scene, opened, width, height).clip_rounded(PANEL_RADIUS)
 }
 
 pub fn covering(scene: &Scene, opened: &Occurrence, height: f32) -> El {

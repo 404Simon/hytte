@@ -1,3 +1,4 @@
+use hytte_client::Panel;
 use rune::{Key, KeyEvent, Tx};
 
 use crate::editor::start_creating;
@@ -19,6 +20,10 @@ pub fn capture(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
         search::open(s, tx);
         return true;
     }
+    if matches!(&event.key, Key::Text(letter) if letter == "s") {
+        s.toggle_panel(Panel::Sidebar);
+        return true;
+    }
     if !s.pages.is_empty() {
         let goes_back = event.key == Key::Escape;
         if goes_back {
@@ -35,6 +40,7 @@ pub fn capture(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
             "t" => s.show(s.today()),
             "m" => s.switch_to(View::Month),
             "w" => s.switch_to(View::Week),
+            "d" => s.toggle_panel(Panel::Agenda),
             "a" => s.switch_to(View::Agenda),
             _ => return false,
         },
