@@ -1,0 +1,2 @@
+ALTER TABLE subscriptions
+ADD COLUMN unreadable INTEGER NOT NULL DEFAULT 0;

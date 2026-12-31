@@ -230,6 +230,21 @@ fn a_refresh_changes_only_what_differs() {
 }
 
 #[test]
+fn a_subscription_counts_the_events_it_cannot_read() {
+    let mut band = Band::new();
+    let broken = "BEGIN:VEVENT\r\nUID:broken\r\nSUMMARY:No start\r\nEND:VEVENT\r\n";
+    let feed = Feed::open(&format!("{broken}{LECTURE}"));
+    band.subscribed(&feed.address());
+    assert_eq!(band.subscriptions(&band.owner)[0]["unreadable"], 1);
+    let personal = band.personal(&band.owner);
+    assert_eq!(band.titles(&personal, &band.owner), ["Statistics"]);
+
+    feed.set(LECTURE);
+    band.restart();
+    eventually(|| band.subscriptions(&band.owner)[0]["unreadable"] == 0);
+}
+
+#[test]
 fn a_failed_refresh_keeps_the_events() {
     let mut band = Band::new();
     let feed = Feed::open(LECTURE);

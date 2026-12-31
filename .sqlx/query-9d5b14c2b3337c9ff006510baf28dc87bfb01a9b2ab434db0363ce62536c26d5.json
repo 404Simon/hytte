@@ -1,0 +1,100 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: SubscriptionId\", name AS \"name: Name\", color AS \"color: Color\",\n                  loaded_at, failed AS \"failed: bool\", unreadable,\n                  coalesce(\n                    (\n                      SELECT json_object('kind', 'address', 'address', address)\n                      FROM ics_files WHERE subscription_id = subscriptions.id\n                    ),\n                    (\n                      SELECT json_object(\n                        'kind', 'google', 'email', email,\n                        'editable', json(iif(editable, 'true', 'false'))\n                      )\n                      FROM google_calendars JOIN google_accounts ON google_accounts.id = account_id\n                      WHERE subscription_id = subscriptions.id\n                    )\n                  ) AS \"source!: types::Json<Source>\",\n                  (\n                    SELECT json_group_array(json_object(\n                      'project_id', lower(hex(project_id)), 'access', access\n                    ))\n                    FROM live_calendars WHERE subscription_id = subscriptions.id\n                  ) AS \"links!: types::Json<Vec<LinkedProject>>\"\n           FROM subscriptions WHERE user_id = ? ORDER BY name COLLATE NOCASE, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: SubscriptionId",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "subscriptions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name: Name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subscriptions",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "color: Color",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "subscriptions",
+            "name": "color"
+          }
+        }
+      },
+      {
+        "name": "loaded_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "subscriptions",
+            "name": "loaded_at"
+          }
+        }
+      },
+      {
+        "name": "failed: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "subscriptions",
+            "name": "failed"
+          }
+        }
+      },
+      {
+        "name": "unreadable",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "subscriptions",
+            "name": "unreadable"
+          }
+        }
+      },
+      {
+        "name": "source!: types::Json<Source>",
+        "ordinal": 6,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "links!: types::Json<Vec<LinkedProject>>",
+        "ordinal": 7,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "9d5b14c2b3337c9ff006510baf28dc87bfb01a9b2ab434db0363ce62536c26d5"
+}

@@ -14,8 +14,11 @@ const LECTURE = [
   "",
 ].join("\r\n");
 
+const BROKEN = "BEGIN:VEVENT\r\nUID:broken\r\nEND:VEVENT\r\nBEGIN:VEVENT";
+
 const ANSWERS = new Map<string | undefined, string>([
   ["/timetable.ics", LECTURE],
+  ["/partial.ics", LECTURE.replace("BEGIN:VEVENT", BROKEN)],
   ["/large.ics", "x".repeat(6 * 1024 * 1024)],
 ]);
 

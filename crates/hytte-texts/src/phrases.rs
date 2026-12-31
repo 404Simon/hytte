@@ -1,8 +1,8 @@
 use hytte_client::core::{Date, Repeat, RepeatEnd, Schedule, SeenOccurrence, Unit, Words, Zone};
-use hytte_client::types::{Language, Name};
+use hytte_client::types::{Language, Name, Subscription};
 use hytte_client::{DueReminder, Error, Occurrence, Project};
-use jiff::ToSpan;
 use jiff::civil::Time;
+use jiff::{Timestamp, ToSpan};
 
 use crate::dates::{Dates, week_of};
 use crate::texts::{Texts, fill, texts_in};
@@ -209,6 +209,25 @@ impl Phrases {
     }
 
     #[must_use]
+    pub fn subscription_status(&self, subscription: &Subscription, zone: &Zone) -> String {
+        let texts = &self.texts.subscriptions;
+        let loaded = zone.local(Timestamp::from_second(subscription.loaded_at).unwrap_or_default());
+        let status = if subscription.failed {
+            texts.failed
+        } else {
+            texts.loaded
+        };
+        let day = self.dates.short_day(loaded.date());
+        let time = self.dates.time(loaded);
+        let status = fill(status, &[("day", &day), ("time", &time)]);
+        if subscription.unreadable == 0 {
+            return status;
+        }
+        let count = subscription.unreadable.to_string();
+        format!("{status}\n{}", fill(texts.unreadable, &[("count", &count)]))
+    }
+
+    #[must_use]
     pub fn error(&self, error: &Error, messages: &[(u16, &str)]) -> String {
         const TOO_MANY_REQUESTS: u16 = 429;
 
@@ -268,6 +287,7 @@ fn count(number: i32, one: &str, other: &str) -> String {
 #[cfg(test)]
 mod tests {
     use hytte_client::core::{Rule, Shape, Span};
+    use hytte_client::types::{Address, Source};
     use jiff::civil::date;
 
     use super::*;
@@ -290,6 +310,29 @@ mod tests {
         assert_eq!(
             GERMAN.reminder(6 * DAY + 15 * HOUR, true),
             "7 Tage vorher um 09:00"
+        );
+    }
+
+    #[test]
+    fn a_subscription_counts_the_events_it_cannot_read() {
+        let subscription = |unreadable| Subscription {
+            id: "0190b5a0-0000-7000-8000-000000000000".parse().unwrap(),
+            name: Name("Timetable".to_owned()),
+            color: "#3b82d6".parse().unwrap(),
+            source: Source::Address {
+                address: Address("https://example.org/a.ics".to_owned()),
+            },
+            loaded_at: 0,
+            failed: false,
+            unreadable,
+            links: Vec::new(),
+        };
+        let status =
+            |unreadable| ENGLISH.subscription_status(&subscription(unreadable), &Zone::UTC);
+        assert_eq!(status(0).lines().count(), 1);
+        assert_eq!(
+            status(3).lines().last(),
+            Some("Events that Hytte cannot read: 3")
         );
     }
 

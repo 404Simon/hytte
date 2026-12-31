@@ -312,6 +312,7 @@
     "tooLarge": "This calendar is larger than 5 MB. Hytte cannot load it.",
     "loaded": "Loaded {day}, {time}",
     "failed": "Cannot be loaded. Last loaded {day}, {time}",
+    "unreadable": "Events that Hytte cannot read: {count}",
     "projects": "Where to show it",
     "access": {
       "none": "Hidden",
