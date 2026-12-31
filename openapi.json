@@ -869,52 +869,6 @@
         }
       }
     },
-    "/occurrences": {
-      "get": {
-        "parameters": [
-          {
-            "name": "from",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "zone",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/Zone"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/EventOccurrence"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/project-invites/{id}/accept": {
       "parameters": [
         {
@@ -2458,44 +2412,6 @@
             }
           }
         ]
-      },
-      "EventOccurrence": {
-        "type": "object",
-        "required": [
-          "eventId",
-          "calendarId",
-          "title",
-          "description",
-          "location",
-          "span"
-        ],
-        "properties": {
-          "calendarId": {
-            "$ref": "#/components/schemas/CalendarId"
-          },
-          "date": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date"
-          },
-          "description": {
-            "$ref": "#/components/schemas/Text"
-          },
-          "eventId": {
-            "$ref": "#/components/schemas/EventId"
-          },
-          "location": {
-            "$ref": "#/components/schemas/Text"
-          },
-          "span": {
-            "$ref": "#/components/schemas/Span"
-          },
-          "title": {
-            "$ref": "#/components/schemas/Text"
-          }
-        }
       },
       "Extras": {
         "type": "object",

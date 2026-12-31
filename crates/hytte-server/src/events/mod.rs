@@ -9,7 +9,6 @@ mod following;
 mod import;
 mod invites;
 mod news;
-mod occurrences;
 mod reminders;
 mod text;
 mod unsent;
@@ -57,7 +56,6 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(restore))
         .merge(exceptions::router())
         .merge(following::router())
-        .merge(occurrences::router())
         .merge(answers::router())
         .merge(reminders::router())
 }

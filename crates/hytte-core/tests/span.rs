@@ -121,3 +121,16 @@ fn an_all_day_event_starts_at_midnight_of_the_viewer() {
     assert_eq!(starts_at("Europe/Berlin"), "2026-12-04T23:00:00Z");
     assert_eq!(starts_at("America/New_York"), "2026-12-05T05:00:00Z");
 }
+
+#[test]
+fn a_range_covers_one_day_to_one_leap_year() {
+    let is_valid = |from: &str, to: &str| {
+        let zone = "Europe/Berlin".parse().unwrap();
+        Range::new(from.parse().unwrap(), to.parse().unwrap(), zone).is_ok()
+    };
+    assert!(is_valid("2028-01-01", "2028-01-02"));
+    assert!(is_valid("2028-01-01", "2029-01-01"));
+    assert!(!is_valid("2028-01-01", "2028-01-01"));
+    assert!(!is_valid("2028-01-02", "2028-01-01"));
+    assert!(!is_valid("2028-01-01", "2029-01-02"));
+}

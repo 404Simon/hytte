@@ -341,24 +341,19 @@ fn a_calendar_shows_its_events_with_changed_dates() {
         band.shown(&personal, "Statistics")["description"],
         "Bring paper\nand pens & ink, see list (https://example.org/?a=1&b=2)"
     );
-    let occurrences: Vec<Value> = band.get(
-        "/occurrences?from=2030-01-01&to=2030-03-01&zone=Europe/Berlin",
-        &band.owner,
-    );
-    let mut shown: Vec<_> = occurrences
+    let occurrences = band.occurrences(&band.owner, "2030-01-01", "2030-03-01");
+    let shown: Vec<_> = occurrences
         .iter()
         .map(|occurrence| {
-            let start = &occurrence["span"]["start"];
-            let start = start["local"].as_str().or(start.as_str()).unwrap();
-            (start, occurrence["title"].as_str().unwrap())
+            let text = |key: &str| occurrence[key].as_str().unwrap();
+            (text("start"), text("title"))
         })
         .collect();
-    shown.sort_unstable();
     assert_eq!(
         shown,
         [
+            ("2030-01-10T00:00:00", "Trip"),
             ("2030-01-07T10:00:00", "Statistics"),
-            ("2030-01-10", "Trip"),
             ("2030-01-15T14:00:00", "Exam"),
             ("2030-01-28T10:00:00", "Statistics"),
             ("2030-02-04T10:00:00", "Statistics"),

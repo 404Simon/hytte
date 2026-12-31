@@ -1,14 +1,9 @@
 use jiff::civil::Date;
-use serde::Deserialize;
 
 use crate::{Zone, span};
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(try_from = "Bounds")]
-pub struct Range(Bounds);
-
-#[derive(Clone, Debug, Deserialize)]
-struct Bounds {
+#[derive(Clone, Debug)]
+pub struct Range {
     from: Date,
     to: Date,
     zone: Zone,
@@ -22,36 +17,28 @@ impl Range {
     const MAX_DAYS: i32 = 366;
 
     pub fn new(from: Date, to: Date, zone: Zone) -> Result<Self, InvalidRange> {
-        Bounds { from, to, zone }.try_into()
+        let days = span::days_between(from, to);
+        let supported = [from, to]
+            .iter()
+            .all(|date| span::YEARS.contains(&date.year()));
+        if supported && (1..=Self::MAX_DAYS).contains(&days) {
+            Ok(Self { from, to, zone })
+        } else {
+            Err(InvalidRange)
+        }
     }
 
     #[must_use]
     pub const fn from(&self) -> Date {
-        self.0.from
+        self.from
     }
 
     #[must_use]
     pub const fn to(&self) -> Date {
-        self.0.to
+        self.to
     }
 
     pub(crate) const fn zone(&self) -> &Zone {
-        &self.0.zone
-    }
-}
-
-impl TryFrom<Bounds> for Range {
-    type Error = InvalidRange;
-
-    fn try_from(bounds: Bounds) -> Result<Self, Self::Error> {
-        let days = span::days_between(bounds.from, bounds.to);
-        let supported = [bounds.from, bounds.to]
-            .iter()
-            .all(|date| span::YEARS.contains(&date.year()));
-        if supported && (1..=Self::MAX_DAYS).contains(&days) {
-            Ok(Self(bounds))
-        } else {
-            Err(InvalidRange)
-        }
+        &self.zone
     }
 }
