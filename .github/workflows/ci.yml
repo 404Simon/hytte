@@ -86,6 +86,7 @@ jobs:
       - run: just check-web
 
   browser:
+    name: browser (${{ matrix.tests }})
     strategy:
       fail-fast: false
       matrix:
@@ -94,8 +95,8 @@ jobs:
           - { browser: chromium, tests: --project fold }
           - { browser: chromium, tests: --project phone }
           - { browser: chromium, tests: --project instance --no-deps }
-          - { browser: webkit, tests: --project webkit --shard 1/2 }
-          - { browser: webkit, tests: --project webkit --shard 2/2 }
+          - { browser: --with-deps webkit, tests: --project webkit --shard 1/2 }
+          - { browser: --with-deps webkit, tests: --project webkit --shard 2/2 }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -104,7 +105,7 @@ jobs:
         with:
           shared-key: web
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: pnpm --dir apps/web exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm --dir apps/web exec playwright install ${{ matrix.browser }}
       - run: just e2e ${{ matrix.tests }}
       - if: failure()
         uses: actions/upload-artifact@v7
