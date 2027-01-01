@@ -705,6 +705,7 @@ name = "hytte-desktop"
 version = "1.5.0"
 dependencies = [
  "anyhow",
+ "data-encoding",
  "hytte-client",
  "hytte-desktop-core",
  "hytte-texts",

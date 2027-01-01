@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 
+use data_encoding::HEXLOWER;
 use sha2::{Digest, Sha256};
 
 const REVISION: &str = "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9";
@@ -32,7 +33,7 @@ fn main() {
 }
 
 fn is_intact(path: &Path, hash: &str) -> bool {
-    fs::read(path).is_ok_and(|bytes| format!("{:x}", Sha256::digest(bytes)) == hash)
+    fs::read(path).is_ok_and(|bytes| HEXLOWER.encode(&Sha256::digest(bytes)) == hash)
 }
 
 fn download(path: &str, target: &Path) {
