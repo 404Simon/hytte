@@ -13,7 +13,7 @@ junit = "4.13.2"
 lifecycle = "2.11.1"
 lucide = "2.2.1"
 robolectric = "4.18.1"
-robolectricAndroid = "16-robolectric-13921718-2-i7"
+robolectricAndroid = "17-robolectric-16653203-i7"
 splashscreen = "1.2.0"
 
 [libraries]
