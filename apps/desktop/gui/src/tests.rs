@@ -417,6 +417,23 @@ fn an_event_opens_in_place_of_the_agenda() {
 }
 
 #[test]
+fn the_agenda_opens_again_after_the_agenda_view() {
+    for view in ["w", "m"] {
+        let mut bench = Bench::new(SIZE, true);
+        let side = bench.place("side");
+        bench.write("a");
+        bench.rt.key(KeyEvent {
+            key: Key::Text(view.to_owned()),
+            mods: Mods::default(),
+        });
+        for _ in 0..60 {
+            bench.rt.frame(FRAME);
+        }
+        assert_eq!(bench.place("side"), side, "{view}");
+    }
+}
+
+#[test]
 fn the_agenda_shows_today_until_a_day_is_picked_in_a_narrow_month() {
     let upcoming = |day: Date| format!("upcoming-{day}");
     let mut wide = Bench::new(SIZE, true);
