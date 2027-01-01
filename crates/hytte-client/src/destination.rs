@@ -28,11 +28,11 @@ impl FromStr for Destination {
     type Err = UnknownLink;
 
     fn from_str(link: &str) -> Result<Self, Self::Err> {
-        let url = Url::parse(link).map_err(|_| UnknownLink)?;
+        let url = Url::parse(link).or(Err(UnknownLink))?;
         match (url.scheme(), url.host_str()) {
             (SCHEME, Some("event")) => {
                 let id = url.path().trim_start_matches('/').parse();
-                id.map(Self::Event).map_err(|_| UnknownLink)
+                id.map(Self::Event).or(Err(UnknownLink))
             }
             (SCHEME, Some("connect-google")) => Ok(Self::Google(google_answer(&url))),
             _ => Err(UnknownLink),

@@ -174,7 +174,7 @@ fn read(event: Resource, changed: &[Resource], zone: &Zone) -> Result<SourceEven
     let (schedule, cancelled) = if event.recurrence.is_empty() {
         (Schedule::from(span), BTreeSet::new())
     } else {
-        read_recurrence(&span, &event.recurrence).map_err(|_| Unreadable::Recurrence)?
+        read_recurrence(&span, &event.recurrence).or(Err(Unreadable::Recurrence))?
     };
     let mut exceptions: BTreeMap<_, _> = cancelled
         .into_iter()

@@ -142,7 +142,7 @@ impl Daemon {
             lock(&self.waiting).remove(&id);
             return Err(lost());
         }
-        Ok(answer.await.map_err(|_| lost())??)
+        Ok(answer.await.ok().ok_or_else(lost)??)
     }
 }
 

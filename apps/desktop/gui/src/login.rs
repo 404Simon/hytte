@@ -193,10 +193,11 @@ fn typed_server(login: &Login, texts: &LoginTexts) -> Result<(ServerAddress, Hea
         .map(|header| (header.name.text.clone(), header.value.text.clone()))
         .collect();
     Ok((
-        server.map_err(|_| texts.invalid_server.to_owned())?,
+        server.ok().ok_or_else(|| texts.invalid_server.to_owned())?,
         headers
             .try_into()
-            .map_err(|_| texts.invalid_header.to_owned())?,
+            .ok()
+            .ok_or_else(|| texts.invalid_header.to_owned())?,
     ))
 }
 

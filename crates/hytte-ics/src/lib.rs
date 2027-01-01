@@ -59,7 +59,7 @@ impl Calendar {
         if !has_end {
             return Err(NotACalendar);
         }
-        let file = ICalendar::parse(text).map_err(|_| NotACalendar)?;
+        let file = ICalendar::parse(text).or(Err(NotACalendar))?;
         let (events, unreadable) = Reader::new(&file, floating).read();
         Ok(Self {
             name: name(&file),
@@ -92,7 +92,7 @@ pub fn read_recurrence(
          END:VEVENT\r\nEND:VCALENDAR\r\n",
         lines.join("\r\n")
     );
-    let zone = zone.parse().map_err(|_| NotACalendar)?;
+    let zone = zone.parse().or(Err(NotACalendar))?;
     let event = Calendar::parse(&text, &zone)?
         .events
         .pop()

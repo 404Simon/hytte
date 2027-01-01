@@ -111,7 +111,7 @@ impl Store {
             return Ok(None);
         };
         Ok(Some(Session {
-            server: server.parse().map_err(|_| Error::LoggedOut)?,
+            server: server.parse().or(Err(Error::LoggedOut))?,
             headers: read(&headers)?,
             token,
             user: read(&user)?,

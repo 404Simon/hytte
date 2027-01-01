@@ -144,7 +144,7 @@ impl<'a> Reader<'a> {
                     return Err(Unreadable);
                 };
                 let repeat = self.repeat(entry, rule, span.shape())?;
-                Schedule::from_first_match(&span, repeat).map_err(|_| Unreadable)?
+                Schedule::from_first_match(&span, repeat).or(Err(Unreadable))?
             }
         };
         let cancelled = component
@@ -208,10 +208,10 @@ impl<'a> Reader<'a> {
                     (Some(Point::Time(end)), _) => end.local.date(),
                     (None, Some(duration)) => start
                         .checked_add(SignedDuration::from_secs(duration.as_seconds()))
-                        .map_err(|_| Unreadable)?,
+                        .or(Err(Unreadable))?,
                     (None, None) => start,
                 };
-                let next = start.tomorrow().map_err(|_| Unreadable)?;
+                let next = start.tomorrow().or(Err(Unreadable))?;
                 Shape::AllDay {
                     start,
                     end: end.max(next),
@@ -227,7 +227,7 @@ impl<'a> Reader<'a> {
                 Shape::Timed { start, end }
             }
         };
-        shape.try_into().map_err(|_| Unreadable)
+        shape.try_into().or(Err(Unreadable))
     }
 
     fn after(&self, start: &Moment, duration: &ICalendarDuration) -> Result<Moment, Unreadable> {
@@ -250,7 +250,7 @@ impl<'a> Reader<'a> {
     ) -> Result<Repeat, Unreadable> {
         let end = match (rule.count, &rule.until) {
             (Some(count), _) => RepeatEnd::Count {
-                count: count.try_into().map_err(|_| Unreadable)?,
+                count: count.try_into().or(Err(Unreadable))?,
             },
             (None, Some(until)) if is_after_supported_years(until) => RepeatEnd::Never,
             (None, Some(until)) => RepeatEnd::Until {
@@ -267,7 +267,7 @@ impl<'a> Reader<'a> {
             }
         }
         Ok(Repeat {
-            rule: rule.to_string().parse().map_err(|_| Unreadable)?,
+            rule: rule.to_string().parse().or(Err(Unreadable))?,
             end,
         })
     }
@@ -286,7 +286,7 @@ impl<'a> Reader<'a> {
             Point::Time(until) => {
                 let until = until.seen_from(&start.zone);
                 if until.time() < start.local.time() {
-                    until.date().yesterday().map_err(|_| Unreadable)
+                    until.date().yesterday().or(Err(Unreadable))
                 } else {
                     Ok(until.date())
                 }
@@ -325,7 +325,7 @@ impl<'a> Reader<'a> {
         let (Ok(hour), Ok(minute), Ok(second)) = (hour, minute, second) else {
             return Err(Unreadable);
         };
-        let time = Time::new(hour, minute, second, 0).map_err(|_| Unreadable)?;
+        let time = Time::new(hour, minute, second, 0).or(Err(Unreadable))?;
         let zone = if value.has_zone() {
             self.utc.clone()
         } else {

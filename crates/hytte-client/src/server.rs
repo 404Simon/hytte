@@ -33,7 +33,7 @@ impl FromStr for ServerAddress {
         } else {
             format!("https://{typed}")
         };
-        let mut url: Url = address.parse().map_err(|_| InvalidAddress)?;
+        let mut url: Url = address.parse().or(Err(InvalidAddress))?;
         if !matches!(url.scheme(), "http" | "https") || !url.has_host() {
             return Err(InvalidAddress);
         }

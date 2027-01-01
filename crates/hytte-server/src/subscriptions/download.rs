@@ -30,7 +30,7 @@ impl FromStr for Address {
             }
             _ => value.to_owned(),
         };
-        let url: Url = web.parse().map_err(|_| InvalidAddress)?;
+        let url: Url = web.parse().or(Err(InvalidAddress))?;
         if !matches!(url.scheme(), "http" | "https") {
             return Err(InvalidAddress);
         }
@@ -68,7 +68,7 @@ pub async fn download(
     web_client: &WebClient,
     Address(address): &Address,
 ) -> Result<String, DownloadError> {
-    let url: Url = address.parse().map_err(|_| InvalidAddress)?;
+    let url: Url = address.parse().or(Err(InvalidAddress))?;
     let request = web_client.request(Method::GET, url)?;
     let mut response = request.send().await?.error_for_status()?;
     let mut content = Vec::new();

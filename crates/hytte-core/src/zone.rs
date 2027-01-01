@@ -32,7 +32,7 @@ impl FromStr for Zone {
     type Err = UnknownZone;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
-        TimeZone::get(name).map(Self).map_err(|_| UnknownZone)
+        TimeZone::get(name).map(Self).or(Err(UnknownZone))
     }
 }
 
