@@ -18,7 +18,7 @@ uuid = { version = "1.30.0", features = ["serde"] }
 
 [build-dependencies]
 prettyplease = "0.2"
-schemars = "0.8"
+schemars = "1.2"
 serde_json = "1.0.157"
 syn = "2"
 typify = "0.11.0"
