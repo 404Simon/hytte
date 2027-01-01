@@ -286,7 +286,8 @@ impl State {
     }
 
     pub fn upcoming_from(&self) -> Date {
-        if self.view == View::Month && self.layout().is_narrow() {
+        let layout = self.layout();
+        if self.view == View::Month && layout.is_narrow() && !layout.has_agenda {
             self.day
         } else {
             self.today()
