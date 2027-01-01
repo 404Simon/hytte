@@ -32,12 +32,18 @@ test("the logo leads back to the start page", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("December 2037");
 });
 
-test("the small month marks the week on screen", async ({ page }) => {
+test("the small month marks the selected day and the week on screen", async ({ page }) => {
   await openBand(page);
   const marked = page
     .getByRole("complementary", { name: "Projects and calendars" })
     .getByRole("button", { name: "December", pressed: true });
-  await expect(marked).toHaveCount(0);
+  await expect(marked).toHaveText(["26"]);
+  await page
+    .getByRole("complementary", { name: "Projects and calendars" })
+    .getByRole("button", { name: "Tuesday 8 December" })
+    .click();
+  await expect(marked).toHaveText(["8"]);
+  await page.keyboard.press("t");
   await page.keyboard.press("w");
   await expect(marked).toHaveText(["21", "22", "23", "24", "25", "26", "27"]);
   await page.keyboard.press("ArrowLeft");
