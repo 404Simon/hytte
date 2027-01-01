@@ -158,7 +158,7 @@ fn mini_month(s: &State, p: &Palette) -> El {
         size: DAY,
         background: p.side,
         week: (s.view == View::Week).then(|| start_of_week(s.day)),
-        marked: None,
+        marked: Some(s.day),
     };
     month_grid(s, p, s.day, &look, State::show)
 }

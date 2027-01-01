@@ -38,6 +38,14 @@ function MiniWeek({ week, shown }: { week: Day; shown: boolean }) {
   const { longDay } = useFormat();
   const { day, show } = useCalendar();
   const today = useToday();
+
+  function lookOf(date: Day) {
+    if (date === today) return "bg-accent text-on-accent";
+    if (date === day) return "bg-ink text-panel";
+    if (shown) return "text-ink hover:bg-ink/15";
+    return clsx("hover:bg-hover", isSameMonth(date, day) ? "text-soft" : "text-faint");
+  }
+
   return (
     <div className={clsx("grid grid-cols-7 rounded-full", shown && "bg-ink/15")}>
       {weekFrom(week).map((date) => (
@@ -45,14 +53,9 @@ function MiniWeek({ week, shown }: { week: Day; shown: boolean }) {
           key={date}
           type="button"
           aria-label={longDay(date)}
-          aria-pressed={shown}
+          aria-pressed={shown || date === day}
           onClick={() => show(date)}
-          className={clsx(
-            "aspect-square rounded-full tabular-nums",
-            date === today && "bg-accent text-on-accent",
-            date !== today && (shown ? "text-ink hover:bg-ink/15" : "hover:bg-hover"),
-            date !== today && !shown && (isSameMonth(date, day) ? "text-soft" : "text-faint"),
-          )}
+          className={clsx("aspect-square rounded-full tabular-nums", lookOf(date))}
         >
           {dayOfMonth(date)}
         </button>
