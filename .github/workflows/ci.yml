@@ -6,13 +6,69 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ github.event_name == 'push' || steps.filter.outputs.rust }}
+      desktop: ${{ github.event_name == 'push' || steps.filter.outputs.desktop }}
+      portable: ${{ github.event_name == 'push' || steps.filter.outputs.portable }}
+      android: ${{ github.event_name == 'push' || steps.filter.outputs.android }}
+      web: ${{ github.event_name == 'push' || steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - .github/workflows/ci.yml
+              - Cargo.*
+              - clippy.toml
+              - crates/hytte-core/**
+              - crates/hytte-ics/**
+              - justfile
+              - locales/**
+              - openapi.json
+              - rust-toolchain.toml
+            client: &client
+              - *shared
+              - crates/hytte-api/**
+              - crates/hytte-client/**
+              - crates/hytte-texts/**
+            rust:
+              - *shared
+              - .sqlx/**
+              - crates/**
+              - deny.toml
+            desktop: &desktop
+              - *client
+              - apps/desktop/**
+              - crates/hytte-desktop-core/**
+              - deny.toml
+            portable:
+              - *desktop
+              - crates/hytte-cli/**
+            android:
+              - *client
+              - .github/actions/setup-android/**
+              - apps/android/**
+              - crates/hytte-android/**
+            web:
+              - *shared
+              - .github/actions/setup-web/**
+              - apps/web/**
+              - crates/hytte-wasm/**
+
   rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,6 +83,8 @@ jobs:
       - run: just check-queries
 
   desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,6 +99,8 @@ jobs:
       - run: just check-desktop
 
   portable:
+    needs: changes
+    if: needs.changes.outputs.portable == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -62,6 +122,8 @@ jobs:
       - run: just check-portable
 
   android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -75,6 +137,8 @@ jobs:
       - run: just check-android
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -87,6 +151,8 @@ jobs:
 
   browser:
     name: browser (${{ matrix.tests }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.web == 'true'
     strategy:
       fail-fast: false
       matrix:
