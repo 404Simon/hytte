@@ -25,8 +25,12 @@ async function showPrivateCalendar(page: Page, email: string) {
   await expect(dialog).toContainText(email);
   const calendar = dialog.getByRole("checkbox", { name: "Private" });
   await expect(calendar).not.toBeChecked();
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.url().endsWith("/calendars"),
+  );
   await calendar.press("Space");
   await expect(calendar).toBeChecked();
+  expect((await saved).ok()).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 }
