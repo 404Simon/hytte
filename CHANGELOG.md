@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.1](https://github.com/404Simon/hytte/compare/v1.5.0...v1.5.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cli:** update zbus past a deadlock ([408c31a](https://github.com/404Simon/hytte/commit/408c31aa4135995829d8acf5de96723283ad8fa2))
+* **desktop:** encode font checksums for sha2 0.11 ([2ae0f3f](https://github.com/404Simon/hytte/commit/2ae0f3f67227430e086123bdbeadd6fd1582c6f9))
+* **desktop:** reopen Up next after the agenda ([e4ec9f0](https://github.com/404Simon/hytte/commit/e4ec9f018ceb2449694112a4b86a549a21b4e1f6))
+* mark the selected day in the small month ([21736ff](https://github.com/404Simon/hytte/commit/21736ffeb3bde12d6a73d70eaac59dedae68be83))
+* open a clicked day in the narrow month ([8d26f66](https://github.com/404Simon/hytte/commit/8d26f662a687427c596d6479e083795f6688ab62))
+
 ## [1.5.0](https://github.com/404Simon/hytte/compare/v1.4.0...v1.5.0) (2026-12-31)
 
 
