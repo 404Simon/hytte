@@ -63,6 +63,16 @@ test("an event opens in place of the agenda", async ({ page }) => {
   await expect(agendaButton).toBeVisible();
 });
 
+test("the agenda opens again after the agenda view", async ({ page }) => {
+  const { agenda } = await openPanels(page, 1440);
+  for (const view of ["Week", "Month"]) {
+    await page.getByRole("link", { name: "Agenda" }).click();
+    await expect(agenda).toBeHidden();
+    await page.getByRole("link", { name: view }).click();
+    await expect(agenda.getByRole("link", { name: "Recording" })).toBeInViewport();
+  }
+});
+
 test("the agenda shows today until a day is picked in a narrow month", async ({ page }) => {
   const { main, agenda } = await openPanels(page, 1440);
   const first = agenda.getByRole("region").nth(1);
