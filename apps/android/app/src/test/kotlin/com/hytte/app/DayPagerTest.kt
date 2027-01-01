@@ -31,7 +31,7 @@ private val APRIL = LocalDate.of(2026, 4, 1)
 private val FEBRUARY = LocalDate.of(2026, 2, 1)
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class, qualifiers = "w400dp-h800dp")
+@Config(sdk = [37], application = Application::class, qualifiers = "w400dp-h800dp")
 class DayPagerTest {
     @get:Rule
     val compose = createComposeRule()
