@@ -73,15 +73,14 @@ test("the agenda opens again after the agenda view", async ({ page }) => {
   }
 });
 
-test("the agenda shows today until a day is picked in a narrow month", async ({ page }) => {
-  const { main, agenda } = await openPanels(page, 1440);
+test("a day in a narrow month opens beside the agenda", async ({ page }) => {
+  const { main, agenda } = await openPanels(page, 900);
   const first = agenda.getByRole("region").nth(1);
-  await page.getByRole("button", { name: "Forward" }).click();
-  await expect(first).toHaveAccessibleName("Today");
-  await page.goto("/");
-  await page.setViewportSize({ width: 900, height: 900 });
   await main.getByRole("button", { name: "Tuesday 8 December" }).click();
-  await expect(first).toContainText("Tuesday 8");
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  const day = page.getByRole("dialog", { name: "Tuesday 8 December" });
+  await expect(day).toContainText("Studio 4");
+  await page.keyboard.press("Escape");
+  await expect(day).toBeHidden();
+  await page.getByRole("button", { name: "Forward" }).click();
   await expect(first).toHaveAccessibleName("Today");
 });

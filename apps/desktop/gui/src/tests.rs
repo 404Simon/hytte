@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
 
-use hytte_client::core::Date;
 use hytte_client::types::{Email, LoginRequest};
 use hytte_client::{Client, Headers, own_zone};
 use hytte_desktop_core::Socket;
@@ -15,7 +14,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::pages::Page;
-use crate::state::View;
+use crate::state::{Dialog, View};
 use server::{
     ACCOUNT, ADA, BO, CHOIR, CONCERT as CONCERT_ID, CONCERTS, CREATED, FEED, GARDEN, HOME, INVITE,
     NEWS, Server, WORK,
@@ -434,19 +433,28 @@ fn the_agenda_opens_again_after_the_agenda_view() {
 }
 
 #[test]
-fn the_agenda_shows_today_until_a_day_is_picked_in_a_narrow_month() {
-    let upcoming = |day: Date| format!("upcoming-{day}");
-    let mut wide = Bench::new(SIZE, true);
-    let today = wide.rt.state.today();
-    wide.press(Key::Right);
-    assert!(wide.is_open(&upcoming(today)));
+fn a_day_in_a_narrow_month_opens_beside_the_agenda() {
+    let mut bench = Bench::new(MIN_SIZE, true);
+    let today = bench.rt.state.today();
+    let agenda = format!("upcoming-{today}");
+    let tomorrow = today + 1.day();
+    bench.click(&format!("day-{tomorrow}"));
+    assert!(matches!(bench.rt.state.dialog, Some(Dialog::Day(day)) if day == tomorrow));
+    assert!(bench.is_open(&agenda));
+    bench.assert_accessible(MIN_SIZE, "window");
+    bench.press(Key::Escape);
+    bench.press(Key::Right);
+    assert!(bench.is_open(&agenda));
+}
 
-    let mut narrow = Bench::new(MIN_SIZE, true);
-    let picked = today.first_of_month() + 9.days();
-    narrow.click(&format!("day-{picked}"));
-    assert!(narrow.is_open(&upcoming(picked)));
-    narrow.click("today");
-    assert!(narrow.is_open(&upcoming(today)));
+#[test]
+fn a_day_in_a_narrow_month_is_listed_below_without_the_agenda() {
+    let mut bench = Bench::new(MIN_SIZE, true);
+    bench.write("d");
+    let tomorrow = bench.rt.state.today() + 1.day();
+    bench.click(&format!("day-{tomorrow}"));
+    assert!(bench.is_open(&format!("upcoming-{tomorrow}")));
+    assert!(bench.rt.state.dialog.is_none());
 }
 
 #[test]

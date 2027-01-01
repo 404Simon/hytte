@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { startCreating } from "../event/use-editor";
 import { useTexts } from "../texts";
 import type { Day } from "../time/days";
@@ -5,7 +7,7 @@ import { useFormat } from "../time/format";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { DayEvents } from "./day-events";
-import type { Occurrence } from "./occurrences";
+import { isOn, type Occurrence } from "./occurrences";
 
 interface Props {
   day: Day | null;
@@ -13,7 +15,18 @@ interface Props {
   onClose: () => void;
 }
 
-export function DayDialog({ day, occurrences, onClose }: Props) {
+export function useDayDialog(occurrences: Occurrence[]) {
+  const [opened, setOpened] = useState<Day | null>(null);
+  return {
+    openDay: (day: Day) => {
+      if (occurrences.some((occurrence) => isOn(day, occurrence))) setOpened(day);
+      else startCreating(day);
+    },
+    dialog: <DayDialog day={opened} occurrences={occurrences} onClose={() => setOpened(null)} />,
+  };
+}
+
+function DayDialog({ day, occurrences, onClose }: Props) {
   const { editor } = useTexts();
   const { longDay } = useFormat();
   return (

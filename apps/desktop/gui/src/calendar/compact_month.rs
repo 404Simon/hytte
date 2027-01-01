@@ -1,7 +1,7 @@
 use hytte_client::core::Date;
-use rune::{El, col, el, row};
+use rune::{El, Tx, col, el, row};
 
-use super::{is_on, upcoming, weekday_row};
+use super::{is_on, month, upcoming, weekday_row};
 use crate::days::{WEEK, days, is_same_month, weeks_of_month};
 use crate::shell::Scene;
 use crate::state::State;
@@ -44,9 +44,11 @@ fn cell(scene: &Scene, day: Date) -> El {
     let Scene {
         state: s,
         palette: p,
+        has_agenda,
         ..
     } = scene;
-    let is_shown = day == s.day;
+    let has_agenda = *has_agenda;
+    let is_shown = !has_agenda && day == s.day;
     let ink = if is_same_month(day, s.day) {
         p.ink
     } else {
@@ -69,5 +71,11 @@ fn cell(scene: &Scene, day: Date) -> El {
         .hover_fill(p.raised)
         .child(day_number(p, day, s.today(), ink))
         .child(row().h(6.0).gap(3.0).children(dots))
-        .on_press(move |s: &mut State| s.show(day))
+        .on_press(move |s: &mut State, tx: &mut Tx| {
+            if has_agenda {
+                month::open(s, day, tx);
+            } else {
+                s.show(day);
+            }
+        })
 }

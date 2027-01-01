@@ -1,6 +1,5 @@
 import { clsx } from "clsx";
 
-import { useLayout } from "../shell/panels";
 import { useTexts } from "../texts";
 import { Upcoming } from "./upcoming";
 import { useCalendar } from "./use-calendar";
@@ -9,9 +8,7 @@ const DAYS = 14;
 
 export function AgendaPanel({ shown, covered }: { shown: boolean; covered: boolean }) {
   const { calendar } = useTexts();
-  const { day, today, view } = useCalendar();
-  const isNarrow = useLayout((layout) => layout.isNarrow);
-  const from = isNarrow && view === "month" ? day : today;
+  const { today } = useCalendar();
   return (
     <aside
       aria-label={calendar.next}
@@ -25,12 +22,12 @@ export function AgendaPanel({ shown, covered }: { shown: boolean; covered: boole
         {calendar.next}
       </h2>
       <section
-        key={from}
+        key={today}
         aria-label={calendar.events}
         tabIndex={0}
         className="min-h-0 flex-1 overflow-auto rounded-3xl px-4 pb-4"
       >
-        <Upcoming from={from} days={DAYS} />
+        <Upcoming from={today} days={DAYS} />
       </section>
     </aside>
   );

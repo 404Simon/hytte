@@ -4,6 +4,7 @@ import { usePanel } from "../shell/panels";
 import { useTexts } from "../texts";
 import { addDays, type Day, isSameMonth, weekFrom, weeksOfMonth } from "../time/days";
 import { useFormat } from "../time/format";
+import { useDayDialog } from "./day-dialog";
 import { DayNumber } from "./day-number";
 import { isOn, type Occurrence, useOccurrences } from "./occurrences";
 import { tones } from "./tones";
@@ -13,11 +14,12 @@ import { WeekdayRow } from "./weekday-row";
 
 export function CompactMonth() {
   const { calendar } = useTexts();
-  const { day } = useCalendar();
+  const { day, show } = useCalendar();
   const agendaShown = usePanel("agenda");
   const weeks = weeksOfMonth(day);
   const [first = day] = weeks;
   const occurrences = useOccurrences(first, addDays(first, weeks.length * 7));
+  const { openDay, dialog } = useDayDialog(occurrences);
   return (
     <>
       <WeekdayRow className="px-2 pb-1 text-center" />
@@ -29,9 +31,16 @@ export function CompactMonth() {
         )}
       >
         {weeks.flatMap(weekFrom).map((date) => (
-          <DayCell key={date} date={date} occurrences={occurrences} />
+          <DayCell
+            key={date}
+            date={date}
+            occurrences={occurrences}
+            selected={!agendaShown && date === day}
+            onPress={agendaShown ? openDay : show}
+          />
         ))}
       </div>
+      {dialog}
       {!agendaShown && (
         <section
           aria-label={calendar.events}
@@ -45,20 +54,27 @@ export function CompactMonth() {
   );
 }
 
-function DayCell({ date, occurrences }: { date: Day; occurrences: Occurrence[] }) {
-  const { day, today, show } = useCalendar();
+interface DayCellProps {
+  date: Day;
+  occurrences: Occurrence[];
+  selected: boolean;
+  onPress: (day: Day) => void;
+}
+
+function DayCell({ date, occurrences, selected, onPress }: DayCellProps) {
+  const { day, today } = useCalendar();
   const { longDay } = useFormat();
   const events = occurrences.filter((occurrence) => isOn(date, occurrence)).slice(0, 4);
   return (
     <button
       type="button"
       aria-label={longDay(date)}
-      aria-pressed={date === day}
+      aria-pressed={selected}
       aria-current={date === today ? "date" : undefined}
-      onClick={() => show(date)}
+      onClick={() => onPress(date)}
       className={clsx(
         "flex flex-col items-center gap-0.5 rounded-2xl pt-1 transition-colors hover:bg-raised",
-        date === day && "bg-raised",
+        selected && "bg-raised",
       )}
     >
       <DayNumber day={date} className={clsx(!isSameMonth(date, day) && "text-faint")} />

@@ -127,7 +127,7 @@ fn more(scene: &Scene, day: Date, hidden: usize) -> El {
         .on_press(move |s: &mut State, tx: &mut Tx| open(s, day, tx))
 }
 
-fn open(s: &mut State, day: Date, tx: &mut Tx) {
+pub fn open(s: &mut State, day: Date, tx: &mut Tx) {
     if s.occurrences.iter().any(|event| is_on(day, event)) {
         s.dialog = Some(Dialog::Day(day));
     } else {
