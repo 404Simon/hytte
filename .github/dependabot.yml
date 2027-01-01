@@ -15,7 +15,12 @@ updates:
       - /apps/desktop
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: schemars
+        versions: [">=0.9"]
     groups:
+      syn:
+        patterns: [prettyplease, syn]
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: rust-toolchain
