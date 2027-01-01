@@ -25,7 +25,7 @@ import org.robolectric.shadows.ShadowSystemClock
 private const val NAME = "Concerts"
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class)
+@Config(sdk = [37], application = Application::class)
 class CalendarRowTest {
     @get:Rule
     val compose = createComposeRule()
