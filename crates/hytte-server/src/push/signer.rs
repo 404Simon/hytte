@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use anyhow::anyhow;
+use anyhow::Context;
 use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair};
 use base64::Engine;
@@ -27,7 +27,7 @@ impl Signer {
         })?;
         EcdsaKeyPair::from_pkcs8(algorithm, &key)
             .map(Self)
-            .map_err(|_| anyhow!("{} is not a key", path.display()))
+            .with_context(|| format!("{} is not a key", path.display()))
     }
 
     pub fn public_key(&self) -> String {

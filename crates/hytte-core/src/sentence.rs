@@ -163,9 +163,12 @@ fn ignoring_case(pattern: &str) -> Result<Regex, regex::Error> {
 fn extract<T>(text: &str, find: impl Fn(&str) -> Option<(usize, T)>) -> (String, Option<T>) {
     let mut after_space = true;
     for (position, letter) in text.char_indices() {
-        if after_space && let Some((length, found)) = find(&text[position..]) {
-            let rest = [&text[..position], &text[position + length..]].concat();
-            return (rest, Some(found));
+        if after_space
+            && let Some((before, part)) = text.split_at_checked(position)
+            && let Some((length, found)) = find(part)
+            && let Some(after) = part.get(length..)
+        {
+            return ([before, after].concat(), Some(found));
         }
         after_space = letter.is_whitespace();
     }

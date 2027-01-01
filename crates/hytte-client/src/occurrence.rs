@@ -32,8 +32,8 @@ impl FromStr for OccurrenceId {
     fn from_str(id: &str) -> Result<Self, Self::Err> {
         let (event, date) = id.split_once('_').ok_or(InvalidOccurrenceId)?;
         Ok(Self {
-            event: event.parse().map_err(|_| InvalidOccurrenceId)?,
-            date: date.parse().map_err(|_| InvalidOccurrenceId)?,
+            event: event.parse().or(Err(InvalidOccurrenceId))?,
+            date: date.parse().or(Err(InvalidOccurrenceId))?,
         })
     }
 }

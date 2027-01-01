@@ -524,8 +524,8 @@ fn normalize(fields: &mut Fields) -> Result<(), Refusal> {
             .get("timeZone")
             .and_then(Value::as_str)
             .ok_or_else(invalid)?;
-        let time: DateTime = time.parse().map_err(|_| invalid())?;
-        let time = time.in_tz(zone).map_err(|_| invalid())?.timestamp();
+        let time: DateTime = time.parse().ok().ok_or_else(invalid)?;
+        let time = time.in_tz(zone).ok().ok_or_else(invalid)?.timestamp();
         point.insert("dateTime".to_owned(), time.to_string().into());
     }
     Ok(())

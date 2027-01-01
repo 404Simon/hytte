@@ -126,18 +126,20 @@ fn by_day(occurrences: &[Occurrence], phrases: &Phrases, today: Date) -> String 
         };
         if last_day.replace(day) != Some(day) {
             let separator = if text.is_empty() { "" } else { "\n" };
-            let _ = writeln!(text, "{separator}{}", heading(day, phrases, today));
+            writeln!(text, "{separator}{}", heading(day, phrases, today))
+                .expect("a string accepts every write");
         }
         let place = match occurrence.wording.location.as_str() {
             "" => String::new(),
             location => format!(" · {location}"),
         };
-        let _ = writeln!(
+        writeln!(
             text,
             "  {:<14}{}{place}",
             phrases.times(seen),
             phrases.title(occurrence)
-        );
+        )
+        .expect("a string accepts every write");
     }
     if text.is_empty() {
         text = format!("{}\n", phrases.texts.calendar.nothing);

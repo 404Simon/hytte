@@ -28,11 +28,11 @@ impl TryFrom<HashMap<String, String>> for Headers {
             if name.is_empty() && value.is_empty() {
                 continue;
             }
-            let name: HeaderName = name.parse().map_err(|_| InvalidHeader)?;
+            let name: HeaderName = name.parse().or(Err(InvalidHeader))?;
             if name == AUTHORIZATION {
                 return Err(InvalidHeader);
             }
-            let value = HeaderValue::from_str(value).map_err(|_| InvalidHeader)?;
+            let value = HeaderValue::from_str(value).or(Err(InvalidHeader))?;
             headers.insert(name, value);
         }
         Ok(Self(headers))

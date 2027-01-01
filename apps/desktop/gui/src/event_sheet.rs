@@ -356,7 +356,7 @@ mod tests {
         let links: Vec<_> = links_in(notes)
             .into_iter()
             .map(|(range, url)| {
-                assert_eq!(&notes[range], url);
+                assert_eq!(notes.get(range), Some(url.as_str()));
                 url
             })
             .collect();

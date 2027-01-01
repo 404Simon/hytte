@@ -186,6 +186,7 @@ fn a_reminder_reaches_the_device_once() {
     band.pass_a_second();
     eventually(|| service.titles("phone") == ["Gig"]);
     let start = schedule["span"]["start"]["local"].as_str().unwrap();
+    let (day, _) = start.split_once('T').unwrap();
     {
         let messages = service.messages.lock().unwrap();
         let Message {
@@ -194,7 +195,7 @@ fn a_reminder_reaches_the_device_once() {
         assert_eq!(
             *content,
             json!({
-                "id": format!("{}_{}", event.id, &start[..10]),
+                "id": format!("{}_{day}", event.id),
                 "title": "Gig",
                 "location": "Club",
                 "start": format!("{start}Z"),

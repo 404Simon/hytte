@@ -4,7 +4,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::{Context, anyhow};
+use anyhow::Context;
 use aws_lc_rs::aead::{AES_256_GCM, Aad, NONCE_LEN, Nonce, RandomizedNonceKey};
 
 pub const KEY_FILE: &str = "secret.key";
@@ -22,7 +22,7 @@ impl Secrets {
             Ok(key)
         })?;
         let key = RandomizedNonceKey::new(&AES_256_GCM, &key)
-            .map_err(|_| anyhow!("{} is not a key", path.display()))?;
+            .with_context(|| format!("{} is not a key", path.display()))?;
         Ok(Self(Arc::new(key)))
     }
 
@@ -31,7 +31,7 @@ impl Secrets {
         let nonce = self
             .0
             .seal_in_place_append_tag(Aad::empty(), &mut sealed)
-            .map_err(|_| anyhow!("encrypt a secret"))?;
+            .context("encrypt a secret")?;
         Ok([nonce.as_ref().as_slice(), &sealed].concat())
     }
 
@@ -43,7 +43,7 @@ impl Secrets {
         let text = self
             .0
             .open_in_place(Nonce::from(nonce), Aad::empty(), &mut text)
-            .map_err(|_| anyhow!("a secret does not fit the key"))?;
+            .context("a secret does not fit the key")?;
         Ok(String::from_utf8(text.to_vec())?)
     }
 }

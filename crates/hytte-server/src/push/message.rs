@@ -56,7 +56,7 @@ fn encrypt_as(
         Aad::empty(),
         &mut sealed,
     )?;
-    let sender_key_length = u8::try_from(sender_key.len()).map_err(|_| Unspecified)?;
+    let sender_key_length = u8::try_from(sender_key.len()).or(Err(Unspecified))?;
     Ok([
         salt.as_slice(),
         &RECORD_SIZE.to_be_bytes(),

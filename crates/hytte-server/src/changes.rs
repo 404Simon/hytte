@@ -117,6 +117,6 @@ impl Live {
     }
 
     fn send(&self, signal: Signal) {
-        let _ = self.0.send(signal);
+        self.0.send(signal).ok();
     }
 }
